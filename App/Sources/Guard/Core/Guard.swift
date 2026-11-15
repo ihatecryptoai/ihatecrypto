@@ -697,6 +697,15 @@ public enum HLGuard {
         }
     }
 
+    /// A user action that pays an address (a send, a withdrawal), for binding the session: one key of the action, who is
+    /// paid and the coin. Two keys, «hl:<address>» and «hl:<token>», let a spot send's session sign a withdrawal of
+    /// another coin to that address, and a token written «1» or «1:cancel» was market 1's own key (the 2026-11-15
+    /// review). One that pays nobody (an agent, a fee, a move between its own balances) has no scope and fits no session.
+    public static func sendScope(_ action: MsgPack) -> Set<String> {
+        guard let to = HLAction.text(action, "destination")?.lowercased() else { return [] }
+        return ["hl:send:\(HLAction.type(action) ?? ""):\(to):\(HLAction.text(action, "token") ?? "")"]
+    }
+
     /// Orders and cancels trade inside the account. Anything that moves money must go to an approved address.
     public static func check(_ action: MsgPack, owner: String, recipients: Set<String>, agent: String? = nil) -> Verdict {
         var v = Verdict()

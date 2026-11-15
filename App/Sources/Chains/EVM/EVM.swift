@@ -817,7 +817,10 @@ public enum EVMCall: Equatable, Sendable {
         // pays the caller. A swap like any other: its amounts go on the prompt and it asks afresh (it was an unread call
         // that read «swap dollars» whatever its calldata, inside any session its approval opened: the 2026-11-13 review).
         case "f8856c0f":
-            if args.count == 128, let sells = address(0), let buys = address(1), let amountIn = word(2), let least = word(3) {
+            // Its amounts are uint128: a word past that isn't read as one (a prompt's «at least» could say more than the
+            // exchange holds the swap to).
+            if args.count == 128, let sells = address(0), let buys = address(1), let amountIn = word(2), let least = word(3),
+               (amountIn.prefix(16) + least.prefix(16)).allSatisfy({ $0 == 0 }) {
                 return .swap(recipient: Self.msgSender, terms: SwapTerms(sells: sells, buys: buys, amountIn: amountIn, amountOut: least, exactIn: true))
             }
         case "8e0250ee", "779b432d": if let b = CCTP.readBurn(data) { return .cctpBurn(recipient: b.recipient, domain: b.domain, amount: b.amount) }
@@ -1092,14 +1095,17 @@ public enum EVMCall: Equatable, Sendable {
     static let ownUnreadCallees: Set<String> = Set([RelayMulticallPermit.depository, Tempo.exchange, Tempo.feeManager, Safe.factory].map { $0.lowercased() })
         .union(Permit3009.relayProxies)
 
-    /// The contract of a call the signer can't read, to be allowed in person once, whoever asks for it (a site, the chat's
-    /// `call`): nil when the call is read, pays that contract (then it's a recipient), or is one of ihatecrypto's own.
+    /// The contract of a call the signer can't read, to be asked about in person, whoever asks for it (a site, the chat's
+    /// `call`): nil when the call is read or is one of ihatecrypto's own. Coins sent along don't make a call read: «it
+    /// pays that contract, so it's a recipient» had a multicall the decoder gives up on, with coins in it, asked about
+    /// once as a money recipient and never again as a call (found porting the review to Windows, 2026-11-15). Nor does a
+    /// call that names its own contract as the one it pays or lets spend: a page's contract that answers Permit2's
+    /// selector with itself as the spender was a money recipient, kept, and never a call.
     /// `site`: the call is a page's, not one of ihatecrypto's own moves. Relay's approval proxies run whatever calls they
     /// are handed with what was approved to them, so a page's call to one is asked about like any other contract's (the
     /// 2026-11-13 review). The browser says so for its own window, and names the proxy among the recipients for the signer.
-    public func unreadTarget(to: String, value: UInt64, chainId: UInt64, site: Bool = false) -> String? {
+    public func unreadTarget(to: String, chainId: UInt64, site: Bool = false) -> String? {
         let target = to.lowercased()
-        guard !payees(to: to, value: value, chainId: chainId).contains(where: { $0.lowercased() == target }) else { return nil }
         // A protocol's call read by its selector alone (a swap, a vault, a claim…) is that protocol's only at its own
         // contract: at another, the selector is the contract's word for whatever it does — asked about like an unread call.
         let byProtocol = switch self {
@@ -1116,6 +1122,14 @@ public enum EVMCall: Equatable, Sendable {
         guard case .contract = self else { return nil }
         if Self.ownUnreadCallees.contains(target), !(site && Permit3009.relayProxies.contains(target)) { return nil }
         return target
+    }
+
+    /// Who a signature of this call is asked about: the addresses it pays, and the contract whose call can't be read. An
+    /// unread contract isn't among the paid for the coins sent along: asked about as a call each time, it isn't kept as
+    /// a money recipient (kept, every later unread call there went unasked).
+    public func asked(to: String, value: UInt64, chainId: UInt64, site: Bool = false) -> (paid: Set<String>, call: String?) {
+        let call = unreadTarget(to: to, chainId: chainId, site: site)
+        return (Set(payees(to: to, value: value, chainId: chainId).map { $0.lowercased() }).subtracting([call].compactMap { $0 }), call)
     }
 
     /// The contracts whose calls ihatecrypto reads by protocol: its known spenders (routers, pools, vaults, CCTP, Permit2),

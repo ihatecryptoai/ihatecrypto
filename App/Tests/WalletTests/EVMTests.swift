@@ -694,24 +694,25 @@ import WalletCore
 @Test func unreadContractCallsAreAskedAboutOnce() throws {
     let unread = EVMCall.decode(Data([0xde, 0xad, 0xbe, 0xef]) + Data(count: 32))
     let site = "0x1111111111111111111111111111111111111111"
-    #expect(unread.unreadTarget(to: site, value: 0, chainId: 8453) == site)
+    #expect(unread.unreadTarget(to: site, chainId: 8453) == site)
     // Relay's approval proxies run whatever calls they're handed: ihatecrypto's own move calls one unasked, a page's call
     // to one is asked about like any contract's (the 2026-11-13 review). Its depository takes only deposits: never asked.
     for proxy in Permit3009.relayProxies {
-        #expect(unread.unreadTarget(to: proxy, value: 0, chainId: 8453) == nil)
-        #expect(unread.unreadTarget(to: proxy, value: 0, chainId: 8453, site: true) == proxy)
+        #expect(unread.unreadTarget(to: proxy, chainId: 8453) == nil)
+        #expect(unread.unreadTarget(to: proxy, chainId: 8453, site: true) == proxy)
     }
-    #expect(unread.unreadTarget(to: RelayMulticallPermit.depository, value: 0, chainId: 8453, site: true) == nil)
-    // Coins sent with it make the contract a recipient instead: asked about as one, not as a call.
-    #expect(unread.unreadTarget(to: site, value: 1, chainId: 8453) == nil)
-    #expect(unread.unreadTarget(to: "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be", value: 0, chainId: 8453) == nil)   // Relay's approval proxy
-    #expect(unread.unreadTarget(to: Safe.factory, value: 0, chainId: 8453) == nil)
+    #expect(unread.unreadTarget(to: RelayMulticallPermit.depository, chainId: 8453, site: true) == nil)
+    // Coins sent with it don't make it read: asked about as a call all the same, and not kept as a money recipient.
+    let withCoins = unread.asked(to: site, value: 1, chainId: 8453)
+    #expect(withCoins.call == site && withCoins.paid.isEmpty)
+    #expect(unread.unreadTarget(to: "0xccc88a9d1b4ed6b0eaba998850414b24f1c315be", chainId: 8453) == nil)   // Relay's approval proxy
+    #expect(unread.unreadTarget(to: Safe.factory, chainId: 8453) == nil)
     let router = try #require(UniswapV4.on(8453)).router
-    #expect(unread.unreadTarget(to: router, value: 0, chainId: 8453) == router.lowercased())
-    #expect(unread.unreadTarget(to: UniswapV4.permit2, value: 0, chainId: 8453) == UniswapV4.permit2.lowercased())
+    #expect(unread.unreadTarget(to: router, chainId: 8453) == router.lowercased())
+    #expect(unread.unreadTarget(to: UniswapV4.permit2, chainId: 8453) == UniswapV4.permit2.lowercased())
     // A call it reads is held to its own rules instead.
     let transfer = try ERC20.transfer(to: site, units: 1)
-    #expect(EVMCall.decode(transfer).unreadTarget(to: site, value: 0, chainId: 8453) == nil)
+    #expect(EVMCall.decode(transfer).unreadTarget(to: site, chainId: 8453) == nil)
 }
 
 /// A flat order that calls its payee something else («taker») still names someone else's address beside an amount:
@@ -755,13 +756,13 @@ import WalletCore
     let pull = Data(hex: "23b872dd")! + (try word(thief)) + (try word(thief)) + ABI.uint(5)
     #expect(EVMCall.decode(pull).payees(to: usdc, value: 0, chainId: 8453) == [thief])
     // Calldata shorter than a selector runs a fallback: an unread call, not a plain send.
-    #expect(EVMCall.decode(Data([0x01])).unreadTarget(to: thief, value: 0, chainId: 8453) == thief)
+    #expect(EVMCall.decode(Data([0x01])).unreadTarget(to: thief, chainId: 8453) == thief)
     #expect(EVMCall.decode(Data()) == .plain)
     // A swap selector at a contract that isn't the protocol's: asked about like an unread call.
     let swapHere = Data(hex: "04e45aaf")! + (try word(usdc)) + (try word(usdc)) + ABI.uint(500) + (try word(me)) + ABI.uint(1) + ABI.uint(1) + ABI.uint(0)
     if case .swap = EVMCall.decode(swapHere) {
-        #expect(EVMCall.decode(swapHere).unreadTarget(to: thief, value: 0, chainId: 8453) == thief)
-        #expect(EVMCall.decode(swapHere).unreadTarget(to: try #require(UniswapV3.on(8453)).router, value: 0, chainId: 8453) == nil)
+        #expect(EVMCall.decode(swapHere).unreadTarget(to: thief, chainId: 8453) == thief)
+        #expect(EVMCall.decode(swapHere).unreadTarget(to: try #require(UniswapV3.on(8453)).router, chainId: 8453) == nil)
     }
     // Relay's depository: only a deposit naming this wallet as the depositor; its order id is the last word.
     let depository = RelayMulticallPermit.depository, id = Data(repeating: 7, count: 32)
@@ -881,7 +882,7 @@ import WalletCore
     #expect(swap.minReturn == 1_425_956_540_186_467_126 && swap.feeReceivers.isEmpty && !swap.permit)
     let read = EVMCall.decode(try call())
     #expect(read.refusal(sender: me, chainId: 8453) == nil && read.payees(to: KyberSwap.router, value: 0, chainId: 8453).isEmpty)
-    #expect(read.unreadTarget(to: KyberSwap.router, value: 0, chainId: 8453) == nil)
+    #expect(read.unreadTarget(to: KyberSwap.router, chainId: 8453) == nil)
     #expect(read.summary(chainId: 8453, to: KyberSwap.router, value: 0)
             == "swap 1 USDC on KyberSwap on Base for at least 1425956540186467126 units of the token 0x9401…8631, paying this wallet")
     // Paying someone else, a fee to someone, a permit riding along: refused.

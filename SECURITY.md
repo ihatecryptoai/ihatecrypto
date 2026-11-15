@@ -53,8 +53,8 @@ book entry and paying a new address each ask in person, with the address on the 
 included (a test wallet skips the last one). A call to a contract whose calldata the signer can't read — a site's, or
 the chat's `call` — is asked about in person every time a person signs one, whether or not the app asks for that, and
 kept apart from payment recipients: it doesn't make that contract a place money or a spending right may go without
-asking (a contract the user already allowed money to go to may be called under that; the automation wallet's «yes» is
-kept, since its tasks run with no one at the Mac). Only the
+asking, and an address the user allowed money to go to doesn't answer for a call there, coins sent along or not (the
+automation wallet's «yes» is kept, since its tasks run with no one at the Mac). Only the
 contracts ihatecrypto's own moves call that way go without it: Relay's depository and approval proxies, and Tempo's
 fee manager and Safe's factory, which take only the one call ihatecrypto makes there (the fee coin set to USDC, a
 multisig made from Safe's own code). A site's call to one of Relay's approval proxies is asked about like any

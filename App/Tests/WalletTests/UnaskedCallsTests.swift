@@ -16,12 +16,15 @@ private let me = "0x1111111111111111111111111111111111111111", other = "0x222222
     let wrap = try #require(Data(hex: "d0e30db0")), unwrap = try #require(Data(hex: "2e1a7d4d")) + ABI.uint(5)
     #expect(EVMCall.decode(wrap) == .wrap && EVMCall.decode(unwrap) == .unwrap(amount: ABI.uint(5)))
     for call in [wrap, unwrap].map(EVMCall.decode) {
-        #expect(call.unreadTarget(to: weth, value: 0, chainId: 8453) == nil)
-        #expect(call.unreadTarget(to: other, value: 0, chainId: 8453) == other)
+        #expect(call.unreadTarget(to: weth, chainId: 8453) == nil)
+        #expect(call.unreadTarget(to: other, chainId: 8453) == other)
     }
-    // Coins sent to another contract make it a recipient: asked about as one, not as a call.
-    #expect(EVMCall.wrap.unreadTarget(to: other, value: 1, chainId: 8453) == nil)
+    // Coins sent to another contract under «wrap» don't make it a recipient: asked about as a call, each time.
+    let elsewhere = EVMCall.wrap.asked(to: other, value: 1, chainId: 8453)
+    #expect(elsewhere.call == other && elsewhere.paid.isEmpty)
     #expect(EVMCall.wrap.payees(to: other, value: 1, chainId: 8453) == [other])
+    let atWeth = EVMCall.wrap.asked(to: weth, value: 1, chainId: 8453)
+    #expect(atWeth.call == nil && atWeth.paid.isEmpty)
     #expect(EVMCall.decode(wrap + ABI.uint(1)) == .contract(selector: "0xd0e30db0"))
     #expect(EVMCall.decode(unwrap + ABI.uint(1)) == .contract(selector: "0x2e1a7d4d"))
 }
@@ -35,13 +38,19 @@ private let me = "0x1111111111111111111111111111111111111111", other = "0x222222
     #expect(call.swaps)
     #expect(call.summary(chainId: tempo, to: Tempo.exchange, value: 0) == "swap 5 USDC for at least 4.99 PATHUSD on Tempo's exchange, paying this wallet")
     #expect(call.refusal(sender: me, chainId: tempo) == nil)
-    #expect(call.unreadTarget(to: Tempo.exchange, value: 0, chainId: tempo) == nil)
-    #expect(call.unreadTarget(to: other, value: 0, chainId: tempo) == other)
+    #expect(call.unreadTarget(to: Tempo.exchange, chainId: tempo) == nil)
+    #expect(call.unreadTarget(to: other, chainId: tempo) == other)
     // The automation wallet's budget holds it to the approval it counted.
     let pull = try #require(call.pulls(to: Tempo.exchange, data: swap, chainId: tempo))
     #expect(pull.token == usdc && pull.units == 5_000_000)
     #expect(EVMCall.targetRefusal(to: Tempo.exchange, data: swap, sender: me) == nil)
     #expect(EVMCall.targetRefusal(to: Tempo.exchange, data: swap + ABI.uint(1), sender: me) != nil)
+    // The exchange's amounts are uint128: a word past that isn't read as a swap, and the exchange takes nothing else.
+    for word in [2, 3] {
+        var wide = swap
+        wide[4 + word * 32] = 1
+        #expect(!EVMCall.decode(wide).swaps && EVMCall.targetRefusal(to: Tempo.exchange, data: wide, sender: me) != nil, "word \(word)")
+    }
     #expect(EVMCall.targetRefusal(to: Tempo.exchange, data: try #require(Data(hex: "deadbeef")) + swap.dropFirst(4), sender: me) != nil)
     // A Uniswap swap's calldata reads as a swap too: at the exchange it would be named one of Tempo's.
     let uniswap = try #require(Data(hex: "04e45aaf")) + (try ABI.address(usdc)) + (try ABI.address(path)) + ABI.uint(500) + (try ABI.address(me)) + ABI.uint(5) + ABI.uint(4) + ABI.uint(0)
@@ -127,3 +136,49 @@ private let me = "0x1111111111111111111111111111111111111111", other = "0x222222
         }
     }
 }
+
+/// A multicall the decoder gives up on, with coins in it, went to its router as «money to a new address»: asked about
+/// once, kept, and every unread call there after it went unasked (found porting the review to Windows, 2026-11-15).
+/// Coins don't make a call read, and the contract of an unread call isn't among the addresses kept for money.
+@Test func anUnreadCallWithCoinsIsAskedAboutAsACall() throws {
+    let unread = EVMCall.decode(try #require(Data(hex: "ac9650d8")) + ABI.uint(32))   // multicall(bytes[]) cut short
+    guard case .contract = unread else { Issue.record("read as \(unread)"); return }
+    for value: UInt64 in [0, 1] {
+        let asked = unread.asked(to: other, value: value, chainId: 8453)
+        #expect(asked.call == other && asked.paid.isEmpty, "\(value)")
+    }
+    // What a call pays is still asked about as money: a plain send's address, a transfer's recipient.
+    #expect(EVMCall.plain.asked(to: other, value: 1, chainId: 8453) == (paid: [other], call: nil))
+    let transfer = EVMCall.decode(try ERC20.transfer(to: other, units: 1))
+    #expect(transfer.asked(to: me, value: 0, chainId: 8453) == (paid: [other], call: nil))
+    // A swap with coins at Uniswap's own router is read: the router is paid, and asked about as money, as before.
+    let v2 = try #require(UniswapV2.on(8453)), weth = v2.weth
+    let swap = try #require(Data(hex: "7ff36ab5")) + ABI.uint(1) + ABI.uint(128) + ABI.address(me) + ABI.uint(1 << 40) + ABI.uint(2) + ABI.address(weth) + ABI.address(other)
+    let read = EVMCall.decode(swap)
+    #expect(read.swaps && read.asked(to: v2.router, value: 5, chainId: 8453) == (paid: [v2.router.lowercased()], call: nil))
+    // The same selector at another contract is that contract's own word: a call, coins or not, and not kept for money.
+    #expect(read.asked(to: other, value: 5, chainId: 8453) == (paid: [], call: other))
+    // A contract that answers Permit2's selector and names itself the spender is a call too, not a money recipient.
+    let permit = try #require(Data(hex: "87517c45")) + ABI.address(weth) + ABI.address(other) + ABI.uint(1) + ABI.uint(2_000_000_000)
+    guard case .permit2Approve = EVMCall.decode(permit) else { Issue.record("not read as Permit2's approve"); return }
+    #expect(EVMCall.decode(permit).asked(to: other, value: 0, chainId: 8453) == (paid: [], call: other))
+}
+
+/// A Hyperliquid send's session is one key of the action, the payee and the coin: a spot send's prompt doesn't cover a
+/// withdrawal of dollars to that address, and a token written as a market's number isn't that market's key.
+@Test func aHyperliquidSendsSessionIsItsActionPayeeAndCoin() {
+    func action(_ type: String, _ token: String? = nil, to: String? = other) -> MsgPack {
+        .map([("type", .string(type))] + (to.map { [("destination", MsgPack.string($0.uppercased().replacingOccurrences(of: "0X", with: "0x")))] } ?? [])
+             + (token.map { [("token", MsgPack.string($0))] } ?? []))
+    }
+    let spot = HLGuard.sendScope(action("spotSend", "PURR:0xc1fb593aeffbeb02f85e0308e9956a90"))
+    #expect(spot.count == 1 && spot != HLGuard.sendScope(action("withdraw3")) && spot != HLGuard.sendScope(action("usdSend")))
+    #expect(spot != HLGuard.sendScope(action("spotSend", "HYPE:0x0d01dc56dcaaca66ad901c959b4011ec")))
+    #expect(spot == HLGuard.sendScope(action("spotSend", "PURR:0xc1fb593aeffbeb02f85e0308e9956a90", to: other.lowercased())))
+    // No key of a send is a market's: «1» and «1:cancel» were «hl:1» and «hl:1:cancel».
+    let order = HLGuard.scope(HLAction.cancel([(asset: 1, oid: 7)])).union(["hl:1", "hl:1:leverage"])
+    for token in ["1", "1:cancel", "1:leverage"] { #expect(HLGuard.sendScope(action("spotSend", token)).isDisjoint(with: order), "\(token)") }
+    // An action that pays nobody has no scope: it fits no session and asks.
+    #expect(HLGuard.sendScope(action("approveAgent", to: nil)).isEmpty)
+}
+

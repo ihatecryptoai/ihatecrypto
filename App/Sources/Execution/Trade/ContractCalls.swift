@@ -56,7 +56,7 @@ extension Executor {
     /// A contract call the chat wrote and the user confirmed: its exact approve first when it has one (with the call as
     /// one transaction where batches are on and no coins go with it), then the call with its coins. The contract is passed
     /// as a recipient when the approve lets it spend or coins go with the call: the signer asks for it in person, address
-    /// whole, the first time.
+    /// whole — as a money recipient the first time, and about the call itself every time a person signs it.
     public func contractCall(_ net: EVMNetwork, to: String, data: Data, value: UInt64, approve: (token: String, units: Decimal)?,
                              approveNote: String, note: String) async throws -> String {
         let hash: String

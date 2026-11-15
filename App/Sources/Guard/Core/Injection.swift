@@ -178,7 +178,13 @@ public enum InjectionGuard {
         // the rules' own spaces cross a bare line break («…sort=new» and, lines later, «instructions.pdf» read as «new
         // instructions»). A word whose spaces were written as %20 counts too.
         let joined = /[-_+\/.=&?:,~|*!;@]/
-        let links = text.split(whereSeparator: \.isWhitespace).map { String($0).removingPercentEncoding ?? String($0) }
+        // Where the word as a whole doesn't decode, each run of escapes is read by itself, as the bytes of its letters:
+        // one broken «%zz» kept the word's «%20» spaces, and its Russian words, unread.
+        let links = text.split(whereSeparator: \.isWhitespace).map { w in
+            String(w).removingPercentEncoding ?? String(w).replacing(/(?:%[0-9A-Fa-f]{2})+/) { run in
+                String(decoding: run.0.split(separator: "%").compactMap { UInt8($0, radix: 16) }, as: UTF8.self)
+            }
+        }
             .filter { $0.dropFirst().dropLast().contains(joined) || $0.contains(where: \.isWhitespace) }
             .map { $0.replacing(joined, with: " ") }.joined(separator: " .\n")
         var commands: [String] = []

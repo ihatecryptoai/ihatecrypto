@@ -87,8 +87,7 @@ enum Signer {
         case .signHyperliquidL1(let action, _, _):
             // By market and by what is done there (HLGuard.scope): an order's prompt covers its stop, a cancel's doesn't cover an order.
             return HLGuard.scope(action)
-        case .signHyperliquidUser(let action, _, _):
-            return Set([HLAction.text(action, "destination")?.lowercased(), HLAction.text(action, "token")].compactMap { $0 }.map { "hl:" + $0 })
+        case .signHyperliquidUser(let action, _, _): return HLGuard.sendScope(action)
         case .signSponsoredTransfer(let chainId, _, _, let token, let to, _, _):
             return Set(keys([token, to], owner: nil).map { "evm:\(chainId):" + $0 })
         case .signRelayMulticallPermit(let chainId, let token, _, _, let relayer, let refundTo, _, _, _):
@@ -625,10 +624,11 @@ enum Signer {
             // allowed as a call, apart from money recipients (a site's contract comes as a recipient only to be asked about).
             let doing = call.summary(chainId: chainId, to: to, value: value) + RelayOrders.line(relayOrder.map { [$0] } ?? []) + "\nnetwork fee " + tx.feeText
             // A page's call to one of Relay's proxies comes named among the recipients (the browser's): asked about as a call.
-            let target = call.unreadTarget(to: to, value: value, chainId: chainId, site: recipients.contains { RecipientStore.key($0) == to.lowercased() })
             // Asked about as money recipients: the addresses this call pays, as the signer read them from it, not the
             // app's list (every one it sent along was asked about, and one it spelled another way would have been skipped).
-            let paid = Set(call.payees(to: to, value: value, chainId: chainId).map(RecipientStore.key))
+            // An unread contract is asked about as a call, not kept as a recipient for the coins sent along (EVMCall.asked).
+            let asked = call.asked(to: to, value: value, chainId: chainId, site: recipients.contains { RecipientStore.key($0) == to.lowercased() })
+            let target = asked.call, paid = Set(asked.paid.map(RecipientStore.key))
             try approve(Array(paid) + (relayOrder.map { [$0.recipient] } ?? []), doing: doing)
             if let target { try approve([target], calls: true, doing: doing) }
             // A swap a person signs gets a prompt of its own, whatever session is open, as on Solana: with none, any
@@ -687,10 +687,10 @@ enum Signer {
             let net = EVMRPC.names[chainId] ?? "network \(chainId)"
             let doing = lines.joined(separator: "\nthen ") + RelayOrders.line(relayOrders)
                 + "\nas one transaction: this wallet runs the audited batch account on \(net) (EIP-7702)\nnetwork fee " + fee.feeText
-            // Each unread contract is asked about once, as in a single call; one another call lets spend (an exact approve
-            // for the chat's `call`) is a money recipient, and that approval covers its call too.
+            // Each unread contract is asked about as in a single call, every time a person signs; one another call lets
+            // spend (an exact approve for the chat's `call`) is a money recipient too, asked about as one the first time.
             let named = Set(recipients.map(RecipientStore.key))
-            let targets = calls.compactMap { EVMCall.decode($0.data).unreadTarget(to: $0.to, value: 0, chainId: chainId, site: named.contains($0.to.lowercased())) }
+            let targets = calls.compactMap { EVMCall.decode($0.data).unreadTarget(to: $0.to, chainId: chainId, site: named.contains($0.to.lowercased())) }
             let payees = Set(calls.flatMap { EVMCall.decode($0.data).payees(to: $0.to, value: 0, chainId: chainId) }.map(RecipientStore.key))
             try approve(Array(payees) + relayOrders.map(\.recipient), doing: doing)
             if !targets.isEmpty { try approve(targets, calls: true, doing: doing) }
@@ -1142,7 +1142,9 @@ enum Signer {
     /// the prompt, and remembered in the signer's own Keychain. The app saying «the user approved it» isn't enough.
     /// `calls`: contracts whose calls the signer can't read, asked about in person every time a person signs one and never
     /// kept: the next call there is as unread as the first, and one «yes» stood for all of them, for good (the 2026-11-13
-    /// review). A payment or approval to one asks as for any new address; an address allowed for money may be called too.
+    /// review). A payment or approval to one asks as for any new address. For a person the money list and the address
+    /// book don't answer for a call: a contract allowed for money once (coins sent with a call) was then called unread
+    /// unasked, for good (2026-11-15).
     /// `doing`: what the signature that follows does, read by the signer itself — the prompt that allows the address opens
     /// the session that signature then uses, so this prompt is the one place the amount is shown.
     static func approve(_ recipients: [String], calls: Bool = false, doing: String) throws {
@@ -1158,7 +1160,7 @@ enum Signer {
         // The automation wallet keeps its «yes»: a task runs with no one at the Mac, so asked each time it would never run,
         // and what an unread call can spend there is held to the approvals its budget counted (Automation.Allowances).
         let kept = calls && Wallets.signing != nil
-        let known = kept ? RecipientStore.all(RecipientStore.calls).union(money) : money
+        let known = !calls ? money : kept ? RecipientStore.all(RecipientStore.calls).union(money) : []
         let new = Array(Set(recipients.map(RecipientStore.key).filter { !known.contains($0) && !own.contains($0) })).sorted()
         guard !new.isEmpty else { return }
         // The automation wallet signs with no one at the Mac: its prompt closes by itself after a minute.

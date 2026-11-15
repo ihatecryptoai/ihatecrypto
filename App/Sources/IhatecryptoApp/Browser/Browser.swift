@@ -398,9 +398,9 @@ final class Browser {
         let refusedByCall = !problems.isEmpty
         var lines: [String] = []
         // The same payees the signer checks: each foreign one needs the tick here and Touch ID there. A contract whose call
-        // ihatecrypto can't read is allowed the same way, once: the signer asks with its address on the prompt.
+        // ihatecrypto can't read is allowed the same way: the signer asks with its address on the prompt, every time.
         var payees = call.payees(to: to, value: value, chainId: rpc.chainId)
-        if let target = call.unreadTarget(to: to, value: value, chainId: rpc.chainId, site: true) { payees.append(target) }
+        if let target = call.unreadTarget(to: to, chainId: rpc.chainId, site: true) { payees.append(target) }
         var recipients = Array(Set(payees.map { $0.lowercased() }.filter { $0 != from.lowercased() })).sorted()
         // The contract and everyone it pays or lets spend, asked of GoPlus Security (SlowMist's and ScamSniffer's data)
         // while it's simulated. ihatecrypto's own protocols and this wallet aren't asked.
@@ -900,7 +900,7 @@ struct ApprovalSheet: View {
                     refused(r.problems)
                 } else if r.recipients == [r.to.lowercased()], case .contract = EVMCall.decode(r.data) {
                     ask("ihatecrypto can't read what this contract does",
-                        "\(r.to.prefix(10))…\(r.to.suffix(6)) — check it on the site. The signer asks for \(Presence.name) once for a contract it hasn't seen.",
+                        "\(r.to.prefix(10))…\(r.to.suffix(6)) — check it on the site. The signer asks for \(Presence.name) each time for a call it can't read.",
                         toggle: "Allow this contract", isOn: $allowUnknown)
                 } else if !r.recipients.isEmpty {
                     ask("Money, or the right to spend it, goes to an address that isn't yours",
