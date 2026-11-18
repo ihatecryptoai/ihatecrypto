@@ -453,24 +453,33 @@ public enum Holdings {
 
     /// Fungible tokens on the NEAR account, wNEAR aside (counted with NEAR). Ref's price list names and prices them;
     /// a token it doesn't list is named by its own contract's metadata, all of them asked at once. nil when the
-    /// account's list or the prices couldn't be read.
-    public static func near(account: String) async -> [Holding]? {
-        async let list = retrying { try await HTTP.get("https://api.fastnear.com/v1/account/\(account)/ft") }
-        async let prices = retrying { try await HTTP.get("https://indexer.ref.finance/list-token-price") }
-        guard let listed = await list, let priced = await prices else { return nil }
-        let ref = json(priced) as? [String: [String: Any]] ?? [:]
-        let unlisted = nearBalances(listed).map(\.contract).filter { ref[$0] == nil }
+    /// account's list or the prices couldn't be read: an answer that isn't the list (no `tokens`) or isn't a price list
+    /// (an error object, a page) is no answer, never «no tokens» or «worth nothing». Read that way, an account with
+    /// dollars on it looked empty to the move that deletes it (the 2026-11-18 audit).
+    /// The account's own list first, and alone when it is empty: Ref's whole list is slow (it didn't finish in 100 s
+    /// once), and an account that only ever held NEAR waited on it to hear it holds no tokens.
+    /// `whole`: for a move that leaves behind what it doesn't see (closing the account). A token nobody states the
+    /// decimals of is left out of the list otherwise: with `whole` it makes the read nil.
+    public static func near(account: String, whole: Bool = false) async -> [Holding]? {
+        guard let listed = await retrying({ try await HTTP.get("https://api.fastnear.com/v1/account/\(account)/ft") }),
+              let held = nearBalances(listed) else { return nil }
+        guard !held.isEmpty else { return [] }
+        guard let priced = await retrying({ try await HTTP.get("https://indexer.ref.finance/list-token-price") }),
+              let ref = json(priced) as? [String: [String: Any]], !ref.isEmpty else { return nil }
+        let unlisted = held.map(\.contract).filter { ref[$0] == nil }
         let metadata = await withTaskGroup(of: (String, (symbol: String, decimals: Int)?).self) { group in
             for contract in unlisted { group.addTask { (contract, await nearMetadata(contract)) } }
             var out: [String: (symbol: String, decimals: Int)] = [:]
             for await (contract, m) in group { out[contract] = m }
             return out
         }
-        return near(listed, prices: priced, metadata: metadata)
+        let tokens = near(listed, prices: priced, metadata: metadata)
+        return whole && tokens.count < held.count ? nil : tokens
     }
 
-    static func nearBalances(_ data: Data?) -> [(contract: String, raw: Decimal)] {
-        ((json(data) as? [String: Any])?["tokens"] as? [[String: Any]] ?? []).compactMap { t in
+    /// The account's tokens with a balance, wNEAR aside. nil: the answer isn't FastNEAR's list (no `tokens` array).
+    static func nearBalances(_ data: Data?) -> [(contract: String, raw: Decimal)]? {
+        ((json(data) as? [String: Any])?["tokens"] as? [[String: Any]])?.compactMap { t in
             guard let c = t["contract_id"] as? String, c != "wrap.near", let raw = number(t["balance"]), raw > 0 else { return nil }
             return (c, raw)
         }
@@ -478,7 +487,7 @@ public enum Holdings {
 
     static func near(_ list: Data?, prices: Data?, metadata: [String: (symbol: String, decimals: Int)]) -> [Holding] {
         let ref = json(prices) as? [String: [String: Any]] ?? [:]
-        return nearBalances(list).compactMap { contract, raw in
+        return (nearBalances(list) ?? []).compactMap { contract, raw in
             let listed = ref[contract]
             guard let decimals = (listed?["decimal"] as? Int) ?? metadata[contract]?.decimals else { return nil }
             let symbol = (listed?["symbol"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? metadata[contract]?.symbol ?? String(contract.prefix(8))

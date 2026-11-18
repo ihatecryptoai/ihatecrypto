@@ -33,6 +33,14 @@ final class FakeHL: URLProtocol {
         var twapCancelRefused = false
         /// activeAssetData's `leverage` for ETH as JSON (`{"type":"isolated","value":3}`); nil: the read gives nothing.
         var leverage: String?
+        /// The open position's entry price.
+        var entryPx = "3000"
+        /// The limit price of the last entry sent (a market entry's IOC).
+        var entryLimit: String?
+        /// A cancel's reply is lost, and nothing is cancelled.
+        var cancelLost = false
+        /// This many reads of the positions still show `position` as it was before the last order (0: none): /info lagging.
+        var stale: (reads: Int, position: Decimal) = (0, 0)
     }
     nonisolated(unsafe) static var state = State()
     static let lock = NSLock()
@@ -79,8 +87,10 @@ final class FakeHL: URLProtocol {
         case "clearinghouseState":
             if state.positionsDown { return nil }
             if main, state.down > 0 { state.down -= 1; return nil }
-            guard main, state.position != 0 else { return #"{"assetPositions":[]}"# }
-            return #"{"assetPositions":[{"position":{"coin":"ETH","szi":"\#(state.position)","entryPx":"3000","unrealizedPnl":"0.1"}}]}"#
+            var size = state.position
+            if main, state.stale.reads > 0 { state.stale.reads -= 1; size = state.stale.position }
+            guard main, size != 0 else { return #"{"assetPositions":[]}"# }
+            return #"{"assetPositions":[{"position":{"coin":"ETH","szi":"\#(size)","entryPx":"\#(state.entryPx)","unrealizedPnl":"0.1"}}]}"#
         default: return "null"
         }
     }
@@ -109,6 +119,7 @@ final class FakeHL: URLProtocol {
         if action["type"] as? String == "cancel" {
             let oids = (action["cancels"] as? [[String: Any]] ?? []).compactMap { ($0["o"] as? NSNumber)?.uint64Value }
             state.sent.append("cancel " + oids.map(String.init).joined(separator: ","))
+            if state.cancelLost { return nil }
             state.orders.removeAll { oids.contains(($0["oid"] as? NSNumber)?.uint64Value ?? 0) }
             return #"{"status":"ok","response":{"type":"cancel","data":{"statuses":["success"]}}}"#
         }
@@ -123,6 +134,7 @@ final class FakeHL: URLProtocol {
             let o = orders.first ?? [:]
             guard o["r"] as? Bool == true else {
                 state.sent.append("entry")
+                state.entryLimit = o["p"] as? String
                 return state.entry(&state)
             }
             state.sent.append(o["b"] as? Bool == true ? "close buy" : "close sell")

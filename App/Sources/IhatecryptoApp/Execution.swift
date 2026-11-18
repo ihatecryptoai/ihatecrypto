@@ -238,6 +238,54 @@ extension Workspace {
         return ((try? pick(Journal(url: journalURL))) ?? []).filter { $0.at >= from }.map { Self.whereToLook($0, solana: solana) }
     }
 
+    /// What a scheduled buy says when it was sent and no outcome came back (`sent`: where to look, Workspace.unsettled);
+    /// nil when nothing is out. Never «failed»: it may have bought, and buying the same by hand would pay twice.
+    /// `next`: when the next one runs, nil when the schedule was stopped meanwhile.
+    nonisolated static func scheduledBuyUnknown(_ symbol: String, error: String, sent: [String], next: String?, in language: String) -> String? {
+        guard !sent.isEmpty else { return nil }
+        let links = sent.joined(separator: " · "), e = error + (error.hasSuffix(".") ? "" : ".")
+        let after = next.map { say("Next one: \($0).", "Следующая: \($0).", "La siguiente: \($0).", in: language) }
+            ?? say("No next one: the schedule was stopped.", "Следующей не будет: расписание остановлено.", "No habrá siguiente: la programación se detuvo.", in: language)
+        return say("Scheduled \(symbol) purchase was sent, status unknown: \(e) Check before buying it again: \(links). ",
+                   "Регулярная покупка \(symbol) отправлена, статус неизвестен: \(e) Проверь, прежде чем покупать ещё раз: \(links). ",
+                   "La compra programada de \(symbol) se envió y su estado es desconocido: \(e) Compruébalo antes de comprar otra vez: \(links). ", in: language) + after
+    }
+
+    /// What a position's move or an entry says when it stopped. `sent`: what it signed that has no outcome in the journal
+    /// (Workspace.unsettled), each as where to look. With any, it is «Sent, status unknown» and the words to look before
+    /// doing it again, never `failed` («Failed: »): an order whose reply was lost may have filled.
+    nonisolated static func stopped(_ error: String, sent: [String], failed: String, in language: String) -> String {
+        guard !sent.isEmpty else { return failed + error }
+        let e = error + (error.hasSuffix(".") ? "" : "."), links = sent.joined(separator: " · ")
+        return say("Sent, status unknown: \(e) Look at «portfolio» before doing it again: \(links).",
+                   "Отправлено, статус неизвестен: \(e) Посмотри «портфель», прежде чем повторять: \(links).",
+                   "Enviado, estado desconocido: \(e) Mira «portfolio» antes de repetirlo: \(links).", in: language)
+    }
+
+    /// The answer to «stop recurring buys»: `n` schedules of ihatecrypto's own were stopped.
+    nonisolated static func schedulesStopped(_ n: Int, in language: String) -> String {
+        n == 0 ? say("There were no scheduled purchases of ihatecrypto's own.", "Регулярных покупок самого ihatecrypto не было.",
+                     "No había compras programadas del propio ihatecrypto.", in: language)
+            : say("Scheduled purchases stopped (\(n)).", "Регулярные покупки остановлены (\(n)).", "Compras programadas detenidas (\(n)).", in: language)
+    }
+
+    /// What is said after it about Jupiter's recurring orders, which that stop doesn't touch: `count` still run on chain
+    /// (nil: Jupiter didn't answer). They keep buying until their own cancel, which signs and has its own card. nil with
+    /// none running. The words are each language's own, as its chat takes them.
+    nonisolated static func jupiterStillBuys(_ count: Int?, in language: String) -> String? {
+        switch count {
+        case 0?: return nil
+        case let j?:
+            return say("Jupiter DCA still runs on chain (\(j)) and keeps buying: «cancel Jupiter DCA» stops it, on a card of its own.",
+                       "Jupiter DCA по-прежнему работает в сети (\(j)) и продолжает покупать: его останавливает «отмени Jupiter DCA», отдельной карточкой.",
+                       "Jupiter DCA sigue en marcha en la red (\(j)) y sigue comprando: «cancela Jupiter DCA» lo detiene, con su propia tarjeta.", in: language)
+        case nil:
+            return say("Jupiter didn't answer, so I couldn't check its recurring orders: «show Jupiter DCA» lists any that still buy.",
+                       "Jupiter не ответил, поэтому его регулярные ордера я не проверил: «покажи Jupiter DCA» покажет те, что ещё покупают.",
+                       "Jupiter no respondió, así que no pude comprobar sus órdenes periódicas: «muestra Jupiter DCA» enseña las que siguen comprando.", in: language)
+        }
+    }
+
     static func whereToLook(_ e: Journal.Entry, solana: String) -> String {
         switch e.chain {
         // A swap with no gas of ours, still «signed», is journaled by our signature, the second: an explorer finds it only by
@@ -473,7 +521,12 @@ extension Workspace {
                 reply("Done: \(opened.asset) \(Fmt.num(opened.size, maxFraction: 6)) at \(Fmt.price(opened.entry)), \(protection).")
             }
         } catch {
-            if let went = wentThrough(since: started, then: error) { reply(went) } else {
+            // An entry, a stop or a bridge signed with no outcome yet may be there: never «stopped» with the model's cards
+            // to try it again, which would open the position twice (as in move() and manage()).
+            let sent = unsettled(since: started)
+            if !sent.isEmpty {
+                reply(Self.stopped(error.localizedDescription, sent: sent, failed: "", in: replyLanguage))
+            } else if let went = wentThrough(since: started, then: error) { reply(went) } else {
                 reply("Execution stopped: \(error.localizedDescription)")
                 noteFailure("\(p.intent.side == .long ? "Long" : "Short") \(IntentParser.pretty(p.market.name))", error)
             }
@@ -881,7 +934,13 @@ extension Workspace {
             case .stopSchedules:
                 let n = schedules.count
                 schedules = []
-                reply(n == 0 ? "There were no scheduled purchases." : "Scheduled purchases stopped (\(n)).")
+                // ihatecrypto's own schedules only. A Jupiter recurring order keeps buying on chain, and stopping it is a
+                // move with a card of its own: the answer names it, never «there were none» over one (the 2026-11-18 audit).
+                // Its own answer first: Jupiter's list can hang for minutes, and the stop is done already.
+                reply(Self.schedulesStopped(n, in: replyLanguage))
+                let running = try? await e.jupiterDCAOrders()
+                if let running { jupiterDCAs = running.isEmpty ? nil : running }
+                if let still = Self.jupiterStillBuys(running?.count, in: replyLanguage) { reply(still) }
                 return
             case .buy(let asset, let usdc): _ = try await e.swap(asset, buy: true, amount: usdc, equity: equity, shown: jupiterShown.flatMap { $0.command == command ? $0.out : nil })
             case .jupiterDCA(let asset, let usdc, let orders, let every):
@@ -1256,19 +1315,26 @@ extension Workspace {
             if ownsExecuting { executing = false }
         }
         if let shown { runningAction = (shown.title, shown.steps, [], Date()) }
-        var ok = true
+        var ok = true, unknown = false
+        let started = Date()
         do { _ = try await executor(wallet).manage(command, asset: coin, policy: policy, equity: equity) } catch {
             ok = false
+            // As in move(): an order this action signed with no outcome in the journal (its reply lost) may be on the
+            // exchange. «Failed» had the model say the close didn't go through and offer the way that would work as
+            // cards, and that card closed a share of what was left (the 2026-11-18 audit). The executor journals every
+            // Hyperliquid action as signed before it posts it (Executor.send), so the journal answers.
+            let sent = unsettled(since: started)
+            unknown = !sent.isEmpty
             if !quiet {
-                reply(say("Failed: ", "Не вышло: ") + error.localizedDescription)
-                noteFailure(shown?.title ?? "\(command) on \(IntentParser.pretty(coin))", error)
+                reply(Self.stopped(error.localizedDescription, sent: sent, failed: say("Failed: ", "Не вышло: "), in: replyLanguage))
+                if sent.isEmpty { noteFailure(shown?.title ?? "\(command) on \(IntentParser.pretty(coin))", error) }
             }
         }
         // The exchange trails it now: the app's own trailing for this coin would only move the fixed stop after it.
         if ok, case .trail = command, exitRules[coin]?.trailingPct != nil { exitRules[coin]?.trailingPct = nil }
         if let shown {
             runningAction = nil
-            finishedAction = (shown.title, CanvasOutcome(at: Date(), ok: ok), shown.steps)
+            finishedAction = (shown.title, CanvasOutcome(at: Date(), ok: ok, unknown: unknown ? true : nil), shown.steps)
             saveCanvas()
         }
         await refresh()
@@ -1512,13 +1578,18 @@ extension Workspace {
                 let line = try await executor(wallet).swap(asset, buy: true, amount: usdc, equity: equity)
                 notify(.moves, say("\(asset.symbol) purchase", "Покупка \(asset.symbol)"), line, schedule: "buy:\(asset.symbol)")
             } catch {
-                let next = find(symbol).map { Fmt.date(schedules[$0].next) } ?? "none, the schedule was stopped"
+                let nextRun = find(symbol).map { Fmt.date(schedules[$0].next) }
+                let next = nextRun ?? "none, the schedule was stopped"
+                // Sent with no outcome yet, as in a move of the user's own (unsettled): it may well have bought. «Purchase
+                // failed» over it sent the user to buy the same again by hand (the 2026-11-18 audit).
+                let unknown = Self.scheduledBuyUnknown(asset.symbol, error: error.localizedDescription, sent: unsettled(since: started), next: nextRun, in: replyLanguage)
                 // Bought, then the read after it failed: a «purchase failed» notice sent the user to buy it again by hand.
-                let went = wentThrough(since: started, then: error)
-                let text = went.map { "\($0) Next one: \(next)." } ?? "Scheduled \(asset.symbol) purchase failed: \(error.localizedDescription). Next one: \(next)."
+                let went = unknown == nil ? wentThrough(since: started, then: error) : nil
+                let text = unknown ?? went.map { "\($0) Next one: \(next)." } ?? "Scheduled \(asset.symbol) purchase failed: \(error.localizedDescription). Next one: \(next)."
                 reply(text)
-                notify(.moves, went == nil ? say("\(asset.symbol) purchase failed", "Покупка \(asset.symbol) не прошла") : say("\(asset.symbol) purchase", "Покупка \(asset.symbol)"),
-                       text, schedule: "buy:\(asset.symbol)", failed: went == nil)
+                notify(.moves, unknown != nil ? say("\(asset.symbol) purchase sent, status unknown", "Покупка \(asset.symbol) отправлена, статус неизвестен")
+                       : went == nil ? say("\(asset.symbol) purchase failed", "Покупка \(asset.symbol) не прошла") : say("\(asset.symbol) purchase", "Покупка \(asset.symbol)"),
+                       text, schedule: "buy:\(asset.symbol)", failed: went == nil && unknown == nil)
             }
             executing = false
         }

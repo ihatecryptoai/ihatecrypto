@@ -16,6 +16,9 @@ public struct ScheduledTask: Codable, Equatable, Sendable, Identifiable {
     public var untrusted: Bool?
     /// Switched off on the Schedule: it doesn't run until it's switched on again.
     public var paused: Bool?
+    /// What the person typed when they made it. Its steps are the model's words: an address or a paid service they name
+    /// counts as the person's own only when it is in here (never for one made through the debug API).
+    public var typed: String?
     /// Pays from the wallet that's on even when there's an automation wallet: its moves wait for Confirm and Touch ID.
     public var fromActive: Bool?
     /// The most the user Confirmed on a card for each paid request among its steps («GET https://… body»), in USDC units:

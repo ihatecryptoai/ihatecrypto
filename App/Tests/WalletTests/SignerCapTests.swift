@@ -69,7 +69,8 @@ private func held(_ cap: SignerCap, _ chain: UInt64, _ calls: [(String, UInt64, 
     // The larger of the two rights counts, and the router is reached through Permit2's right alone.
     let wide = [(usdc, UInt64(0), try ERC20.approve(spender: UniswapV4.permit2, units: 2_000_000)), road[1]]
     #expect(held(cap, 42161, wide)?.contains("at most") == true)
-    #expect(held(cap, 42161, [road[0], (v4, 0, Data([0x35, 0x93, 0x56, 0x4c]))]) == nil)
+    // A call to the router the signer can't read isn't a swap's: only what it reads as one goes under the card.
+    #expect(held(cap, 42161, [road[0], (v4, 0, Data([0x35, 0x93, 0x56, 0x4c]))])?.hasPrefix("call:") == true)
     // A transfer card gives no swap.
     let send = SignerCap(asset: usdc.lowercased(), units: 1_000_000 as UInt64, payee: me, card: "1 USDC to me")
     #expect(held(send, 42161, [(usdc, 0, try ERC20.approve(spender: router, units: 1_000_000)), (router, 0, swap)])?.hasPrefix("call:") == true)

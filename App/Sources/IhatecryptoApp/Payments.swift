@@ -69,8 +69,10 @@ extension Workspace {
         let ask = messages.last(where: \.fromUser)?.text ?? ""
         // Asking a price is a request: only to a service Tempo's directory lists, or a site the user named themselves — so
         // text a lookup slipped into the chat can't have the model send the user's numbers to an address of its choosing.
+        // Named in what they typed (Message.lastTyped): a task's own step or a picked card's title, which the model
+        // wrote, named the site too, and the check was skipped (the 2026-11-15 review).
         let listed = await MPP.serviceName(url)
-        guard listed != nil || MPP.named(host, in: ask) else {
+        guard listed != nil || MPP.named(host, in: Message.lastTyped(messages)) else {
             reply(say("\(host) isn't in Tempo's directory of paid services and isn't in your message, so ihatecrypto doesn't call it. Write its address yourself to use it.",
                       "\(host) нет в каталоге платных сервисов Tempo и нет в твоём сообщении, поэтому ihatecrypto его не вызывает. Напиши его адрес сам, чтобы воспользоваться."), note: note)
             return

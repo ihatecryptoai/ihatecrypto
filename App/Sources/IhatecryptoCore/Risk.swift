@@ -141,7 +141,9 @@ public enum RiskRules {
         let stopDistance = abs(s.entry - s.stopPrice)
         let liqDistance = abs(s.entry - s.liquidationPrice)
         if !i.isHedge, stopDistance > 0, liqDistance < stopDistance * 2 {
-            out.append(Advice(.warn, "Liquidation (\(Fmt.price(s.liquidationPrice))) is less than two stops from entry: a slipping stop could reach it. Lower the leverage."))
+            // A TWAP's liquidation counts its worst entry (RiskCalc.size) and is measured like any other, from the first
+            // price to the stop's own: said with the words the card has for it.
+            out.append(Advice(.warn, "Liquidation (\(Fmt.price(s.liquidationPrice))\(i.twapMinutes == nil ? "" : ", if its parts fill 3% worse")) is less than two stops from entry: a slipping stop could reach it. Lower the leverage."))
         }
 
         // Entry point: the last day's move and the cost of holding.

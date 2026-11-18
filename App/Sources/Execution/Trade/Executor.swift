@@ -543,7 +543,7 @@ public actor Executor {
         if let minutes = p.intent.twapMinutes { return try await runTwap(p, market: market, minutes: minutes) }
         if let limit = p.intent.entryPx { return try await placeLimit(p, market: market, limit: limit) }
 
-        let entryPx = HLAction.price(market.markPx * (long ? 1 + Self.slippage : 1 - Self.slippage), szDecimals: market.szDecimals)
+        let entryPx = Self.entryLimit(card: p.market.markPx, now: market.markPx, long: long, szDecimals: market.szDecimals)
         let order = try HLAction.order([HLOrder(asset: market.index, isBuy: long, price: entryPx, size: p.sizing.size,
                                                 reduceOnly: false, kind: .limit(tif: "Ioc"))])
         let entry: HLReply
@@ -552,14 +552,24 @@ public actor Executor {
         } catch let lost as NoReply {
             // The reply was lost, not necessarily the order: an entry that filled is a position, and it gets its stop as usual.
             // A stop before it went out (the guard, the signer, a Ledger declined) isn't caught here: it comes out as it is.
-            guard let positions = try? await HyperliquidAccount.positions(wallet.evm) else {
+            // Read a few times: /info may show a fill a moment late. One early read said «no position is open» of an
+            // entry that had filled, and it stayed open with no stop and no one told (the 2026-11-18 audit).
+            switch await positionAfterLostReply(market.name, until: { $0.map { ($0.size > 0) == long } == true }) {
+            case nil:
                 throw ExecutionError("The entry's reply didn't come (\(lost.localizedDescription)) and the positions can't be read now. Check \(market.name) on Hyperliquid: if it opened, it has no stop yet.")
+            case .some(nil):
+                throw ExecutionError("The entry's reply didn't come (\(lost.localizedDescription)), and no \(market.name) position is open after several reads: the money should be on your Hyperliquid balance. "
+                    + "The order may still have filled late. Look at «portfolio» before trading \(market.name) again: a \(market.name) position that shows up there is open WITHOUT a stop, and «close \(market.name)» closes it.")
+            // prepare refuses a coin with a position, but minutes may have passed since (a bridge, 1Click): one on the
+            // other side was opened elsewhere. It isn't this order's fill, and this plan's stop would be one for the wrong side.
+            case .some(.some(let open)) where (open.size > 0) != long:
+                throw ExecutionError("The entry's reply didn't come (\(lost.localizedDescription)), and what is open on \(market.name) is a \(open.size > 0 ? "long" : "short") of "
+                    + "\(Fmt.num(abs(open.size), maxFraction: market.szDecimals)), not the \(long ? "long" : "short") this order opens: no stop was placed for it. "
+                    + "If the order filled, it went against that position. Look at «portfolio» before trading \(market.name) again.")
+            case .some(.some(let open)):
+                report("The entry's reply didn't come, but the \(market.name) position is open: placing its stop.")
+                entry = .filled(size: abs(open.size), avgPx: open.entry)
             }
-            guard let open = positions.first(where: { $0.coin == market.name && $0.size != 0 }) else {
-                throw ExecutionError("The entry's reply didn't come (\(lost.localizedDescription)); no \(market.name) position is open, the money is on your Hyperliquid balance.")
-            }
-            report("The entry's reply didn't come, but the \(market.name) position is open: placing its stop.")
-            entry = .filled(size: abs(open.size), avgPx: open.entry)
         }
         guard case .filled(let size, let avgPx) = entry else {
             throw ExecutionError("The entry didn't fill (\(entry)). No position; the money is on your Hyperliquid balance.")
@@ -581,6 +591,30 @@ public actor Executor {
             catch { report("The trailing stop didn't go on (\(error.localizedDescription)): ihatecrypto moves the stop while it's open.") }
         }
         return opened
+    }
+
+    /// A market entry's IOC limit: the mark now with the slippage, never past the bound the card showed from its own mark
+    /// («no worse than»). The mark may have moved up to 1% since the card, and from the fresh mark alone the limit
+    /// reached about 2% from the card's (the 2026-11-18 audit). An entry the tighter limit misses doesn't fill: nothing opens.
+    static func entryLimit(card: Decimal, now: Decimal, long: Bool, szDecimals: Int) -> Decimal {
+        let far: Decimal = long ? 1 + slippage : 1 - slippage
+        return HLAction.price(long ? min(now * far, card * far) : max(now * far, card * far), szDecimals: szDecimals)
+    }
+
+    /// The position on `coin` read back after an order's reply didn't come, up to five times (≈ 2.4 s, as placeLimit
+    /// reads): /info may show a fill a moment late. `until` ends the wait once the read shows what the order would
+    /// leave. `.some(nil)`: read, none open. nil: the positions never read.
+    private func positionAfterLostReply(_ coin: String, until seen: (HyperliquidAccount.Position?) -> Bool) async -> HyperliquidAccount.Position?? {
+        var last: HyperliquidAccount.Position??
+        for attempt in 0..<5 {
+            if let positions = try? await HyperliquidAccount.positions(wallet.evm) {
+                let open = positions.first { $0.coin == coin && $0.size != 0 }
+                last = .some(open)
+                if seen(open) { break }
+            }
+            if attempt < 4 { try? await Task.sleep(for: .milliseconds(600)) }
+        }
+        return last
     }
 
     /// The entry as one TWAP: started, then the stop and take for the whole position once its first part fills (size 0:
@@ -799,29 +833,59 @@ public actor Executor {
         var unconfirmed = refused   // why the group's stop isn't known to be on the exchange
         // Otherwise what's there is read back a few times (≈ 2.4 s): /info may list the limit or show its fill a moment late.
         var read = false, cancelled = false
+        var uncancelled: String?   // why an entry left without its stop may still be on the book
         for attempt in 0..<5 where filled == nil {
             if let entry = (try? await HyperliquidAccount.openOrders(wallet.evm))?.first(where: { $0.coin == market.name && !$0.isTrigger && $0.limitPx == px }) {
                 guard let refused else {
                     report("Limit placed: \(long ? "long" : "short") \(Fmt.num(p.sizing.size, maxFraction: market.szDecimals)) \(market.name) at \(Fmt.price(px)). Stop \(Fmt.price(stop))\(take.map { " and take-profit \(Fmt.price($0))" } ?? ""): active once it fills.")
                     return Opened(asset: market.name, size: p.sizing.size, entry: px, stop: stop, take: take, pending: true)
                 }
-                // On the book without the stop or take that was turned down: it goes before it fills unprotected.
-                let cancel = try await post(HLAction.cancel([(market.index, entry.oid)]), label: "cancel limit")
-                guard !cancel.isError else {
-                    throw ExecutionError("Limit rejected: \(refused). Its entry at \(Fmt.price(px)) waits on the book without it, and Hyperliquid didn't cancel it (\(cancel)): cancel the \(market.name) limit there now.")
+                // On the book without the stop or take that was turned down: it goes before it fills unprotected. A cancel
+                // can go twice, so one whose reply was lost goes once more. A cancel that fails isn't thrown from here: the
+                // entry may have filled just before it, and the positions read below decides. Thrown, «it waits on the
+                // book» was said of a position open with no stop, and a lost reply was a bare network error (the
+                // 2026-11-18 audit and its review).
+                for _ in 0..<2 {
+                    do {
+                        let cancel = try await post(HLAction.cancel([(market.index, entry.oid)]), label: "cancel limit")
+                        uncancelled = cancel.isError ? "Hyperliquid didn't cancel it (\(cancel))" : nil
+                        break
+                    } catch let lost as NoReply {
+                        uncancelled = "its cancel got no answer (\(lost.localizedDescription))"
+                    } catch {
+                        uncancelled = "its cancel wasn't signed (\(error.localizedDescription))"
+                        break
+                    }
                 }
-                cancelled = true
+                cancelled = uncancelled == nil
             }
             if let positions = try? await HyperliquidAccount.positions(wallet.evm) {
                 read = true
                 if let open = positions.first(where: { $0.coin == market.name && $0.size != 0 }) { filled = (abs(open.size), open.entry) }
             }
-            if filled == nil, !cancelled, attempt < 4 { try await Task.sleep(for: .milliseconds(600)) } else { break }
+            if filled == nil, !cancelled, uncancelled == nil, attempt < 4 { try await Task.sleep(for: .milliseconds(600)) } else { break }
+        }
+        // A cancel was tried and no fill shows: one read isn't «none». The entry may have filled just before the cancel
+        // (which then answers «already filled»), with /info a moment late: read several times before saying it waits
+        // on the book, or that nothing is open (the 2026-11-18 audit's review).
+        if filled == nil, cancelled || uncancelled != nil {
+            switch await positionAfterLostReply(market.name, until: { $0 != nil }) {
+            case .some(.some(let open)): (read, filled) = (true, (abs(open.size), open.entry))
+            case .some(nil): read = true
+            case nil: break
+            }
         }
         guard let filled else {
             guard let refused else { throw ExecutionError("The limit isn't among open orders: \(reply).") }
-            throw ExecutionError("Limit rejected: \(refused). " + (cancelled ? "Its entry, waiting on the book without it, was cancelled; no position."
-                : read ? "No position." : "The positions can't be read now: check \(market.name) on Hyperliquid, it may be open without a stop."))
+            if let uncancelled {
+                throw ExecutionError("Limit rejected: \(refused). Its entry at \(Fmt.price(px)) may still wait on the book without its stop: \(uncancelled). "
+                    + "«cancel the limit» removes it. Until then a fill would be a \(market.name) position WITHOUT a stop."
+                    + (read ? "" : " The positions can't be read now either: check \(market.name) on Hyperliquid."))
+            }
+            // Not seen on the book in these reads isn't «not there»: /info may list it late, and it would fill with no stop.
+            throw ExecutionError("Limit rejected: \(refused). " + (cancelled ? "Its entry, waiting on the book without it, was cancelled. No position."
+                : read ? "No position, and no \(market.name) limit shows on the book. If one appears there later, it waits WITHOUT its stop: «cancel the limit» removes it."
+                : "The positions can't be read now: check \(market.name) on Hyperliquid, it may be open without a stop."))
         }
         // The price was already there: the group armed its stop and take at once.
         if unconfirmed == nil {
@@ -835,6 +899,12 @@ public actor Executor {
         } else {
             report("The limit filled at once: \(Fmt.num(filled.size, maxFraction: market.szDecimals)) \(market.name) at \(Fmt.price(filled.avgPx)); stop and take-profit are on the exchange.")
             opened = Opened(asset: market.name, size: filled.size, entry: filled.avgPx, stop: stop, take: take)
+        }
+        // Filled in part, its stop turned down and its entry not cancelled (the cancel failed, or the book never listed
+        // the entry to cancel): the rest may still be on the book, past the size the stop above covers.
+        if refused != nil, !cancelled, opened.size < p.sizing.size {
+            report("The rest of the \(market.name) limit may still wait on the book: \(uncancelled ?? "the book didn't list it to cancel"). "
+                + "«cancel the limit» removes it. What it fills later is past the stop's size.")
         }
         // The half at 1R waited for a fill that has happened: it goes on now, as on a market entry.
         if p.intent.partialTake == true {
@@ -1114,11 +1184,34 @@ public actor Executor {
         }
         let buy = position.size < 0
         let px = HLAction.price(market.markPx * (buy ? 1 + 2 * Self.slippage : 1 - 2 * Self.slippage), szDecimals: market.szDecimals)
-        let result = try await post(try HLAction.order([HLOrder(asset: market.index, isBuy: buy, price: px, size: size, reduceOnly: true,
+        let num = { (d: Decimal) in Fmt.num(d, maxFraction: market.szDecimals) }
+        let result: HLReply
+        do {
+            result = try await post(try HLAction.order([HLOrder(asset: market.index, isBuy: buy, price: px, size: size, reduceOnly: true,
                                                                 kind: .limit(tif: "Ioc"))]), label: "partial close")
+        } catch let lost as NoReply {
+            // Sent, the reply lost: what is open now decides, as in close(asset:). Said as «failed», the same words again
+            // closed half of what was left (the 2026-11-18 audit).
+            let before = abs(position.size)
+            let line: String
+            switch await positionAfterLostReply(asset, until: { abs($0?.size ?? 0) < before }) {
+            case .some(.some(let open)) where abs(open.size) < before:
+                line = "Closed \(num(before - abs(open.size))) \(asset) (the reply didn't come, read from the position): \(num(abs(open.size))) left, stop and take-profit in place."
+            case .some(nil):
+                line = "No \(asset) position is open now (the partial close's reply didn't come): it closed, or its stop or take-profit filled."
+            case .some(.some(let open)):
+                throw ExecutionError("The partial close's reply didn't come (\(lost.localizedDescription)) and the \(asset) position reads \(num(abs(open.size))) now, no less than before. "
+                    + "It may still close: look at «portfolio» before closing more, the same words again would close a share of what is left.")
+            case nil:
+                throw ExecutionError("The partial close's reply didn't come (\(lost.localizedDescription)) and the positions can't be read now. "
+                    + "Part of \(asset) may have closed: look at «portfolio» before closing more.")
+            }
+            report(line)
+            return line
+        }
         guard case .filled(let filled, let avgPx) = result else { throw ExecutionError("The partial close didn't fill: \(result).") }
         let left = abs(position.size) - filled
-        let line = "Closed \(Fmt.num(filled, maxFraction: market.szDecimals)) \(asset) at \(Fmt.price(avgPx)); \(Fmt.num(left, maxFraction: market.szDecimals)) left, stop and take-profit in place."
+        let line = "Closed \(num(filled)) \(asset) at \(Fmt.price(avgPx)). \(num(left)) left, stop and take-profit in place."
         report(line)
         return line
     }
@@ -1158,9 +1251,12 @@ public actor Executor {
         try await verifyProtection(coin: asset, stop: stop, take: nil)
         let stale = old.filter { $0.triggerPx != stop }
         if !stale.isEmpty { _ = try await post(HLAction.cancel(stale.map { (market.index, $0.oid) }), label: "cancel old stop") }
-        let line = target == nil
-            ? "Stop at breakeven: \(Fmt.price(stop)) (entry \(Fmt.price(position.entry)) plus fees). The trade can no longer end in a loss, barring slippage."
-            : "Stop moved to \(Fmt.price(stop))."
+        // A TWAP still buying builds the position past this stop's breakeven: «can no longer end in a loss» was false for
+        // the parts it buys above it (the 2026-11-18 audit).
+        let line = target != nil ? "Stop moved to \(Fmt.price(stop))."
+            : rest > 0 ? "Stop at breakeven for the \(Fmt.num(held, maxFraction: market.szDecimals)) \(asset) held so far: \(Fmt.price(stop)) (entry \(Fmt.price(position.entry)) plus fees). "
+                + "The TWAP is still \(long ? "buying" : "selling"): what it \(long ? "buys above" : "sells below") that price loses at this stop. «cancel the TWAP» ends it."
+            : "Stop at breakeven: \(Fmt.price(stop)) (entry \(Fmt.price(position.entry)) plus fees). The trade can no longer end in a loss, barring slippage."
         report(line)
         return line
     }

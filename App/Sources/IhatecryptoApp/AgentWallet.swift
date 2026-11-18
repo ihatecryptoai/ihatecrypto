@@ -190,7 +190,7 @@ extension Workspace {
         if policy == nil, type == "agent_freeze" || type == "agent_unfreeze" {
             guard let shown = g.previewPolicy, let hash = g.previewHash, AgentAPI.policyHash(shown) == hash,
                   let p = (try? JSONSerialization.jsonObject(with: shown)) as? [String: Any], p["frozen"] as? Bool == (type == "agent_freeze"),
-                  let cap = ((p["budget"] as? [String: Any])?["daily_usd"] as? String).flatMap({ Decimal(string: $0) }),
+                  let cap = ((p["budget"] as? [String: Any])?["daily_usd"]).flatMap(AgentOwner.dollars),
                   let today = agentWallet?.dailyUSD, cap <= today else {
                 throw ExecutionError("The Agent API would install other rules with this \(type == "agent_freeze" ? "freeze" : "unfreeze"). Nothing was signed.")
             }

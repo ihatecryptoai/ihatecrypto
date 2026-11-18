@@ -201,7 +201,11 @@ struct Reply: View {
         let boxed = !failed && list == nil && (outcome || emoji != nil || head?.result == true)
         VStack(alignment: .leading, spacing: 8) {
             if head != nil || message.at != nil { header(head) }
-            if failed {
+            if message.note == Message.crash {
+                // Drawn as it is, never read as markdown or data: its words are a file's that another program can write.
+                // Cleaned (Crashes.plain), markdown still made a link of a bare «www.» host and decoded «&#47;».
+                Text(verbatim: message.text).textSelection(.enabled).lineSpacing(3).fixedSize(horizontal: false, vertical: true)
+            } else if failed {
                 Label { styled(String(text.dropFirst(8))).foregroundStyle(Brand.blockedInk) } icon: {
                     Image(systemName: "xmark.octagon.fill").foregroundStyle(Brand.loss)
                 }

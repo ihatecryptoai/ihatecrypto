@@ -156,6 +156,17 @@ extension Executor {
             .map { Date().timeIntervalSince($0.at) < 60 } ?? false
     }
 
+    /// What a borrow that stopped after its collateral went up says. `unknown`: the borrow was sent and nothing came back
+    /// (a node quiet after the broadcast). «The borrow didn't go through» with the words to borrow again was said then
+    /// too, and those words put a second debt on a loan that was there already (the 2026-11-18 audit): sent with no
+    /// answer, it says so and names no words to repeat.
+    static func borrowStopped(collateral: String, place: String, error: String, unknown: Bool, again: String) -> String {
+        let up = "The \(collateral) is up as collateral on \(place) now", e = error + (error.hasSuffix(".") ? "" : ".")
+        return unknown
+            ? "\(up), and the borrow was sent with no answer from the network yet: \(e) It may be there already: look at the loan before borrowing again."
+            : "\(up), but the borrow didn't go through: \(e) «\(again)» borrows against it without putting more up."
+    }
+
     /// Borrows `usdc` on Kamino to this wallet; `adding` of `stock` goes in as collateral first (its own transaction,
     /// the first one on the market pays the position's rent). Refused when the health factor would fall under
     /// `minimumHealth` or past Kamino's borrow limit.
@@ -183,6 +194,8 @@ extension Executor {
         var deposited = false
         // The card showed what a first deposit's rent is: no question about it here.
         if let stock, let adding, adding > 0 { _ = try await kamino(stock, amount: adding, deposit: true, acceptRent: true); deposited = true }
+        let borrowNote = "Kamino borrow \(Fmt.num(usdc)) USDC on the \(Self.kaminoMarketWord(p.market)) market"
+        let began = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))   // the journal keeps whole seconds
         do {
             // Kamino builds a borrow only once it sees the position a deposit just opened: a few seconds after it lands.
             var wire: Data?
@@ -201,12 +214,14 @@ extension Executor {
             // What arrives is what the card said, give or take 1%: a borrow Kamino built bigger would owe more than shown,
             // down to Kamino's own limit instead of the 1.5 line.
             _ = try await signAndSend(wire, lastValid: lastValid, owners: [myUSDC: wallet.solana], rules: [(myUSDC, "USDC", true, Int64(units) * 99 / 100)],
-                                      note: "Kamino borrow \(Fmt.num(usdc)) USDC on the \(Self.kaminoMarketWord(p.market)) market", lamportsAtLeast: -12_000_000,
+                                      note: borrowNote, lamportsAtLeast: -12_000_000,
                                       atMost: [myUSDC: Int64(units) * 101 / 100])
         } catch where deposited {
-            // The stock is up already: the same words again would put it up twice.
-            throw ExecutionError("The \(Fmt.num(adding ?? 0, maxFraction: 6)) \(stock ?? "") is up as collateral on \(place) now, but the borrow didn't go through: "
-                                 + "\(error.localizedDescription) «borrow \(Fmt.num(usdc)) USDC on kamino against \(stock ?? "")» borrows against it without putting more up.")
+            // The stock is up already: the same words again would put it up twice. And a borrow still «signed» in the
+            // journal went out with no answer: it may be there.
+            let unknown = (try? journal.unresolved())?.contains { $0.chain == "solana" && $0.note.hasPrefix(borrowNote) && $0.at >= began } == true
+            throw ExecutionError(Self.borrowStopped(collateral: "\(Fmt.num(adding ?? 0, maxFraction: 6)) \(stock ?? "")", place: place, error: error.localizedDescription,
+                                                    unknown: unknown, again: "borrow \(Fmt.num(usdc)) USDC on kamino against \(stock ?? "")"))
         }
         let owed = Self.usdcOwed(try await Kamino.loan(wallet: wallet.solana, market: p.market)), was = p.debtUSD - usdc
         let now = try await kaminoLoan(p.market) { Self.usdcOwed($0) > owed || ($0?.debtUSD ?? 0) > was + usdc / 2 }

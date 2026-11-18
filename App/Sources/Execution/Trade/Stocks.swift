@@ -146,7 +146,7 @@ extension Executor {
         report("\(token.name) (\(symbol)): ≈ \(Fmt.usd(price)) a token on Uniswap \(useV4 ? "v4" : "v3 (pool fee \(Fmt.num(Decimal(v3?.fee ?? 0) / 10_000))%)").")
         try await ensureEVM(.robinhood, usdc: units)
         let before = try await balance(token.address, on: rpc)
-        let hash: String
+        let hash: String, quoted: Decimal
         // Quoted again with the money there: the price may have moved while the bridge ran. That quote is the one signed,
         // so it is held to the same band.
         let band = listing == nil ? "Robinhood's own \(Fmt.usd(q.bid))–\(Fmt.usd(q.ask))" : "DexScreener's \(Fmt.usd(q.bid))"
@@ -160,11 +160,13 @@ extension Executor {
                 throw ExecutionError("Uniswap v4 no longer quotes \(symbol); the USDG waits on Robinhood Chain. Nothing was swapped.")
             }
             try checkAgain(fresh)
+            quoted = fresh
             hash = try await v4Swap(route, tokenIn: usdg, units: Decimal(units), minOut: (fresh * 99 / 100).rounded(0, .down),
                                     what: "\(Fmt.num(Decimal(units) / 1_000_000)) USDG", note: "Buy \(symbol) for \(Fmt.num(Decimal(units) / 1_000_000)) USDG on Uniswap v4")
         } else {
             guard let fresh = try await bestPool(usdg, token.address, amountIn: Decimal(units)) else { throw ExecutionError(noPool(symbol, listing)) }
             try checkAgain(fresh.out)
+            quoted = fresh.out
             let minimum = (fresh.out * 99 / 100).rounded(0, .down)
             hash = try await approveAndSend(rpc, token: usdg, spender: UniswapV3.robinhoodRouter, units: Decimal(units),
                                             approveNote: "Approve exactly \(Fmt.num(Decimal(units) / 1_000_000)) USDG to Uniswap", to: UniswapV3.robinhoodRouter,
@@ -172,14 +174,16 @@ extension Executor {
                                                                                  amountIn: Decimal(units), amountOutMinimum: minimum),
                                             note: "Buy \(symbol) for \(Fmt.num(Decimal(units) / 1_000_000)) USDG")
         }
-        var after = try await balance(token.address, on: rpc)
-        for _ in 0..<10 where after <= before {
-            try await Task.sleep(for: .seconds(1))
-            after = try await balance(token.address, on: rpc)
+        // After the buy nothing throws, and «not seen yet» isn't 0 (Self.seen): the quote that was signed stands in, as «≈».
+        let address = token.address
+        let after = await Self.seen(above: before) { try await self.balance(address, on: rpc) }
+        let got = (after.map { $0 - before } ?? quoted) / scale, paid = Decimal(units) / 1_000_000
+        traded?("robinhood:\(token.address.lowercased())", got, paid)
+        let bought = "\(Fmt.num(got, maxFraction: 6)) \(symbol) (\(token.name)) for \(Fmt.num(paid)) USDG — ≈ \(Fmt.usd(got > 0 ? paid / got : price)) a token."
+        guard let after else {
+            return "Bought ≈ \(bought) The buy went through, and the node hasn't shown the \(symbol) yet. \(EVMNetwork.robinhood.explorer)/tx/\(hash)"
         }
-        let got = (after - before) / scale
-        traded?("robinhood:\(token.address.lowercased())", got, Decimal(units) / 1_000_000)
-        return "Bought \(Fmt.num(got, maxFraction: 6)) \(symbol) (\(token.name)) for \(Fmt.num(Decimal(units) / 1_000_000)) USDG — ≈ \(Fmt.usd(got > 0 ? (Decimal(units) / 1_000_000) / got : price)) a token. You hold \(Fmt.num(after / scale, maxFraction: 6)) \(symbol) on Robinhood Chain. \(EVMNetwork.robinhood.explorer)/tx/\(hash)"
+        return "Bought \(bought) You hold \(Fmt.num(after / scale, maxFraction: 6)) \(symbol) on Robinhood Chain. \(EVMNetwork.robinhood.explorer)/tx/\(hash)"
     }
 
     /// A token Uniswap v3 doesn't pool with USDG, bought by Relay's swap on Robinhood Chain: an exact USDG approve to the
@@ -340,7 +344,7 @@ extension Executor {
         }
         try await ensureEVM(.robinhood, usdc: 0)
         let before = try await rpc.tokenBalance(usdg, owner: me)
-        let hash: String
+        let hash: String, quoted: Decimal
         let tokens = "\(Fmt.num(wanted / scale, maxFraction: 6)) \(symbol)"
         if useV4, let route = v4 {
             guard let fresh = await v4Quote(route.key, zeroForOne: route.zeroForOne, amount: wanted) else {
@@ -351,25 +355,24 @@ extension Executor {
             guard now >= q.bid * Decimal(string: "0.95")! else {
                 throw ExecutionError("Asked again, Uniswap would pay \(Fmt.usd(now)) a token, more than 5% under \(listing == nil ? "Robinhood's own bid" : "DexScreener's price") \(Fmt.usd(q.bid)). Nothing was swapped.")
             }
+            quoted = fresh
             hash = try await v4Swap(route, tokenIn: token.address, units: wanted, minOut: (fresh * 99 / 100).rounded(0, .down), what: tokens,
                                     note: "Sell \(tokens) on Uniswap v4")
         } else {
             guard let pool = v3 else { throw ExecutionError(noPool(symbol, listing)) }
+            quoted = pool.out
             hash = try await approveAndSend(rpc, token: token.address, spender: UniswapV3.robinhoodRouter, units: wanted,
                                             approveNote: "Approve exactly \(tokens) to Uniswap", to: UniswapV3.robinhoodRouter,
                                             data: try UniswapV3.exactInputSingle(tokenIn: token.address, tokenOut: usdg, fee: pool.fee, recipient: me,
                                                                                  amountIn: wanted, amountOutMinimum: (pool.out * 99 / 100).rounded(0, .down)),
                                             note: "Sell \(tokens)")
         }
-        var after = try await rpc.tokenBalance(usdg, owner: me)
-        for _ in 0..<10 where after <= before {
-            try await Task.sleep(for: .seconds(1))
-            after = try await rpc.tokenBalance(usdg, owner: me)
-        }
-        // A balance read lower after the sale (a node behind, USDG leaving at the same time) gives 0, never a UInt64 trap
-        // after the sale went through.
-        let received = Decimal(after > before ? after - before : 0) / 1_000_000
+        // After the sale nothing throws, and a balance that hasn't grown (a node behind, USDG leaving at the same time) isn't
+        // «for 0 USDG» with 0 proceeds in the P/L (Self.seen): the quote that was signed stands in, said as «≈».
+        let after = await Self.seen(above: before) { try await rpc.tokenBalance(usdg, owner: me) }
+        let received = (after.map { Decimal($0 - before) } ?? quoted) / 1_000_000
         traded?("robinhood:\(token.address.lowercased())", -wanted / scale, received)
-        return "Sold \(Fmt.num(wanted / scale, maxFraction: 6)) \(symbol) for \(Fmt.num(received)) USDG. Say “move USDG from Robinhood to Solana” to bring it back. \(EVMNetwork.robinhood.explorer)/tx/\(hash)"
+        let sold = after == nil ? "≈ \(Fmt.num(received)) USDG: the sale went through, and the node hasn't shown the USDG yet." : "\(Fmt.num(received)) USDG."
+        return "Sold \(Fmt.num(wanted / scale, maxFraction: 6)) \(symbol) for \(sold) Say “move USDG from Robinhood to Solana” to bring it back. \(EVMNetwork.robinhood.explorer)/tx/\(hash)"
     }
 }

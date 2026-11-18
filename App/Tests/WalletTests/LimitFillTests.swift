@@ -157,7 +157,7 @@ extension FakeHyperliquid {
 
         r = await execute(p) { s in s.entry = { _ in mixed } }
         #expect(r.opened == nil && r.sent == ["leverage", "limit sl+tp"])
-        #expect(r.text.hasPrefix("Limit rejected: Trigger order has invalid price") && r.text.hasSuffix("No position."))
+        #expect(r.text.hasPrefix("Limit rejected: Trigger order has invalid price") && r.text.contains(". No position, and no ETH limit shows on the book."))
 
         r = await execute(p) { s in s.entry = { s in s.positionsDown = true; return mixed } }
         #expect(r.opened == nil && !r.text.contains("No position") && r.text.contains("can't be read"))
@@ -169,7 +169,7 @@ extension FakeHyperliquid {
         let mixed = #"{"status":"ok","response":{"type":"order","data":{"statuses":[{"resting":{"oid":9}},{"error":"Trigger order has invalid price."}]}}}"#
         let r = await execute(p) { s in s.entry = { s in s.orders = [book(p)]; return mixed } }
         #expect(r.opened == nil && r.sent == ["leverage", "limit sl+tp", "cancel 9"] && r.state.orders.isEmpty)
-        #expect(r.text.contains("Trigger order has invalid price") && r.text.contains("was cancelled; no position"))
+        #expect(r.text.contains("Trigger order has invalid price") && r.text.contains("was cancelled. No position."))
     }
 
     /// Rested, then gone from the book a moment later because it filled: a position like one that filled at once. One

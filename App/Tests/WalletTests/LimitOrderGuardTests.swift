@@ -32,9 +32,9 @@ private func order(_ change: (inout [String: Any]) -> Void = { _ in }) -> OneCli
     OneClick.parseOrder(["type": "orders", "id": "ord_1", "attributes": answer(change)])!
 }
 
-private func check(_ o: OneClick.Order, deposit sent: String = "100000000", most: Decimal = 100_000_000, sell: Bool = true) -> Verdict {
+private func check(_ o: OneClick.Order, most: Decimal = 100_000_000, sell: Bool = true) -> Verdict {
     OrderGuard.check(bound: o.fields, sell: sell, base: sol, quote: usdc, quantity: "100000000", price: 200, depositAddress: deposit,
-                     recipient: me, refundTo: me, deposit: sent, most: most, fee: OneClick.orderFee, deadline: ends, now: now)
+                     recipient: me, refundTo: me, most: most, fee: OneClick.orderFee, deadline: ends, now: now)
 }
 
 @Test func anOrderHeldAsAskedPasses() {
@@ -62,8 +62,8 @@ private func check(_ o: OneClick.Order, deposit sent: String = "100000000", most
     // Resting far longer than asked, or about to run out.
     #expect(!check(order { $0["deadline"] = "2027-01-01T00:00:00.000Z" }).ok)
     #expect(!check(order { $0["deadline"] = "2026-11-11T12:01:00.000Z" }).ok)
-    // A deposit other than what the swap view takes, or more than approved.
-    #expect(!check(order(), deposit: "100000001").ok)
+    // A swap view that takes other than the sale's own quantity, or more than approved.
+    #expect(!check(order { $0["swapView"] = ["swapType": "EXACT_INPUT", "originAsset": sol, "destinationAsset": usdc, "amountIn": "100000001", "minAmountOut": "20000000"] }).ok)
     #expect(!check(order(), most: 99_999_999).ok)
 }
 
@@ -73,9 +73,8 @@ private func check(_ o: OneClick.Order, deposit sent: String = "100000000", most
         $0["side"] = "BUY"
         $0["swapView"] = ["swapType": "EXACT_OUTPUT", "originAsset": usdc, "destinationAsset": sol, "maxAmountIn": "19950000", "amountOut": "100000000"]
     }
-    #expect(check(buy, deposit: "19950000", most: 20_000_000, sell: false).ok)
-    #expect(!check(buy, deposit: "19950000", most: 19_000_000, sell: false).ok)
-    #expect(!check(buy, deposit: "20000000", most: 20_000_000, sell: false).ok)
+    #expect(check(buy, most: 20_000_000, sell: false).ok)
+    #expect(!check(buy, most: 19_000_000, sell: false).ok)
 }
 
 @Test func aPriceThroughTheMarketFillsAtOnce() {

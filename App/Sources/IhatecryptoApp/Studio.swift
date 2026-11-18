@@ -1522,13 +1522,14 @@ struct StudioCanvas: View {
                 // A spread waiting to be signed: its Confirm on the canvas too, not only under the chat.
                 PendingButtons()
             } else if !hasRoute, let b = board, b.outcome == nil,
-                      // The request that drew it, not a «cancel» or a «да» said after (Refresh asked «cancel» again).
-                      let request = b.messages.last(where: { $0.fromUser && !ChatWords.confirms($0.text) && !ChatWords.declines($0.text) })?.text {
-                Button { Task { await ws.send(request) } } label: {
+                      // The request that drew it, asked again with its note: a task's steps or a card's title is still not
+                      // what the person typed.
+                      let request = Message.request(in: b.messages) {
+                Button { Task { await ws.send(request.text, note: request.note) } } label: {
                     Label("Refresh", systemImage: "arrow.clockwise").font(.ui(13, .semibold)).padding(.horizontal, 6)
                 }
                 .buttonStyle(.bordered).controlSize(.large).disabled(ws.busy)
-                .help("Asks “\(request)” again for fresh numbers")
+                .help("Asks “\(request.text)” again for fresh numbers")
             }
         }
     }
@@ -2209,7 +2210,7 @@ extension Workspace {
                 lines = [row("amount", "\(Fmt.num(s.size, maxFraction: m.szDecimals)) \(name)"),
                          row(intent.entryPx == nil ? "entry" : "limit", "\(intent.entryPx == nil ? "≈ " : "")\(Fmt.price(s.entry))"),
                          row("margin", Fmt.usd(s.margin)),
-                         row("liquidation", "≈ \(Fmt.price(s.liquidationPrice))")]
+                         row(intent.twapMinutes == nil ? "liquidation" : "liquidation, fills 3% worse", "≈ \(Fmt.price(s.liquidationPrice))")]
             }
             // What stops it goes first, in red.
             // Unsized, the block's lines are already the problem: once is enough.

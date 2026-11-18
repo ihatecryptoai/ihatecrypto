@@ -667,7 +667,10 @@ import WalletCore
     #expect(EVMCall.decode(nested) == .contract(selector: "0xac9650d8") && EVMCall.decode(multicall([multicall([single])])) == .contract(selector: "0xac9650d8"))
     // Amounts the signer can't read are said so, never left out in silence.
     let two = EVMCall.decode(multicall([single, single]))
-    #expect(two.summary(chainId: 8453, to: thief, value: 0) == "swap on Uniswap on Base, paying this wallet. The signer can't read its amounts")
+    // Said at Uniswap's own router: anywhere else the same bytes are that contract's call (the 2026-11-15 review).
+    let v3Router = UniswapV3.on(8453)!.router, v2Router = UniswapV2.on(8453)!.router
+    #expect(two.summary(chainId: 8453, to: v3Router, value: 0) == "swap on Uniswap on Base, paying this wallet. The signer can't read its amounts")
+    #expect(two.summary(chainId: 8453, to: thief, value: 0) == "call the contract 0x\(thief.dropFirst(2).prefix(4))…\(thief.suffix(4)) on Base")
     // What a call takes by an approval given before it (the automation wallet's budget counts that approval): a swap's
     // sold token and amount, nothing for a swap of the coin, a deposit's token and amount, an unread call at a spender.
     func pulls(_ data: Data, to: String = thief) -> (String?, Decimal?)? { EVMCall.decode(data).pulls(to: to, data: data, chainId: 8453).map { ($0.token, $0.units) } }
@@ -681,9 +684,9 @@ import WalletCore
     let unread = Data(hex: "f9e4bab4")! + Data(count: 64)
     #expect(pulls(unread, to: Permit3009.relayProxies.first!)! == (nil, nil) && pulls(unread) == nil)
     // The prompt says both amounts, the dollar and the wrapped coin by name; an unknown token by its raw units.
-    #expect(EVMCall.decode(exactInput).summary(chainId: 8453, to: thief, value: 0) == "swap 5 USDC for at least 0.000000000000000009 WETH on Uniswap on Base, paying this wallet")
-    #expect(EVMCall.decode(exactOutput).summary(chainId: 8453, to: thief, value: 0) == "swap at most 0.000000000000000005 WETH for 0.000001 USDC on Uniswap on Base, paying this wallet")
-    #expect(EVMCall.decode(v2ETHIn).summary(chainId: 8453, to: thief, value: 1_000_000_000_000_000) == "swap 0.001 ETH for at least 0.000001 USDC on Uniswap on Base, paying this wallet")
+    #expect(EVMCall.decode(exactInput).summary(chainId: 8453, to: v3Router, value: 0) == "swap 5 USDC for at least 0.000000000000000009 WETH on Uniswap on Base, paying this wallet")
+    #expect(EVMCall.decode(exactOutput).summary(chainId: 8453, to: v3Router, value: 0) == "swap at most 0.000000000000000005 WETH for 0.000001 USDC on Uniswap on Base, paying this wallet")
+    #expect(EVMCall.decode(v2ETHIn).summary(chainId: 8453, to: v2Router, value: 1_000_000_000_000_000) == "swap 0.001 ETH for at least 0.000001 USDC on Uniswap on Base, paying this wallet")
     // Every swap the signer reads is one it asks about afresh; an approval or a transfer isn't.
     #expect(EVMCall.decode(exactInput).swaps && EVMCall.decode(v2ETHIn).swaps)
     #expect(!EVMCall.decode(try ERC20.approve(spender: thief, amount: 5)).swaps && !EVMCall.decode(Data()).swaps)

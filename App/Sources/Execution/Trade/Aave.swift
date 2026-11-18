@@ -310,7 +310,8 @@ extension Executor {
             if better {
                 let started = Date()
                 let got = try await cctpMove(from: net, to: dest, units: amount, maxFee: cctp.maxFee)
-                return "Moved \(show(amount)) USDC from \(net.name) to \(there) through Circle's CCTP in \(Int(Date().timeIntervalSince(started))) s: \(Fmt.num(got)) USDC arrived."
+                return "Moved \(show(amount)) USDC from \(net.name) to \(there) through Circle's CCTP in \(Int(Date().timeIntervalSince(started))) s: "
+                    + Self.cctpArrived(got, on: there)
             }
         }
         // NEAR Intents' 1Click for the same USDC, when it serves both ends and no gas has to come along: the better lands.

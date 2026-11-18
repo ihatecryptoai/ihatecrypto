@@ -766,15 +766,22 @@ public enum EVMCall: Equatable, Sendable {
             guard let r = address(i), !literal || r.lowercased() != Self.msgSender else { return nil }
             return .swap(recipient: r, terms: SwapTerms.read(selector, Data(args)))
         }
+        // A call that takes a right back (a zero amount, a «false») is read as one only exactly as long as it is: with
+        // anything after it, it's the contract's own call and asked about. At any contract and with any tail it was
+        // «a revoke», and no one was asked (the 2026-11-15 review). One that gives a right is read whatever follows it,
+        // so it's still refused, or its spender asked about.
+        func whole(_ word: Data) -> Bool { word.contains { $0 != 0 } || args.count == 64 }
         switch selector {
+        // approve is read with any tail, a zero one too: ERC-721 shares the selector, and token 0 handed to its spender
+        // must stay a payee's. A zero with a tail is refused instead (targetRefusal).
         case "095ea7b3": if let s = address(0), let a = word(1) { return .approve(spender: s, amount: a) }
         // increaseAllowance, and increaseApproval of older tokens (WBTC, LINK, OpenZeppelin before 2.0).
-        case "39509351", "d73dd623": if let s = address(0), let a = word(1) { return .increaseAllowance(spender: s, amount: a) }
+        case "39509351", "d73dd623": if let s = address(0), let a = word(1), whole(a) { return .increaseAllowance(spender: s, amount: a) }
         // Tempo's transferWithMemo pays like transfer: the same recipient check applies.
         case "a9059cbb", "95777d59": if let t = address(0), let a = word(1) { return .transfer(to: t, amount: a) }
         case "23b872dd": if let f = address(0), let t = address(1), let a = word(2) { return .transferFrom(from: f, to: t, amount: a) }
         // Any non-zero word grants: a contract that doesn't check the bool is 0 or 1 (ABI coder v1, Solady) reads 2 as yes.
-        case "a22cb465": if let o = address(0), let b = word(1) { return .setApprovalForAll(operator: o, approved: b.contains { $0 != 0 }) }
+        case "a22cb465": if let o = address(0), let b = word(1), whole(b) { return .setApprovalForAll(operator: o, approved: b.contains { $0 != 0 }) }
         case "d505accf", "8fcbaf0c": return .permit
         // Uniswap v3's exactInputSingle and exactOutputSingle, SwapRouter02's and the first SwapRouter's (with a deadline):
         // a tuple of plain fields, the recipient fourth.
@@ -806,9 +813,9 @@ public enum EVMCall: Equatable, Sendable {
         case "3593564c": if let swap = UniswapV4.decodeExecute(data) { return .v4Swap(swap) }
         case "e21fd0e9": if let swap = KyberSwap.decode(data) { return .kyberSwap(swap) }
         case "42842e0e", "b88d4fde", "f242432a", "2eb2c2d6": if let f = address(0), let t = address(1) { return .nftTransfer(from: f, to: t) }
-        case "c04a8a10": if let d = address(0), let a = word(1) { return .delegation(to: d, granted: a.contains { $0 != 0 }) }
+        case "c04a8a10": if let d = address(0), let a = word(1), whole(a) { return .delegation(to: d, granted: a.contains { $0 != 0 }) }
         // Morpho Blue's setAuthorization, Compound III's allow and ERC-6909's setOperator: (address, bool).
-        case "eecea000", "110496e5", "558a7297": if let d = address(0), let b = word(1) { return .delegation(to: d, granted: b.contains { $0 != 0 }) }
+        case "eecea000", "110496e5", "558a7297": if let d = address(0), let b = word(1), whole(b) { return .delegation(to: d, granted: b.contains { $0 != 0 }) }
         // WETH9's deposit() and withdraw(amount), exactly as long as they are: with anything after them the call isn't
         // read as one (the 2026-11-13 review: a tail went unseen under «unwrap»).
         case "d0e30db0": if args.isEmpty { return .wrap }
@@ -877,10 +884,24 @@ public enum EVMCall: Equatable, Sendable {
     /// What the transaction does, in words for the Touch ID prompt, which reads «ihatecrypto is trying to <this>»:
     /// «send 0.185357 USDC to 0x060b…9Ff0 on Tempo». Read from the calldata by the signer itself, never from the app's
     /// description of it; a token or contract it doesn't know is named by its address.
-    public func summary(chainId: UInt64, to: String, value: UInt64) -> String { summary(chainId: chainId, to: to, wei: ABI.uint(value)) }
+    /// `site` and `multisig` as in `unreadTarget`: a call read by its selector at a contract that isn't its protocol's own
+    /// is that contract's call and is named as one. «swap … on Uniswap» was the prompt for a call to Relay's proxy, and
+    /// «the multisig's signed move» for a page's contract that answers Safe's selector (the 2026-11-15 review).
+    public func summary(chainId: UInt64, to: String, value: UInt64, site: Bool = false, multisig: Bool = false) -> String {
+        summary(chainId: chainId, to: to, wei: ABI.uint(value), site: site, multisig: multisig)
+    }
+
+    /// The call a multisig's move makes, read one level deep. A move that is itself a multisig's move is refused
+    /// (Safe.execRefusal), and read level after level a page's nested one ran the signer out of stack before any check
+    /// (the 2026-11-15 review): it stays a call the signer doesn't read.
+    static func inner(_ data: Data) -> EVMCall {
+        let call = decode(data)
+        if case .multisigExec = call { return .contract(selector: "0x" + data.prefix(4).hex) }
+        return call
+    }
 
     /// `wei` as a 32-byte word: a multisig's move carries a uint256, past the 18.4 coins a UInt64 holds.
-    private func summary(chainId: UInt64, to: String, wei: Data) -> String {
+    private func summary(chainId: UInt64, to: String, wei: Data, site: Bool = false, multisig: Bool = false) -> String {
         let paid = wei.contains { $0 != 0 }
         let net = "on " + (EVMRPC.names[chainId] ?? "network \(chainId)")
         func short(_ a: String) -> String { a.count > 12 ? "\(a.prefix(6))…\(a.suffix(4))" : a }
@@ -890,6 +911,16 @@ public enum EVMCall: Equatable, Sendable {
         }
         let coins = "\(units(wei, 18)) \(EVMRPC.coin(chainId))"
         if case .plain = self { return "send \(coins) to \(short(to)) \(net)" }
+        if unreadTarget(to: to, chainId: chainId, site: site, multisig: multisig) != nil {
+            var what = "call the contract \(short(to)) \(net)"
+            // What a multisig there would do is still said: its payees are asked about, and a person's own multisig the
+            // signer hasn't signed for yet reads the same.
+            if case .multisigExec(let target, let v, let d, _) = self {
+                what += ", which the signer doesn't know as a multisig of yours, with what reads as a multisig's move: "
+                    + EVMCall.inner(d).summary(chainId: chainId, to: target, wei: v)
+            }
+            return paid ? what + ", paying \(coins)" : what
+        }
         // A token the signer can't name shows its raw units: an amount on the prompt, never none. The network's coin (v4's
         // zero currency) and its wrapped form (the one Uniswap's v2 router uses there) are named: 18 decimals, by design.
         func amount(_ word: Data, of token: String) -> String {
@@ -937,7 +968,7 @@ public enum EVMCall: Equatable, Sendable {
         case .repay(let asset, let a, _): a.allSatisfy({ $0 == 0xff }) ? "repay all of this wallet's \(EVMRPC.dollars[asset.lowercased()] ?? short(asset)) debt to \(short(to)) \(net)"
             : "repay \(amount(a, of: asset)) of this wallet's debt to \(short(to)) \(net)"
         case .multisigExec(let target, let v, let d, _):
-            "carry out the multisig \(short(to))'s signed move: " + EVMCall.decode(d).summary(chainId: chainId, to: target, wei: v)
+            "carry out the multisig \(short(to))'s signed move: " + EVMCall.inner(d).summary(chainId: chainId, to: target, wei: v)
         case .contract where to.lowercased() == Tempo.feeManager: "pay Tempo's fees in USDC from now on"
         default: "call the contract \(short(to)) \(net)"
         }
@@ -984,7 +1015,9 @@ public enum EVMCall: Equatable, Sendable {
 
     /// An allowance none of ihatecrypto's own approvals reaches: ≥ 2⁹⁶ units (79 billion tokens of 18 decimals). Drainers
     /// ask for the maximum, 2¹²⁸ − 1 or 10³⁰ — past any balance; the old ≥ 2¹²⁸ line let the last two through.
-    /// ponytail: more than 79 billion of an 18-decimal token can't be approved in one go; compare with the balance if that matters.
+    /// A dollar, whose decimals the signer knows, has a line of its own: a trillion of it (targetRefusal).
+    /// ponytail: more than 79 billion of an 18-decimal token can't be approved in one go, and 2⁹⁶ − 1 units of a token with
+    /// few decimals the signer doesn't know (WBTC's 8) still passes; compare with the balance if that matters.
     static func unlimited(_ amount: Data) -> Bool { amount.prefix(20).contains { $0 != 0 } }
 
     /// What EVM `calls` move out, into `flows`, or why they can't go under a card. What leaves the wallet itself (a transfer,
@@ -1049,9 +1082,11 @@ public enum EVMCall: Equatable, Sendable {
                     guard let order = order(id), args.count == 4 * 32, let token = ABI.address(in: args, word: 1),
                           let amount = ABI.decimal(in: args, word: 2) else { return "a Relay deposit the signer can't count goes with it." }
                     pull(key(token), amount, order.recipient, by: to)
-                } else if swap, c.value == 0, reaches(to) {
-                    // An unread swap, bounded by its right above.
-                } else if swap, c.value > 0 {
+                } else if swap, c.value == 0, reaches(to), call.swaps || (Permit3009.relayProxies.contains(to) && call == .contract(selector: "0x" + c.data.prefix(4).hex)) {
+                    // A swap, or the call Relay's proxy runs, which the signer can't read, bounded by its right above. Not
+                    // any call there: a deposit, a burn or a vault's unread call at a spender given its right went as
+                    // «fits the card» of a swap.
+                } else if swap, c.value > 0, call.swaps {
                     // A native v4 swap, its coins counted above.
                 } else { return "a call the card doesn't make goes with it." }
             }
@@ -1104,19 +1139,20 @@ public enum EVMCall: Equatable, Sendable {
     /// `site`: the call is a page's, not one of ihatecrypto's own moves. Relay's approval proxies run whatever calls they
     /// are handed with what was approved to them, so a page's call to one is asked about like any other contract's (the
     /// 2026-11-13 review). The browser says so for its own window, and names the proxy among the recipients for the signer.
-    public func unreadTarget(to: String, chainId: UInt64, site: Bool = false) -> String? {
+    /// `multisig`: `to` is a multisig this wallet signs for. Safe's execTransaction is a multisig's move only there: at any
+    /// other address the same bytes are that contract's own call. Read as a multisig's at any address, a page's contract
+    /// that answers Safe's selector was never asked about as a call, and a second one went inside the first one's session
+    /// (the 2026-11-15 review).
+    public func unreadTarget(to: String, chainId: UInt64, site: Bool = false, multisig: Bool = false) -> String? {
         let target = to.lowercased()
         // A protocol's call read by its selector alone (a swap, a vault, a claim…) is that protocol's only at its own
         // contract: at another, the selector is the contract's word for whatever it does — asked about like an unread call.
-        let byProtocol = switch self {
-        case .swap, .v4Swap, .kyberSwap, .vault, .lending, .claim, .borrow, .repay, .cctpBurn, .oftSend, .permit2Approve: true
-        default: false
-        }
-        if byProtocol { return Self.protocolContracts(chainId: chainId).contains(target) ? nil : target }
+        if let own = ownContracts(chainId: chainId) { return own.contains(target) ? nil : target }
+        switch self {
         // The same for a wrap and an unwrap: WETH's own only at the network's wrapped coin. At any contract they were
         // «read», so no one was asked and the automation wallet signed them uncounted (the 2026-11-13 review).
-        switch self {
         case .wrap, .unwrap: return target == UniswapV2.on(chainId)?.weth ? nil : target
+        case .multisigExec: return multisig ? nil : target
         default: break
         }
         guard case .contract = self else { return nil }
@@ -1127,15 +1163,31 @@ public enum EVMCall: Equatable, Sendable {
     /// Who a signature of this call is asked about: the addresses it pays, and the contract whose call can't be read. An
     /// unread contract isn't among the paid for the coins sent along: asked about as a call each time, it isn't kept as
     /// a money recipient (kept, every later unread call there went unasked).
-    public func asked(to: String, value: UInt64, chainId: UInt64, site: Bool = false) -> (paid: Set<String>, call: String?) {
-        let call = unreadTarget(to: to, chainId: chainId, site: site)
+    public func asked(to: String, value: UInt64, chainId: UInt64, site: Bool = false, multisig: Bool = false) -> (paid: Set<String>, call: String?) {
+        let call = unreadTarget(to: to, chainId: chainId, site: site, multisig: multisig)
         return (Set(payees(to: to, value: value, chainId: chainId).map { $0.lowercased() }).subtracting([call].compactMap { $0 }), call)
     }
 
-    /// The contracts whose calls ihatecrypto reads by protocol: its known spenders (routers, pools, vaults, CCTP, Permit2),
-    /// Merkl's distributor and USDT0's own OFT.
-    static func protocolContracts(chainId: UInt64) -> Set<String> {
-        knownSpenders(chainId: chainId).union([Merkl.distributor.lowercased()]).union([USDT0.on(chainId)?.oft].compactMap { $0?.lowercased() })
+    /// Where a call read by its protocol's selector is that protocol's own, on `chainId`: Uniswap's routers and Tempo's
+    /// exchange for a swap, the v4 router, KyberSwap's, Morpho's vaults, Aave's pools, Merkl's distributor, Circle's
+    /// TokenMessenger, USDT0's OFT, Permit2. nil: a call that isn't read that way. One list for all of them took a
+    /// Uniswap swap sent to Relay's approval proxy (a known spender) for Uniswap's, and a page's was never asked about
+    /// (the 2026-11-15 review).
+    func ownContracts(chainId: UInt64) -> Set<String>? {
+        func set(_ list: [String?]) -> Set<String> { Set(list.compactMap { $0?.lowercased() }) }
+        return switch self {
+        case .swap: set([UniswapV3.on(chainId)?.router, UniswapV2.on(chainId)?.router, chainId == EVMRPC.robinhood.chainId ? UniswapV3.robinhoodRouter : nil,
+                         chainId == EVMRPC.tempo.chainId ? Tempo.exchange : nil])
+        case .v4Swap: set([UniswapV4.on(chainId)?.router])
+        case .kyberSwap: set([KyberSwap.chains[chainId] == nil ? nil : KyberSwap.router])
+        case .vault: set(MorphoVault.vaults.filter { $0.rpc.chainId == chainId }.map(\.address))
+        case .lending, .borrow, .repay: set(AaveV3.markets.filter { $0.rpc.chainId == chainId }.map(\.pool))
+        case .claim: set([Merkl.distributor])
+        case .cctpBurn: set([CCTP.domain(chainId) == nil ? nil : CCTP.tokenMessenger])
+        case .oftSend: set([USDT0.on(chainId)?.oft])
+        case .permit2Approve: set([UniswapV4.on(chainId) == nil ? nil : UniswapV4.permit2])
+        default: nil
+        }
     }
 
     /// What the contract called makes wrong with this call, beyond the call itself: Relay's depository takes only deposits
@@ -1170,6 +1222,25 @@ public enum EVMCall: Equatable, Sendable {
         case Safe.factory where data.prefix(4) != Safe.selector("createProxyWithNonce(address,bytes,uint256)") || ABI.address(in: args, word: 0)?.lowercased() != Safe.singleton:
             return "A call to Safe's factory that doesn't make a multisig from Safe's own code. ihatecrypto only makes multisigs there."
         default: break
+        }
+        // A dollar's «exact» allowance of a trillion or more is unlimited in all but name: 2⁹⁶ − 1 units of a 6-decimal
+        // dollar is under `unlimited`'s line and 79 sextillion dollars, «exactly» that on the prompt (the 2026-11-15
+        // review). Only where the signer knows the token's decimals.
+        func tooMuch(_ amount: Data, of token: String) -> Bool {
+            let t = token.lowercased(), dollar = EVMRPC.dollars[t] != nil
+            guard dollar || Tempo.stables.values.contains(t) || USDT0.deployments.values.contains(where: { $0.token.lowercased() == t }) else { return false }
+            return amount.reduce(Decimal()) { $0 * 256 + Decimal($1) } >= pow(10, (dollar ? Int(EVMRPC.dollarDecimals(t)) : 6) + 12)
+        }
+        let much = switch decode(data) {
+        case .approve(_, let a), .increaseAllowance(_, let a): tooMuch(a, of: to)
+        case .permit2Approve(let token, _, let a, _): tooMuch(a, of: token)
+        default: false
+        }
+        if much { return "Unlimited token spending approval — the drainers' main trick. ihatecrypto only approves exact amounts." }
+        // An approve of nothing is a revoke only exactly as long as it is. With data after it, it isn't one the signer can
+        // read, and it isn't asked about as a call either: on an NFT the same bytes hand token 0 to the spender.
+        if data.prefix(4).hex == "095ea7b3", args.count != 64, case .approve(_, let a) = decode(data), a.allSatisfy({ $0 == 0 }) {
+            return "An approval of zero with data after it isn't a revoke ihatecrypto can read. Refused."
         }
         return Safe.execRefusal(data, safe: to)
     }
@@ -1224,7 +1295,7 @@ public enum EVMCall: Equatable, Sendable {
         case .multisigExec(let target, let v, let d, _):
             let coins = ABI.uint(in: v, word: 0)
             if coins != 0 { out.append(target) }
-            out += EVMCall.decode(d).payees(to: target, value: 0, chainId: chainId)
+            out += EVMCall.inner(d).payees(to: target, value: 0, chainId: chainId)
         // approve(spender, 0) is an ERC-20 revoke, or an NFT's token id 0 handed over (ERC-721 shares the selector): its
         // spender is always one to allow, unless it's nobody (the zero address clears an NFT's approval).
         case .approve(let s, _):
@@ -1250,6 +1321,17 @@ public enum EVMCall: Equatable, Sendable {
         case .oftSend(_, _, _, let plain, _): plain && USDT0.on(chainId)?.oft == to.lowercased()
         default: false
         }
+    }
+
+    /// Coins sent with this call that the wallet doesn't hold afterwards in a form worth the same: all but a wrap by the
+    /// network's own WETH and LayerZero's fee on a plain OFT send (what it doesn't take goes to `refund`, a payee of its
+    /// own). A v4 swap of the network's coin pays the caller too (`returnsCoins`: its router isn't paid), but at whatever
+    /// rate its calldata names. Counted as coming back, the automation wallet's ETH went into a v4 swap for dust with no
+    /// one asked and nothing taken from its day or week (the 2026-11-15 review). For that wallet's budget.
+    public func spendsCoins(to: String, value: UInt64, chainId: UInt64) -> Bool {
+        guard value > 0 else { return false }
+        if case .v4Swap = self { return true }
+        return !returnsCoins(to: to, value: value, chainId: chainId)
     }
 
     /// Why this must not be signed, or nil. `sender` is the user's own address; `chainId` the network, which lets a v4 swap

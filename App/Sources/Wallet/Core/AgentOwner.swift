@@ -35,7 +35,7 @@ public enum AgentOwner {
               let recipient = p["recipient"] as? String, let nonceText = p["nonce"] as? String, let nonce = Data(base64Encoded: nonceText) else {
             throw NearOwnerSigning.Problem("Not a NEP-413 request.")
         }
-        guard hosts.contains(recipient) else { throw NearOwnerSigning.Problem("A message for «\(recipient)», not NEAR Intents' Agent API: not signed.") }
+        guard hosts.contains(recipient) else { throw NearOwnerSigning.Problem("A message for «\(line(recipient, 64))», not NEAR Intents' Agent API: not signed.") }
         guard nonce.count == 32 else { throw NearOwnerSigning.Problem("A NEP-413 nonce is 32 bytes.") }
         _ = try NearOwnerSigning.stringify(Data(message.utf8))   // refuses a key written twice
         // A grant names itself by its domain (live, 2026-11-04: «near-intents-agent-api.agent-grant.v6», no «type»).
@@ -43,7 +43,7 @@ public enum AgentOwner {
               let type = (m["domain"] as? String).flatMap(Self.type(domain:)) ?? m["type"] as? String else {
             throw NearOwnerSigning.Problem("The message isn't an Agent API request: not signed.")
         }
-        guard messages.contains(type) else { throw NearOwnerSigning.Problem("The signer doesn't sign «\(type)» for an agent wallet.") }
+        guard messages.contains(type) else { throw NearOwnerSigning.Problem("The signer doesn't sign «\(line(type, 64))» for an agent wallet.") }
         if let inner = m["recipient"] as? String, inner != recipient {
             throw NearOwnerSigning.Problem("The message names another host than it's addressed to: not signed.")
         }
@@ -70,7 +70,7 @@ public enum AgentOwner {
               let list = p["actions"] as? [[String: Any]], (1...2).contains(list.count) else {
             throw NearOwnerSigning.Problem("Not a NEP-366 request.")
         }
-        guard custody.contains(receiver) else { throw NearOwnerSigning.Problem("A delegate action for «\(receiver)», not the agent wallets' custody: not signed.") }
+        guard custody.contains(receiver) else { throw NearOwnerSigning.Problem("A delegate action for «\(line(receiver, 64))», not the agent wallets' custody: not signed.") }
         _ = try NearOwnerSigning.stringify(payload)   // refuses a key written twice anywhere in it
         // The raw text of each action's args, as the API wrote them: re-encoding would change the bytes it checks.
         let rawActions = try NearOwnerSigning.rawElements(try NearOwnerSigning.rawValue("actions", in: payload))
@@ -82,7 +82,7 @@ public enum AgentOwner {
                   let deposit = UInt128(params["deposit"] as? String ?? "\(params["deposit"] ?? "")") else {
                 throw NearOwnerSigning.Problem("Only function calls are signed for an agent wallet.")
             }
-            guard allowed.contains(method) else { throw NearOwnerSigning.Problem("The signer doesn't sign «\(method)» on the agent wallets' custody.") }
+            guard allowed.contains(method) else { throw NearOwnerSigning.Problem("The signer doesn't sign «\(line(method, 64))» on the agent wallets' custody.") }
             // Only a policy's storage may cost NEAR, and only a little; it's said in the words the owner confirms.
             guard deposit <= 1 || (method == "store_wallet_policy" && deposit <= maxStorage) else {
                 throw NearOwnerSigning.Problem("The call attaches \(near(deposit)) NEAR: not signed.")
@@ -93,10 +93,10 @@ public enum AgentOwner {
             guard let parsed = (try? JSONSerialization.jsonObject(with: args)) as? [String: Any] else {
                 throw NearOwnerSigning.Problem("The call's arguments can't be read: not signed.")
             }
-            var said = sayCall(method, parsed)
+            var said = try sayCall(method, parsed)
             if deposit > 1 {
                 // The policy is stored encrypted for the custody: the signer can't read it, so its storage is all it says.
-                let refund = (parsed["storage_refund_to"] as? String).map { " (refunded to \($0.prefix(8))…, not to you)" } ?? ""
+                let refund = (parsed["storage_refund_to"] as? String).map { " (refunded to \(line($0, 24)), not to you)" } ?? ""
                 said += ", paying \(near(deposit)) NEAR from your NEAR account for its storage" + refund
             }
             words.append(said)
@@ -158,12 +158,25 @@ public enum AgentOwner {
         for e in list {
             guard let address = e["address"] as? String else { throw NearOwnerSigning.Problem("A destination without an address: not signed.") }
             let ok = (e["action"] as? String == "transfer" && address == owner) || (e["action"] as? String == "withdraw" && allowed.contains(key(address)))
-            guard ok else { throw NearOwnerSigning.Problem("The policy lets the agent pay \(address), an address this wallet hasn't confirmed: not signed.") }
+            guard ok else { throw NearOwnerSigning.Problem("The policy lets the agent pay \(line(address, 64)), an address this wallet hasn't confirmed: not signed.") }
         }
-        let budget = (p["budget"] as? [String: Any])?["daily_usd"] as? String
-        guard let budget, let daily = Decimal(string: budget), daily > 0 else { throw NearOwnerSigning.Problem("The policy has no daily cap: not signed.") }
-        return "at most $\(budget) a day, only to \(list.count) address\(list.count == 1 ? "" : "es") of yours" + (p["frozen"] as? Bool == true ? ", frozen" : "")
+        guard let budget = (p["budget"] as? [String: Any])?["daily_usd"], !(budget is NSNull) else { throw NearOwnerSigning.Problem("The policy has no daily cap: not signed.") }
+        guard let daily = dollars(budget), daily > 0 else { throw NearOwnerSigning.Problem("The policy's daily cap isn't a plain number above zero: not signed.") }
+        return "at most $\(daily) a day, only to \(list.count) address\(list.count == 1 ? "" : "es") of yours" + (p["frozen"] as? Bool == true ? ", frozen" : "")
     }
+
+    /// A dollar figure as the Agent API writes one, a text of plain digits with at most one point («20», «0.5»), no
+    /// longer than a figure is, printed back as the number it is. `Decimal(string:)` reads the number a text starts
+    /// with and drops the rest: a budget of «5⏎rules as ihatecrypto showed them: …» was 5, and its second line went onto
+    /// the prompt as the signer's own (the 2026-11-15 review).
+    public static func dollars(_ value: Any) -> Decimal? {
+        guard let text = value as? String, text.utf8.count <= 12, TypedData.decimal(text) else { return nil }
+        return Decimal(string: text, locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    /// The service's own word (an id, an account) as part of one line: `TypedData.plain`, whole when it is `n`
+    /// characters or fewer, else cut there. Nothing the service sends can start a line of the prompt.
+    static func line(_ text: String, _ n: Int) -> String { TypedData.plain(text, n) }
 
     /// The request a domain names: «near-intents-agent-api.agent-grant.v6» is a grant, whatever its version.
     static func type(domain: String) -> String? {
@@ -172,25 +185,28 @@ public enum AgentOwner {
 
     /// The owner request in words, from its own fields.
     static func say(_ type: String, _ m: [String: Any]) -> String {
-        let agent = (m["agent_id"] as? String).map { " \($0.prefix(8))…" } ?? ""
+        let agent = (m["agent_id"] as? String).map { " " + line($0, 8) } ?? ""
         switch type {
         case "grant_issue":
             let until = (m["expires_at_ms"] as? NSNumber).map { ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: $0.doubleValue / 1000)) }
                 ?? m["expires_at"] as? String
-            return "let this Mac run agent wallet\(agent) within its rules" + (until.map { " until \($0.prefix(10))" } ?? "")
+            return "let this Mac run agent wallet\(agent) within its rules" + (until.map { " until " + line(String($0.prefix(10)), 10) } ?? "")
         case "grant_revoke": return "take back this Mac's access to agent wallet\(agent)"
         case "execution_cancel": return "cancel a queued move of agent wallet\(agent)"
         default: return type
         }
     }
 
-    static func sayCall(_ method: String, _ args: [String: Any]) -> String {
+    static func sayCall(_ method: String, _ args: [String: Any]) throws -> String {
         // The policy a call carries, when it carries one: the daily budget and where money may go.
         let policy = (args["policy"] as? [String: Any]) ?? args
         if method == "freeze_wallet" { return "freeze the agent wallet: nothing leaves it until you unfreeze it" }
         if method == "unfreeze_wallet" { return "unfreeze the agent wallet: it can spend again, within its rules" }
         var parts = [method.replacingOccurrences(of: "_", with: " ")]
-        if let budget = (policy["budget"] as? [String: Any])?["daily_usd"] as? String { parts.append("at most $\(budget) a day") }
+        if let budget = (policy["budget"] as? [String: Any])?["daily_usd"], !(budget is NSNull) {
+            guard let daily = dollars(budget) else { throw NearOwnerSigning.Problem("The call's daily cap isn't a plain number: not signed.") }
+            parts.append("at most $\(daily) a day")
+        }
         if let d = policy["destinations"] as? [String: Any], let mode = d["mode"] as? String {
             let n = (d["list"] as? [Any])?.count ?? 0
             parts.append(mode == "only" ? "only to \(n) address\(n == 1 ? "" : "es") you chose" : mode == "any" ? "to ANY address" : "to any address but \(n)")

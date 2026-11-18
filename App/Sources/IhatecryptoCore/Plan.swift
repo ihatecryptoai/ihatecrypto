@@ -83,7 +83,7 @@ public enum RiskCalc {
 
     /// `entry`: a limit price; the mark when nil. `hedge`: the coins a hedge covers, which set the size instead of the risk.
     /// `drift`: how far against the trade the entry may still go (a TWAP's parts, `Plan.twapDrift`), as a share; the
-    /// stop stays where `entry` puts it, and the loss at it counts the worst entry.
+    /// stop stays where `entry` puts it, and the loss at it and the liquidation price count the worst entry.
     public static func size(
         riskUSD: Decimal, stopPct: Decimal, takePct: Decimal?, leverage: Decimal, side: Side, market: Market, entry limit: Decimal? = nil,
         hedge: Decimal? = nil, drift: Decimal = 0
@@ -105,8 +105,10 @@ public enum RiskCalc {
         let profit = take.map { size * abs($0 - entry) - size * (entry + $0) * tradeFee }
         // Isolated margin, lowest tier: maintenance = 1 / (2 · max leverage).
         // ponytail: ignores Hyperliquid margin tiers, fine below the first tier's notional; read marginTables for big positions.
+        // From the worst entry, as the loss is: a TWAP whose parts fill `drift` worse is liquidated that much sooner, and
+        // counted from `entry` its liquidation passed for «beyond the stop» while it could come first (the 2026-11-18 audit).
         let l = 1 / (2 * Decimal(market.maxLeverage))
-        let liq = entry * (1 - dir * (1 / leverage - l) / (1 - dir * l))
+        let liq = worst * (1 - dir * (1 / leverage - l) / (1 - dir * l))
         return Sizing(
             size: size, entry: entry, notional: notional, margin: notional / leverage,
             stopPrice: stop, takePrice: take, liquidationPrice: liq,
@@ -235,7 +237,7 @@ public enum Plan {
         } else if i.twapMinutes != nil, s.notional < twapMinimum {
             e.problem = "A TWAP on Hyperliquid is from $100: this one is \(Fmt.usd(s.notional)). Put more into the trade, or say «one order»."
         } else if liqBeforeStop {
-            e.problem = "Liquidation (\(Fmt.price(s.liquidationPrice))) comes before the stop. Lower the leverage."
+            e.problem = "Liquidation (\(Fmt.price(s.liquidationPrice))\(i.twapMinutes == nil ? "" : ", with its parts filled 3% worse")) comes before the stop. Lower the leverage."
         }
         return e
     }
@@ -384,7 +386,7 @@ public enum Plan {
                 ? "\(Fmt.num(s.size, maxFraction: m.szDecimals)) \(m.name) at ≈ \(Fmt.price(s.entry)) (mark)."
                 : "Limit: \(Fmt.num(s.size, maxFraction: m.szDecimals)) \(m.name) at \(Fmt.price(s.entry)), now \(Fmt.price(m.markPx)). Waiting; stop and take-profit start after entry."),
             "Notional \(Fmt.usd(s.notional)), margin \(Fmt.usd(s.margin)) at \(Fmt.num(i.leverage ?? 1))× leverage\(i.leverage == nil ? " (default)" : "").",
-            "Liquidation ≈ \(Fmt.price(s.liquidationPrice)), isolated margin.",
+            "Liquidation ≈ \(Fmt.price(s.liquidationPrice))\(i.twapMinutes == nil ? "" : " if its parts fill 3% worse"), isolated margin.",
             i.twapMinutes == nil ? "Fees per side: \(fees)."
                 : "Fees: the TWAP's parts pay Hyperliquid \(Fmt.num(RiskCalc.takerFee * 100, maxFraction: 3))% only, ihatecrypto's 0.05% isn't on a TWAP. The exit pays \(fees).",
         ]

@@ -27,7 +27,15 @@ public struct Journal: Sendable {
 
     public init(url: URL) { self.url = url }
 
+    /// One append at a time in this process: a chain's landing task and the next step's executor write to the same file,
+    /// and a line that landed inside another's couldn't be read by anyone.
+    private static let writing = NSLock()
+
     public func append(_ entry: Entry) throws {
+        try Self.writing.withLock { try write(entry) }
+    }
+
+    private func write(_ entry: Entry) throws {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         var line = try encoder.encode(entry)
@@ -35,18 +43,29 @@ public struct Journal: Sendable {
         if !FileManager.default.fileExists(atPath: url.path) {
             FileManager.default.createFile(atPath: url.path, contents: nil, attributes: [.posixPermissions: 0o600])
         }
-        let handle = try FileHandle(forWritingTo: url)
+        let handle = try FileHandle(forUpdating: url)
         defer { try? handle.close() }
-        try handle.seekToEnd()
+        // A line a crash cut short has no newline: this entry starts a line of its own, not the torn one's tail (glued on,
+        // it couldn't be read either).
+        let end = try handle.seekToEnd()
+        if end > 0 {
+            try handle.seek(toOffset: end - 1)
+            if try handle.read(upToCount: 1) != Data([0x0a]) { line.insert(0x0a, at: 0) }
+        }
         try handle.write(contentsOf: line)
         try handle.synchronize()
     }
 
+    /// A line that can't be read is left out, not thrown: one cut short by a crash or a power loss mid-write made the
+    /// whole journal unreadable, and its readers took «can't read» for «nothing was sent» — a bridge on its way gone from
+    /// the list, a funded order cancelled, «Try again» on a move that went out (the 2026-11-18 audit). A torn `signed`
+    /// line is of a transaction that was never broadcast (the entry is flushed first), and a torn later line leaves its
+    /// transaction `signed`: unresolved, to be checked on chain.
     public func entries() throws -> [Entry] {
         guard let data = FileManager.default.contents(atPath: url.path) else { return [] }
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        return try data.split(separator: 0x0a).map { try decoder.decode(Entry.self, from: Data($0)) }
+        return data.split(separator: 0x0a).compactMap { try? decoder.decode(Entry.self, from: Data($0)) }
     }
 
     /// Signed, but no later confirmed/failed/expired/settled entry for the same chain and id. In file order.

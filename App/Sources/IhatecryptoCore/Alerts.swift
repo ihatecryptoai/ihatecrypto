@@ -18,6 +18,8 @@ public struct PriceAlert: Codable, Equatable, Sendable, Identifiable {
     public var untrusted: Bool?
     /// Switched off on the Schedule: it waits without firing until switched on again.
     public var paused: Bool?
+    /// What the person typed when they set it, for the task its steps become (ScheduledTask.typed).
+    public var typed: String?
 
     public init(coin: String, above: Bool, price: Decimal, steps: [String]? = nil) {
         self.coin = coin

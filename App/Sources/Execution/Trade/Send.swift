@@ -1,3 +1,4 @@
+import CryptoKit
 import EVMChain
 import ExecutionCore
 import HyperliquidSigning
@@ -220,9 +221,72 @@ extension Executor {
             throw ExecutionError("\(NearTransaction.near(free)) NEAR can be sent: the account keeps \(NearTransaction.near(keep)) for its storage and the fee.")
         }
         let signed = try await signer.signNearTransfer(amount: yocto, receiver: receiver, recipients: [receiver], nonce: context.nonce, blockHash: context.blockHash)
-        let hash = try await Near.send(signed)
-        try journal.append(.init(chain: "near", id: hash, kind: .confirmed, note: "send \(NearTransaction.near(yocto)) NEAR to \(label)"))
+        let hash = try await sendNearSigned(signed, note: "send \(NearTransaction.near(yocto)) NEAR to \(label)")
         return "Sent \(NearTransaction.near(yocto)) NEAR to \(label). https://nearblocks.io/txns/\(hash)"
+    }
+
+    /// A signed NEAR transaction's hash, the id an explorer knows it by: sha256 of the transaction itself, the signed
+    /// bytes less the key type and the signature after it (NearTransaction.sign), in base58. Known before it is sent.
+    static func nearHash(_ signed: Data) -> String { Base58.encode(Data(SHA256.hash(data: signed.dropLast(65)))) }
+
+    /// NEAR's own «no» to a transaction: one it wouldn't take (a used nonce, too little NEAR) or ran and failed. Nothing
+    /// moved then. Any other error (no answer in time, a lost connection) says nothing about where the transaction is.
+    static func nearRefused(_ error: String) -> Bool {
+        error.hasPrefix("The NEAR transaction failed") || error.hasPrefix("Not enough NEAR") || error.contains("INVALID_TRANSACTION") || error.contains("InvalidTxError")
+    }
+
+    /// Sends a signed NEAR transaction with its hash in the journal first, as every other send is. Written only after
+    /// the node answered, a node that took the transfer and then timed out read «Failed» with «Try again», and the
+    /// second Confirm sent the same NEAR again (the 2026-11-18 audit). Now it stays «signed» until NEAR says yes or no:
+    /// the chat says «Sent, status unknown» with its link and offers no second try. Returns the hash.
+    func sendNearSigned(_ signed: Data, note: String) async throws -> String {
+        let hash = Self.nearHash(signed)
+        try journal.append(.init(chain: "near", id: hash, kind: .signed, note: note))
+        do { _ = try await Near.send(signed) } catch {
+            if Self.nearRefused(error.localizedDescription) { try? journal.append(.init(chain: "near", id: hash, kind: .failed, note: error.localizedDescription)) }
+            throw error
+        }
+        // Sent: nothing after it may throw.
+        try? journal.append(.init(chain: "near", id: hash, kind: .confirmed))
+        return hash
+    }
+
+    /// Why the NEAR account can't be closed yet, or nil: deleting it sends only its NEAR to the beneficiary, and what
+    /// else it holds or is owed (wNEAR a refunded sale left, a token bought through NEAR Intents, a 1Click order still on
+    /// its way, whose refund is wNEAR to this account) stays under an account that no longer exists, where ihatecrypto
+    /// can't move it. The card said «everything» with the wNEAR counted in (the 2026-11-18 audit).
+    /// `tokens`: nil when not every token on the account could be read. `waiting`: 1Click orders in transit, by their notes.
+    /// A token stops the close when Ref prices what is held at a cent or more, or doesn't price it at all, whatever the
+    /// amount: nobody says that one is worth nothing (half a unit of a coin pegged to bitcoin that Ref doesn't list), and
+    /// a refusal can be taken back while a closed account can't.
+    // ponytail: under 0.01 wNEAR, or a token Ref prices under a cent, doesn't stop it: nothing here can unwrap or sell
+    // them, so that dust would keep the account from ever closing. An airdrop Ref doesn't price does stop it: «send
+    // all NEAR» stays for that. Lower the lines once wNEAR can be unwrapped.
+    static func nearCloseRefusal(wrapped: Decimal, tokens: [Holding]?, waiting: [String] = [], name: String) -> String? {
+        let keeps = "«send all NEAR to \(name)» moves the NEAR and keeps the account. Nothing was signed."
+        if let order = waiting.first {
+            return "A 1Click order is still on its way (\(order)): what it pays or refunds to this NEAR account (a sale's refund comes back as wNEAR) a closed account can't get out. "
+                + "Wait until it settles (it is under «In transit» in the portfolio), then close. \(keeps)"
+        }
+        guard let tokens else { return "Couldn't read every token the NEAR account holds, and closing it leaves any of them behind. \(keeps)" }
+        let cent = Decimal(string: "0.01")!
+        var held = tokens.filter { $0.price == nil ? $0.amount > 0 : ($0.usd ?? 0) >= cent }.map { "\(Fmt.num($0.amount, maxFraction: 9)) \($0.symbol)" }
+        if wrapped >= cent { held.insert("\(Fmt.num(wrapped, maxFraction: 6)) wNEAR", at: 0) }
+        guard !held.isEmpty else { return nil }
+        return "The NEAR account also holds \(held.joined(separator: ", ")). Closing it sends only its NEAR to \(name): the rest would stay under an account that no longer exists, "
+            + "and ihatecrypto can't move wNEAR or NEAR tokens yet. \(keeps)"
+    }
+
+    /// Every token on the NEAR account (Holdings.near, `whole`), or nil when that takes past `seconds`: Ref's price list
+    /// can trickle for minutes, and a Confirm doesn't wait on it.
+    static func nearTokens(_ account: String, within seconds: Double = 25) async -> [Holding]? {
+        await withTaskGroup(of: [Holding]?.self) { group in
+            group.addTask { await Holdings.near(account: account, whole: true) }
+            group.addTask { try? await Task.sleep(for: .seconds(seconds)); return nil }
+            let first = await group.next() ?? nil
+            group.cancelAll()
+            return first
+        }
     }
 
     /// Deletes the wallet's NEAR account; NEAR sends everything on it, storage included, to `beneficiary`. Refused
@@ -232,10 +296,15 @@ extension Executor {
         guard (try? await Near.balance(account: beneficiary))?.near ?? 0 > 0 else {
             throw ExecutionError("\(label) doesn't exist on NEAR yet: closing into it would burn the NEAR. Send it a little NEAR first.")
         }
+        // Before anything is signed: what is on its way to the account (a sale's refund is wNEAR), then what is on it.
+        let waiting = try journal.inTransit().filter { $0.chain == "1click" }.map(\.note)
+        if let why = Self.nearCloseRefusal(wrapped: 0, tokens: [], waiting: waiting, name: label) { throw ExecutionError(why) }
+        async let tokens = Self.nearTokens(account)
+        let wrapped = try await Near.balance(account: account).wrapped
+        if let why = Self.nearCloseRefusal(wrapped: wrapped, tokens: await tokens, name: label) { throw ExecutionError(why) }
         let context = try await Near.txContext(account: account)
         let signed = try await signer.signNearDeleteAccount(beneficiary: beneficiary, recipients: [beneficiary], nonce: context.nonce, blockHash: context.blockHash)
-        let hash = try await Near.send(signed)
-        try journal.append(.init(chain: "near", id: hash, kind: .confirmed, note: "NEAR account closed into \(label)"))
+        let hash = try await sendNearSigned(signed, note: "NEAR account closed into \(label)")
         return "Closed your NEAR account: its \(NearTransaction.near(UInt128(context.balance) ?? 0)) NEAR went to \(label). https://nearblocks.io/txns/\(hash)"
     }
 

@@ -169,7 +169,7 @@ extension Workspace {
     /// «journal HYPE: …»: their words with the market as it is now — price, funding, open interest, BTC and ETH, their
     /// position there.
     func journalCommand(_ j: JournalCommand, note: String) async {
-        guard MemoryCommand.inTheirWords(j.words, messages.last(where: \.fromUser)?.text ?? "") else {
+        guard MemoryCommand.inTheirWords(j.words, Message.lastTyped(messages)) else {
             reply(say("The journal keeps only your own words: write the entry yourself and I'll save exactly that.",
                       "В журнал записываю только твои слова: напиши запись сам — сохраню ровно её."), note: note)
             return

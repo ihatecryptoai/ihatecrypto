@@ -46,8 +46,9 @@ overwritten in memory.
 user picks it, so a short session is safer). Within it a signature goes with no new prompt only if it passes the Guard
 and names nothing the session's own prompts didn't: the same addresses and coins, on an EVM network the same contract
 called (a right to spend and the deposit into the pool it was given to share one prompt, a call to another contract
-asks), on Hyperliquid the same market (an order's prompt covers its stops, cancels and leverage there, a cancel's or a
-leverage change's covers no order). A signature that names none of these fits no session, and a prompt whose request
+asks), a move out of a multisig the same multisig, a Relay payment by signature the same payee, on Hyperliquid the same
+market (an order's prompt covers its stops, cancels and leverage there, a cancel's or a leverage change's covers no
+order), read from the order's own fields: an order with a field ihatecrypto's orders don't have is refused. A signature that names none of these fits no session, and a prompt whose request
 then signed nothing leaves none. Locking the screen or sleep ends a session, and the signer sees both itself. Adding, renaming, switching or removing a wallet, saving an address
 book entry and paying a new address each ask in person, with the address on the prompt and what the move does, amount
 included (a test wallet skips the last one). A call to a contract whose calldata the signer can't read — a site's, or
@@ -59,7 +60,13 @@ contracts ihatecrypto's own moves call that way go without it: Relay's depositor
 fee manager and Safe's factory, which take only the one call ihatecrypto makes there (the fee coin set to USDC, a
 multisig made from Safe's own code). A site's call to one of Relay's approval proxies is asked about like any
 other contract's. A call read by its selector alone (a swap, a vault, a claim, a wrap or an unwrap) is that protocol's
-only at that protocol's own contract; elsewhere it is asked about like an unread call. Some acts ask in person afresh
+only at that protocol's own contract (a Uniswap swap at Uniswap's router, not at another protocol's pool or Relay's
+proxy); elsewhere it is asked about like an unread call and the prompt names it as a call to that contract, not as the
+swap its bytes spell. Safe's `execTransaction` is a multisig's move only at a multisig the signer has signed a move of
+since it started; at any other address it is asked about the same way, and the prompt says the signer doesn't know that
+contract as a multisig. A call that takes a right back (`setApprovalForAll(false)`, an allowance raised by zero, a
+delegation set to false) is read as one only at its exact length: with anything after it, it is an unread call. An
+`approve` of zero with data after it is refused: on an NFT the same bytes hand token 0 to the spender. Some acts ask in person afresh
 whatever session is open: every swap a person signs, on Solana and on EVM networks, Tempo's exchange included (its rate
 is theirs to judge), opening a Jupiter recurring order,
 running a Solana program not on the signer's list (a site's), turning the Hyperliquid
@@ -73,11 +80,13 @@ and a leverage change by name), so an app that lies about a transaction is visib
 addresses without asking too: keep a few dollars on it), an automation wallet that signs only scheduled tasks' moves,
 and the Hyperliquid trading key. The automation wallet can spend what is on it and no more; a task that would spend from
 it, one made before the wallet included, waits until the user switches it on in the Schedule, and a new recipient still
-asks in person; so does a swap or a deposit that spends an approval the signer didn't count just before it, and an
-NFT sent to anyone but the user's own wallets. Its tasks
+asks in person; so does a swap or a deposit that spends an approval the signer didn't count just before it, a swap of
+the network's own coin on any Uniswap version (only dollars are spent without the user), and an NFT sent to anyone but
+the user's own wallets. Its tasks
 are kept with a tag only this app can make: a list changed outside ihatecrypto loads paused, and so does a list found
-when the tag's key had to be made anew. The exit rules of open positions (breakeven, a trailing stop) and the recurring
-buys carry the same tag: changed outside ihatecrypto, the rules aren't carried out and the buys load paused. The
+when the tag's key had to be made anew. The exit rules of open positions (breakeven, a trailing stop), the recurring
+buys and the price alerts carry the same tag: changed outside ihatecrypto, the rules aren't carried out and the buys and
+the alerts load paused. The
 trading key can place and cancel orders, set leverage up to the user's own limit (5× unless they raise it, 50× at most;
 past it the main key signs in person) and bind ihatecrypto's referral
 code; it can't withdraw or transfer. The signer has no network, so it can't see market prices and doesn't limit an
@@ -96,13 +105,15 @@ Hyperliquid what you trade with. Turning each one on asks in person.
   Money goes only to the user's own accounts or to an address approved in person, named in the transaction itself (a
   Token-2022 token may keep a fee of its own out of a transfer, which the signer can't read: the prompt says so): an
   entry a lookup table names is never taken for anyone's address, since the signer can't read tables and the app could
-  name this wallet there. Token approvals and owner changes are refused, and the priority fee has a cap. The one other
+  name this wallet there. Token approvals and owner changes are refused, and the priority fee has a cap, counted on the
+  units the network charges for: the limit the transaction names or, when it names none, 3,000 for each step of a
+  built-in program and 200,000 for each step of any other, 1.4 million at most. The one other
   fee payer is a gasless swap's (Jupiter's wallet, for a wallet with no SOL): it signs first, the user's wallet is the
   only other signer, every instruction is checked the same, and since it may get its rent back, it is approved in person
   once like any payee. Every Jupiter swap form must pay the user's own account; any other Jupiter instruction is refused.
 - Solana protocols, read by the signer itself: Kamino runs only the instructions ihatecrypto's deposits and withdrawals
   use, each one its program pays out only to the signer (read in Kamino's verified source), and only on the user's own
-  position on Kamino's main market; anything else (a deposit minting to another account, repaying someone else's
+  position on Kamino's main market or its Backpack market; anything else (a deposit minting to another account, repaying someone else's
   debt, a flash loan, handing a stake over) is refused. Jupiter Lend's deposits and withdrawals and Jupiter DCA's
   orders must pay the signer's own token accounts.
 - Simulation: the app runs the transaction on the network first, and the balances after must match what the user
@@ -119,13 +130,15 @@ Hyperliquid what you trade with. Turning each one on asks in person.
   ihatecrypto's fee (a 0.05% builder fee), only to ihatecrypto's own address and at no more than that rate, and only after
   the user approved that fee once in person; a fee approval for any other address or rate, any referral code but
   ihatecrypto's, and a trailing stop or a TWAP that names anyone to take a fee are refused.
-- EVM: the signer decodes calldata itself and refuses unlimited approvals, `setApprovalForAll`, permits, Permit2 for
+- EVM: the signer decodes calldata itself and refuses unlimited approvals (an «exact» one of a trillion dollars or
+  more counts as unlimited), `setApprovalForAll`, permits, Permit2 for
   longer than a day and `transferFrom` out of the user's wallet; whoever a `transferFrom` or an `approve` names (an
   approve of zero may hand over an NFT) is a payee. A multicall paying two different addresses, a LayerZero send with
   options, a call to Relay's depository that isn't a deposit for the user, and a multisig's `execTransaction` that calls
   into the multisig, calls a contract the signer can't read or pays a gas refund are refused. A site's typed data with
   Permit or nested types, with bytes to run as the wallet, or with any address but the wallet's (the zero address
-  included: an open order) beside a number that isn't a nonce or a time, is refused; so is a 32-byte message or a bare
+  included: an open order) beside a number that isn't a nonce or a time (an integer, a 32-byte word or a text that is a
+  number however it is written), is refused; so is a 32-byte message or a bare
   hash to sign. The one payment by signature it makes is its own: an EIP-3009 authorization it builds
   itself, for USDC (or Robinhood Chain's USDG) by the token's own domain, from the user's wallet, to Relay's v3.2
   approval proxy only, valid an hour at most, always paired with a second signature over the calls the proxy runs with
@@ -138,7 +151,12 @@ Hyperliquid what you trade with. Turning each one on asks in person.
 **Untrusted text.** Pasted messages and what the model's lookups bring back (token listings, pages, API replies) pass
 local rules before any model reads them, and so does an open token card's text (a listing's name and ticker are cut
 and stripped of line breaks and invisible characters first, its links cut to the site and the start of the path, and
-the words inside a link are read apart). A second check (Settings › Second check) has the chat's model read each
+the words inside a link are read apart). A text the guard withholds is named to the model as withheld, without the
+words it caught, and no address in it counts as found. An address in a contract call's arguments counts as the user's
+own only when it is this wallet's, one saved in their address book, a favorite token's, or one they typed (in their
+last message, or when they made the scheduled task now running): never when only a task's steps or a card's title name
+it. A paid service outside Tempo's directory is asked for its price only when the person typed its address themselves,
+by the same rule. A second check (Settings › Second check) has the chat's model read each
 command and plan again, and a separate model on OpenRouter too when the user turns that on; it can stop a text but can
 never approve one. An address found by a lookup never becomes a recipient, and becomes a favorite token (which a
 later buy may name) only by the user's press. A pasted recovery phrase (twelve or more English BIP-39 words in a row)
@@ -169,7 +187,7 @@ XcodeGen the check downloads must match a checksum kept in the repository; the X
 a release are trusted as they are.
 
 **No telemetry.** The app sends no analytics. It copies the crash reports macOS writes into its own folder and sends
-them nowhere.
+them nowhere. The one line the chat says about a crash is drawn as plain text and is kept from the model.
 
 **What leaves the Mac.** The model provider the user picks (local models keep it on the Mac) gets the recent chat, saved
 notes, the trade plan, open positions with P/L, the balances on every network, favorite tokens and the address book's
@@ -188,19 +206,26 @@ unpaid, as the protocol has it). Address book icons come from each entry's own s
 through v3.2's pair, whose deposit names an order the signer checks.
 - An agent wallet on NEAR Intents keeps its rules encrypted for the custody, under a hash of the custody's own. The
   signer checks the rules the app shows it and says on the prompt that they are the app's showing, with the hash the
-  call carries: it can't tell the stored rules are the same ones. Only the agent wallet's own balance is at stake.
-- The tags on scheduled tasks, exit rules and recurring buys stop a file rewritten by another program. An older list
-  put back with its own tag still holds, and a task list (not exit rules or recurring buys, whose tags name the wallet
-  they are saved for) also holds under another wallet of this Mac. A program that can also delete ihatecrypto's
-  Keychain items can make the app take unsealed exit rules or recurring buys as its own once more (a recurring buy
-  that comes due still asks in person afresh).
+  call carries: it can't tell the stored rules are the same ones. What the Agent API's answer carries goes onto that
+  prompt as one line: a budget only when it is a plain number, an id or an account without line breaks or invisible
+  characters. Only the agent wallet's own balance is at stake.
+- The tags on scheduled tasks, exit rules, recurring buys and price alerts stop a file rewritten by another program.
+  An older list put back with its own tag still holds, and a task list (not exit rules or recurring buys, whose tags
+  name the wallet they are saved for) also holds under another wallet of this Mac. A program that can also delete
+  ihatecrypto's Keychain items can make the app take unsealed exit rules, recurring buys or price alerts as its own
+  once more (a recurring buy that comes due still asks in person afresh, and an alert's steps wait for Confirm). The
+  tags' key is an item of the app's in the login Keychain: a program that puts an item of that name there before
+  ihatecrypto's first launch on a Mac has its own lists taken as sealed.
 - A transfer to a Relay or 1Click deposit address is a plain transfer to a new address: it asks in person with that
   address, and what the deposit address does after is the bridge's.
 - A Solana or EVM key is in the signer's memory while it signs. Copies inside the derivation and secp256k1 code can't
   be wiped from Swift.
 - Chats, canvases and settings are owner-only files in the app's sandbox container (`~/Library/Containers`), not encrypted.
 - A site's typed data is refused by kind and by its values (see the Guard). What passes (a login, a vote, a delegation
-  with no amount) is shown field by field, and the prompt says ihatecrypto can't tell what it allows.
+  with no amount) is shown field by field, and the prompt says ihatecrypto can't tell what it allows. The browser's
+  card and the prompt show a site's strings through the same cleaning. An address is read in a field of any type that holds
+  one (a padded 32-byte word, a text, a 160-bit integer). An amount a site writes as an address-typed field or names
+  like a nonce, and a payee it writes as a 256-bit integer, still pass: every field is on the prompt.
 - On a Mac without Touch ID the passcode is typed into ihatecrypto's own window, not a macOS dialog; it signs moves to
   addresses already approved, and a new address still asks for the Mac's password.
 - Nobody outside the project has audited this code.

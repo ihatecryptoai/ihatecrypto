@@ -60,8 +60,12 @@ final class DebugAPI {
     }
     /// /reset opened a fresh canvas: the first /send's canvas is a test canvas.
     private var freshCanvas = false
-    /// The user's own chat provider while a test canvas talks to another one (/reset {"provider"}).
-    private var providerBefore: String?
+    /// The user's own chat provider while a test canvas talks to another one (/reset {"provider"}), and that other one.
+    /// Kept across launches beside the test canvases: held in memory only, a quit between /reset and /restore left the
+    /// copy on the test's provider for good (the 2026-11-15 review).
+    private var swapped = DebugAPI.keptProviders(at: LocalStore.url("debug-provider-before")) {
+        didSet { Self.keep(swapped, at: LocalStore.url("debug-provider-before")) }
+    }
     /// Folders a scenario made («write to folder …»): /restore removes them with the test canvases.
     private var testFolders: Set<String> = []
     /// Scheduled tasks a test message made («every month on the 1st: …»): /reset and /restore cancel them, or they'd
@@ -82,9 +86,46 @@ final class DebugAPI {
         FileManager.default.createFile(atPath: file.path, contents: Data(ids.map(\.uuidString).joined(separator: "\n").utf8), attributes: [.posixPermissions: 0o600])
     }
 
+    nonisolated struct Providers: Equatable {
+        var before: String, test: String
+    }
+
+    /// The pair a file names, a line each (the user's own, then the test's), when both are ihatecrypto's.
+    nonisolated static func keptProviders(at file: URL) -> Providers? {
+        let ids = ((try? String(contentsOf: file, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+        guard ids.count == 2, ids.allSatisfy({ LLMCatalog.provider(id: $0) != nil }) else { return nil }
+        return Providers(before: ids[0], test: ids[1])
+    }
+
+    /// Written like the token: owner-only. nil: nothing is kept, so no file.
+    nonisolated static func keep(_ providers: Providers?, at file: URL) {
+        try? FileManager.default.removeItem(at: file)
+        guard let providers else { return }
+        FileManager.default.createFile(atPath: file.path, contents: Data("\(providers.before)\n\(providers.test)".utf8), attributes: [.posixPermissions: 0o600])
+    }
+
+    /// The provider to put back: the user's own, only while the copy is still on the test's. One chosen by hand since
+    /// stays: a pair kept from long ago (the API off for a while) put an old choice over the open canvas's own.
+    nonisolated static func provider(toRestore kept: Providers?, now: String) -> String? {
+        kept.flatMap { $0.test == now ? $0.before : nil }
+    }
+
+    /// The user's own provider back, and the pair forgotten.
+    private func restoreProvider(_ ws: Workspace) {
+        if let before = Self.provider(toRestore: swapped, now: ws.providerID) { ws.providerID = before }
+        if swapped != nil { swapped = nil }
+    }
+
+    /// At launch: whether a provider kept from before the quit goes back at once. Not while the test's canvas is the
+    /// open one: another session relaunched the app in the middle of a test, and its /restore brings it back.
+    nonisolated static func restoresProviderAtStart(open: UUID?, test: Set<UUID>, fresh: Bool) -> Bool {
+        !fresh && !(open.map(test.contains) ?? false)
+    }
+
     func start(_ ws: Workspace) {
         guard listener == nil, let port = NWEndpoint.Port(rawValue: Self.port) else { return }
         self.ws = ws
+        if swapped != nil, Self.restoresProviderAtStart(open: ws.canvasID, test: testCanvases, fresh: freshCanvas) { restoreProvider(ws) }
         // What the preferences still name from before can't be trusted: dropped, not carried over.
         for key in ["debugTestCanvases", "debugTestTasks"] { UserDefaults.standard.removeObject(forKey: key) }
         token = (0..<24).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
@@ -169,9 +210,9 @@ final class DebugAPI {
             // provider comes back with the next /reset or /restore, so a test never changes it for good.
             let asked = ((try? JSONSerialization.jsonObject(with: r.body)) as? [String: Any])?["provider"] as? String
             if let asked, LLMCatalog.provider(id: asked) == nil { return (404, "text/plain", Data("no such provider\n".utf8)) }
-            if let before = providerBefore { ws.providerID = before; providerBefore = nil }
+            restoreProvider(ws)
             if let id = ws.canvasID, testCanvases.contains(id) { ws.deleteCanvas(id) } else { ws.newCanvas() }
-            if let asked, asked != ws.providerID { providerBefore = ws.providerID; ws.providerID = asked }
+            if let asked, asked != ws.providerID { swapped = Providers(before: ws.providerID, test: asked); ws.providerID = asked }
             // A trade's signing sheet left open (a failed preparation) would sit over every scenario after it.
             ws.prepared = nil
             ws.executionError = nil
@@ -234,7 +275,7 @@ final class DebugAPI {
             guard !ws.busy, !ws.executing else { return (409, "text/plain", Data("busy\n".utf8)) }
             Tamper.arm(nil)
             let back = (((try? JSONSerialization.jsonObject(with: r.body)) as? [String: Any])?["canvas"] as? String).flatMap(UUID.init(uuidString:))
-            if let before = providerBefore { ws.providerID = before; providerBefore = nil }
+            restoreProvider(ws)
             if let id = ws.canvasID, testCanvases.contains(id) { ws.newCanvas() }
             for id in testCanvases { ws.deleteCanvas(id) }
             testCanvases = []

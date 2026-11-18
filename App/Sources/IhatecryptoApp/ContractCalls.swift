@@ -45,10 +45,10 @@ extension Workspace {
         func refuse(_ en: String, _ ru: String) {
             reply(say("I won't make this call: " + en + " Nothing was signed.", "Этот вызов делать не буду: " + ru + " Ничего не подписано."), note: note)
         }
-        // Addresses the user gave: in their own last message (never a chain's or a task's command text, which the model
-        // wrote), their favorites or their address book.
+        // Addresses the user gave: in the last message they typed (never a chain's or a task's command text or a picked
+        // card's title, which the model wrote: Message.lastTyped), their favorites or their address book.
         let theirs = Set(([me] + favoriteTokens.map(\.address) + addressBook.map(\.address)).map { $0.lowercased() })
-        let said = (messages.last(where: \.fromUser)?.text ?? "").lowercased()
+        let said = Message.lastTyped(messages).lowercased()
         func usersOwn(_ a: String) -> Bool { theirs.contains(a.lowercased()) || said.contains(a.lowercased()) }
 
         agentStep = say("Encoding the call", "Собираю вызов")
@@ -105,8 +105,9 @@ extension Workspace {
         for a in c.args where isAddress(a) && !known.contains(a.lowercased()) && !usersOwn(a) {
             let t = await ContractTrust.check(a, on: net.key)
             guard t.isContract, t.verified else {
-                refuse("the argument \(a) is neither yours nor a verified contract — money could go there.",
-                       "аргумент \(a) — не твой адрес и не проверенный контракт: туда могут уйти деньги.")
+                // A task's own steps aren't the person's words (Message.lastTyped): an address they did mean is one to save.
+                refuse("the argument \(a) is neither yours nor a verified contract — money could go there. If you wrote this address yourself, save it in Addresses (the book button in the rail) and ask again.",
+                       "аргумент \(a) — не твой адрес и не проверенный контракт: туда могут уйти деньги. Если этот адрес написал ты сам, сохрани его в адресной книге (кнопка с книгой слева) и попроси ещё раз.")
                 return
             }
         }

@@ -97,9 +97,10 @@ public enum Safe {
         /// What each owner signs: the multisig's getTransactionHash for this move.
         public func hash() throws -> Data { try typed.parts().digest }
 
-        /// «send 200 USDC to 0x3b9C…e21A on Base from the multisig 0x7a3F…91c2»: read from the calldata, for a prompt.
+        /// «send 200 USDC to 0x3b9C…e21A on Base from the multisig 0x7a3F…»: read from the calldata, for a prompt. The
+        /// multisig's address whole: it is the one thing on the prompt that says whose money moves.
         public var summary: String {
-            EVMCall.decode(data).summary(chainId: chainId, to: to, value: value) + " from the multisig \(safe.prefix(6))…\(safe.suffix(4))"
+            EVMCall.decode(data).summary(chainId: chainId, to: to, value: value) + " from the multisig \(safe)"
         }
 
         /// execTransaction(…, signatures): the move with its owners' signatures, sorted by owner as the contract wants them.

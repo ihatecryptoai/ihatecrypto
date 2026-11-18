@@ -46,7 +46,7 @@ private let dead = "0x000000000000000000000000000000000000dead"
     var exec = try Safe.Move(chainId: 8453, safe: safe, to: dead, value: 1, data: Data(), nonce: 0).exec([])
     func pay(_ wei: Data) -> String {
         exec.replaceSubrange((4 + 32)..<(4 + 64), with: wei)
-        return EVMCall.decode(exec).summary(chainId: 8453, to: safe, value: 0)
+        return EVMCall.decode(exec).summary(chainId: 8453, to: safe, value: 0, multisig: true)
     }
     #expect(pay(try ABI.word(Decimal(string: "100000000000000000000")!)) == "carry out the multisig 0xabab…abab's signed move: send 100 ETH to 0x0000…dead on Base")
     #expect(EVMCall.decode(exec).payees(to: safe, value: 0, chainId: 8453) == [dead])

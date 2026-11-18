@@ -11,6 +11,7 @@ import Security
 /// The exit rules of open positions (a trailing stop's distance and best price, which the guardian acts on with the
 /// trading key) are sealed the same way; ones changed outside ihatecrypto aren't carried out. So are the recurring buys,
 /// which ask to sign on the wallet that's on when they fall due: a list changed outside ihatecrypto loads paused.
+/// So are the price alerts, whose steps run as a task when the price comes.
 nonisolated enum TaskSeal {
     static let service = Bundle.main.bundleIdentifier.map { $0 + ".task-seal" } ?? "app.ihatecrypto.task-seal"
 
@@ -47,13 +48,17 @@ nonisolated enum TaskSeal {
 
     /// The tasks saved under `k`; `intact` false when their tag doesn't match (or is gone) after the key existed.
     static func load(forKey k: String) -> (data: Data?, intact: Bool) {
-        let data = UserDefaults.standard.data(forKey: k)
-        guard let data else { return (nil, true) }
-        guard let (key, made) = key() else { return (data, false) }
-        // A key made just now vouches for nothing already on disk.
-        if made { return (data, false) }
-        guard let saved = UserDefaults.standard.data(forKey: k + ".seal") else { return (data, false) }
-        return (data, tag(sealed(data, k), key) == saved)
+        guard let data = UserDefaults.standard.data(forKey: k) else { return (nil, true) }
+        return (data, intact(data, forKey: k))
+    }
+
+    /// Whether the tag kept under `k` is `data`'s. A key made just now vouches for nothing already on disk.
+    /// `previous`: the tag before the last one holds too (a file sealed in two steps: `save(alerts:)`).
+    static func intact(_ data: Data, forKey k: String, in defaults: UserDefaults = .standard, key: (key: SymmetricKey, made: Bool)? = key(),
+                       previous: Bool = false) -> Bool {
+        guard let (key, made) = key, !made else { return false }
+        let mine = tag(sealed(data, k), key)
+        return ([k + ".seal"] + (previous ? [k + ".seal.old"] : [])).contains { defaults.data(forKey: $0) == mine }
     }
 
     /// Exit rules and recurring buys saved before they were sealed (every wallet's key starts with `prefix`) are taken as
@@ -106,5 +111,101 @@ nonisolated enum TaskSeal {
         var buys = data.flatMap { try? JSONDecoder().decode([Schedule].self, from: $0) } ?? []
         if !intact { for i in buys.indices { buys[i].paused = true } }
         return (buys, !intact && !buys.isEmpty)
+    }
+
+    /// The price alerts live in a file of the app's folder, which any program running as the user can rewrite, and one
+    /// that fires runs its steps as a task: an alert written in there prepared its moves on the person's canvas at a
+    /// price of the writer's choosing (the 2026-11-15 review). The file's bytes are tagged like the lists above, the tag
+    /// beside theirs in the preferences. Alerts saved before that are taken as they are once.
+    static let alertsFile = "alerts.json", alertsKey = "alerts"
+
+    /// The Keychain's part of the alerts' seal, apart so a test runs all of it with a key made in memory.
+    struct Keys {
+        var key: () -> (key: SymmetricKey, made: Bool)?
+        /// Whether the once-only marker of the adoption is there; nil when the Keychain doesn't say plainly.
+        var bound: () -> Bool?
+        var bind: () -> Bool
+
+        static var keychain: Keys {
+            let done: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: "alerts-bound"]
+            return Keys(key: { TaskSeal.key() }, bound: {
+                let status = SecItemCopyMatching(done as CFDictionary, nil)
+                return status == errSecSuccess ? true : status == errSecItemNotFound ? false : nil
+            }, bind: {
+                var add = done
+                add[kSecValueData as String] = Data([1])
+                return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
+            })
+        }
+    }
+
+    @MainActor static func alerts() -> (alerts: [PriceAlert], tampered: Bool) {
+        let loaded = alerts(at: LocalStore.url(alertsFile), in: .standard, keys: .keychain)
+        // A newer build's or a damaged one: LocalStore puts it aside, so the next save doesn't write over it.
+        if loaded.unreadable { let _: [PriceAlert]? = LocalStore.load(alertsFile) }
+        return (loaded.alerts, loaded.tampered)
+    }
+
+    /// The alerts in `file`, with their tag in `defaults`. The first time, what is there is taken as it is: its tag
+    /// first, then the marker. Killed between the two, the next launch adopts again; the other way round left a marker
+    /// with no tag, and every alert paused as «changed outside» with nobody having changed it. A marker the Keychain
+    /// doesn't take adopts nothing, as for the other lists.
+    static func alerts(at file: URL, in defaults: UserDefaults, keys: Keys) -> (alerts: [PriceAlert], tampered: Bool, unreadable: Bool) {
+        // Read once: the bytes the tag is checked on are the ones decoded and the ones adopted.
+        let data = try? Data(contentsOf: file)
+        if keys.bound() == false, let (key, _) = keys.key() {
+            let had = defaults.data(forKey: alertsKey + ".seal")
+            if let data {
+                defaults.set(tag(sealed(data, alertsKey), key), forKey: alertsKey + ".seal")
+                defaults.synchronize()
+            }
+            if !keys.bind() { defaults.set(had, forKey: alertsKey + ".seal") }
+        }
+        guard let data else { return ([], false, false) }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let list = try? decoder.decode([PriceAlert].self, from: data) else { return ([], false, true) }
+        let loaded = alerts(list, intact: intact(data, forKey: alertsKey, in: defaults, key: keys.key(), previous: true))
+        return (loaded.alerts, loaded.tampered, false)
+    }
+
+    /// The saved alerts, every one paused when their seal didn't hold. Paused, not dropped: the Schedule shows an
+    /// alert's level and every step it prepares, so the user can tell their own and switch those on.
+    static func alerts(_ list: [PriceAlert], intact: Bool) -> (alerts: [PriceAlert], tampered: Bool) {
+        var list = list
+        if !intact { for i in list.indices { list[i].paused = true } }
+        return (list, !intact && !list.isEmpty)
+    }
+
+    static func save(alerts: [PriceAlert]) { save(alerts: alerts, at: LocalStore.url(alertsFile), in: .standard, keys: .keychain) }
+
+    /// Writes the alerts and their tag, the tag over the very bytes in the file (LocalStore writes later and encodes
+    /// anew each time: a tag over other bytes of the same list wouldn't hold).
+    static func save(alerts: [PriceAlert], at file: URL, in defaults: UserDefaults, keys: Keys) {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(alerts) else { return }
+        seal(next: data, at: file, in: defaults, keys: keys)
+        if !FileManager.default.fileExists(atPath: file.path) {
+            FileManager.default.createFile(atPath: file.path, contents: nil, attributes: [.posixPermissions: 0o600])
+        }
+        guard (try? data.write(to: file, options: .atomic)) != nil else { return }
+        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+    }
+
+    /// The first half of a save: the tag of the bytes about to be written, with the tag of what is in the file now kept
+    /// beside it (`.seal.old`), both on their way to disk before the file is touched. A file and a tag can't be written
+    /// in one step, and the preferences are written later than they are set: quit between the two, the file had new
+    /// bytes under the old tag, and every alert came back paused as «changed outside». Now whichever of the two the
+    /// file holds, one tag is its own.
+    static func seal(next data: Data, at file: URL, in defaults: UserDefaults, keys: Keys) {
+        guard let (key, _) = keys.key() else { defaults.removeObject(forKey: alertsKey + ".seal"); return }
+        // Only a tag that is the file's is kept as the one before: after a write that didn't land, `.seal.old` already
+        // is the file's, and a file changed outside gets no tag from here.
+        if let now = try? Data(contentsOf: file), let seal = defaults.data(forKey: alertsKey + ".seal"), seal == tag(sealed(now, alertsKey), key) {
+            defaults.set(seal, forKey: alertsKey + ".seal.old")
+        }
+        defaults.set(tag(sealed(data, alertsKey), key), forKey: alertsKey + ".seal")
+        defaults.synchronize()
     }
 }

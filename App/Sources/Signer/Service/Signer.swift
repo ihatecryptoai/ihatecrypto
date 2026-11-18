@@ -27,6 +27,16 @@ enum Signer {
         } ?? ""
     }
 
+    /// Whom the Relay order `id` pays, for a session's scope: none when it is this wallet's own address on any network
+    /// (a bridge to oneself is still one prompt with its approve). An order the signer doesn't hold yet names no one it
+    /// can read: a key of its own that fits no session, so one handed in between this and the handler's own look
+    /// (another connection) can't sign inside a session that never named its payee.
+    static func relayPayee(_ id: Data) -> [String] {
+        guard let payee = RelayOrders.order(id)?.recipient else { return ["order not checked " + UUID().uuidString] }
+        let own = Set(["solana", "evm", "near"].compactMap { try? address($0) }.map(RecipientStore.key))
+        return own.contains(RecipientStore.key(payee)) ? [] : [payee]
+    }
+
     /// Every request runs with its recipients and coins as the Touch ID session's scope (`SeedStore.scope`).
     static func handle(_ request: SignerRequest) throws -> SignerReply {
         // Named, so the session a prompt of its own opens is its own to end (a request inside another keeps the outer name).
@@ -57,11 +67,17 @@ enum Signer {
             // key of its own, which a swap that buys the wrapped coin carries. Not the token's address: with it in a
             // swap's scope, a transfer or a right at whatever the calldata called «the token bought» rode the swap's prompt.
             if case .unwrap = call, to.lowercased() == weth, value == 0 { return ["unwrap"] }
-            let named: [String] = switch call {
+            var named: [String] = switch call {
             case .approve(let s, _), .increaseAllowance(let s, _): [s]
             case .permit2Approve(let t, let s, _, _): [t, s]
+            // The coin a multisig's move pays in, as in the move's own signature (signSafeMove): without it another
+            // coin's move to the same payee went inside that session.
+            case .multisigExec(let target, _, _, _): [target]
             default: []
             }
+            // A Relay deposit's payee, by the order it names: without it a deposit for another order, paying another
+            // address approved before, went inside the first one's session (the 2026-11-15 review's second look).
+            if let id = EVMCall.relayDepositID(to: to, data: data) { named += relayPayee(id) }
             // A v4 swap out to the wrapped coin (a WETH pool) is followed by the same unwrap.
             let buysWrapped = switch call {
             case .swap(_, let terms?): terms.buys.lowercased() == weth
@@ -76,22 +92,35 @@ enum Signer {
             // The message's own keys its instructions use: where money goes must be one of them (the guard), coins too.
             let owner = try address("solana"), m = try SolanaMessage.parse(transaction: wire)
             let used = Set(m.instructions.flatMap(\.accounts)).compactMap { $0 < m.staticKeys.count ? m.staticKeys[$0] : nil }
-            return Set((used + [sponsor].compactMap { $0 }).filter { $0 != owner }.map { "sol:" + $0 })
+            // A Relay deposit's payee too, by the order it names (the id is in the instruction's data, not its accounts):
+            // as on EVM, a deposit for another order paying another address approved before went inside the session.
+            return Set((used + [sponsor].compactMap { $0 } + SolanaGuard.relayDepositIDs(m).flatMap(relayPayee)).filter { $0 != owner }.map { "sol:" + $0 })
         case .signEVMTransaction(let chainId, _, _, _, _, let to, let value, let data, _):
             return Set(evm(chainId, to: to, value: value, data: data, owner: try address("evm")).map { "evm:\(chainId):" + $0 })
         case .signEVMBatch(let chainId, _, _, _, _, let calls, _):
             let owner = try address("evm")
             return Set(calls.flatMap { evm(chainId, to: $0.to, value: 0, data: $0.data, owner: owner) }.map { "evm:\(chainId):" + $0 })
-        case .signSafeMove(let chainId, _, let to, let value, let data, _, _):
-            return Set(evm(chainId, to: to, value: value, data: data, owner: try address("evm")).map { "evm:\(chainId):" + $0 })
+        case .signSafeMove(let chainId, let safe, let to, let value, let data, _, _):
+            // The multisig too: without it a move out of another multisig, to an address and in a coin the first one's
+            // prompt covered, signed inside that session (the 2026-11-15 review).
+            // And a key only a multisig's move carries: with the address alone, a move «out of» a contract some open
+            // session had called signed unasked and made that contract a multisig the signer knows (Multisigs).
+            let safeKey = keys([safe], owner: nil)
+            return Set((evm(chainId, to: to, value: value, data: data, owner: try address("evm")) + safeKey + safeKey.map { "multisig:" + $0 }).map { "evm:\(chainId):" + $0 })
         case .signHyperliquidL1(let action, _, _):
             // By market and by what is done there (HLGuard.scope): an order's prompt covers its stop, a cancel's doesn't cover an order.
             return HLGuard.scope(action)
         case .signHyperliquidUser(let action, _, _): return HLGuard.sendScope(action)
         case .signSponsoredTransfer(let chainId, _, _, let token, let to, _, _):
             return Set(keys([token, to], owner: nil).map { "evm:\(chainId):" + $0 })
-        case .signRelayMulticallPermit(let chainId, let token, _, _, let relayer, let refundTo, _, _, _):
-            return Set(keys([token, relayer, refundTo], owner: try? address("evm")).map { "evm:\(chainId):" + $0 })
+        case .signRelayMulticallPermit(let chainId, let token, let value, let validBefore, let relayer, let refundTo, let nftRecipient, let metadata, let calls):
+            // The order's payee too, as in a plain transfer's: without it a second permit paying another address, one
+            // approved before, signed inside the first one's session (the 2026-11-15 review).
+            let owner = try? address("evm")
+            let m = RelayMulticallPermit(chainId: chainId, token: token, from: owner ?? "", value: value, validBefore: validBefore, relayer: relayer,
+                                         refundTo: refundTo, nftRecipient: nftRecipient, metadata: metadata,
+                                         calls: calls.map { .init(target: $0.target, allowFailure: $0.allowFailure, value: $0.value, callData: $0.data) })
+            return Set(keys([token, relayer, refundTo] + (m.depositID.map(relayPayee) ?? []), owner: owner).map { "evm:\(chainId):" + $0 })
         case .signPersonal(let text), .signSolanaMessage(let text), .signTypedData(let text): return ["text:" + Keccak.hash256(text).hex]
         case .signNearTransfer(_, let receiver, _, _, _): return ["near:" + receiver]
         case .signNearIntentDeposit(_, let depositAddress, _, _): return ["near:" + depositAddress]
@@ -595,7 +624,7 @@ enum Signer {
             }
             var r = SignerReply(ok: true)
             r.signature = try withKey("evm", reason: typed.prompt) { try EVMSigner.sign(digest: typed.digest, privateKey: $0) }
-            r.checks = ["Signed \(typed.primaryType) data for «\(typed.domainName)»; the hash was computed by the signer."]
+            r.checks = ["Signed \(typed.shownType) data for «\(typed.shownDomain)». The hash was computed by the signer."]
             return r
 
         case .signEVMTransaction(let chainId, let nonce, let maxPriorityFee, let maxFee, let gasLimit, let to, let value, let data, let recipients):
@@ -622,12 +651,15 @@ enum Signer {
             guard v.ok else { return refused(v) }
             // A contract whose call can't be read is asked about in person once, whether or not the app named it: it's
             // allowed as a call, apart from money recipients (a site's contract comes as a recipient only to be asked about).
-            let doing = call.summary(chainId: chainId, to: to, value: value) + RelayOrders.line(relayOrder.map { [$0] } ?? []) + "\nnetwork fee " + tx.feeText
             // A page's call to one of Relay's proxies comes named among the recipients (the browser's): asked about as a call.
+            // Safe's execTransaction is a multisig's move only at a multisig this signer signed a move of (Multisigs).
+            let site = recipients.contains { RecipientStore.key($0) == to.lowercased() }, multisig = Multisigs.known(chainId, to)
+            let doing = call.summary(chainId: chainId, to: to, value: value, site: site, multisig: multisig)
+                + RelayOrders.line(relayOrder.map { [$0] } ?? []) + "\nnetwork fee " + tx.feeText
             // Asked about as money recipients: the addresses this call pays, as the signer read them from it, not the
             // app's list (every one it sent along was asked about, and one it spelled another way would have been skipped).
             // An unread contract is asked about as a call, not kept as a recipient for the coins sent along (EVMCall.asked).
-            let asked = call.asked(to: to, value: value, chainId: chainId, site: recipients.contains { RecipientStore.key($0) == to.lowercased() })
+            let asked = call.asked(to: to, value: value, chainId: chainId, site: site, multisig: multisig)
             let target = asked.call, paid = Set(asked.paid.map(RecipientStore.key))
             try approve(Array(paid) + (relayOrder.map { [$0.recipient] } ?? []), doing: doing)
             if let target { try approve([target], calls: true, doing: doing) }
@@ -655,6 +687,7 @@ enum Signer {
             r.signature = try withKey("evm", reason: "approve the multisig's move: " + move.summary) {
                 try EVMSigner.sign(digest: try move.hash(), privateKey: $0)
             }
+            Multisigs.add(chainId, safe)
             r.checks = ["Multisig move hashed by the signer: a plain payment, money only to approved addresses."]
             return r
 
@@ -683,14 +716,18 @@ enum Signer {
             guard v.ok else { return refused(v) }
             // The prompt names every call, read from its calldata here, then that they go as one — and that the wallet
             // keeps running the batch account's code on that network afterwards (it accepts coins and tokens as before).
-            let lines = calls.map { EVMCall.decode($0.data).summary(chainId: chainId, to: $0.to, value: 0) }
+            let named = Set(recipients.map(RecipientStore.key))
+            let lines = calls.map {
+                EVMCall.decode($0.data).summary(chainId: chainId, to: $0.to, value: 0, site: named.contains($0.to.lowercased()), multisig: Multisigs.known(chainId, $0.to))
+            }
             let net = EVMRPC.names[chainId] ?? "network \(chainId)"
             let doing = lines.joined(separator: "\nthen ") + RelayOrders.line(relayOrders)
                 + "\nas one transaction: this wallet runs the audited batch account on \(net) (EIP-7702)\nnetwork fee " + fee.feeText
             // Each unread contract is asked about as in a single call, every time a person signs; one another call lets
             // spend (an exact approve for the chat's `call`) is a money recipient too, asked about as one the first time.
-            let named = Set(recipients.map(RecipientStore.key))
-            let targets = calls.compactMap { EVMCall.decode($0.data).unreadTarget(to: $0.to, chainId: chainId, site: named.contains($0.to.lowercased())) }
+            let targets = calls.compactMap {
+                EVMCall.decode($0.data).unreadTarget(to: $0.to, chainId: chainId, site: named.contains($0.to.lowercased()), multisig: Multisigs.known(chainId, $0.to))
+            }
             let payees = Set(calls.flatMap { EVMCall.decode($0.data).payees(to: $0.to, value: 0, chainId: chainId) }.map(RecipientStore.key))
             try approve(Array(payees) + relayOrders.map(\.recipient), doing: doing)
             if !targets.isEmpty { try approve(targets, calls: true, doing: doing) }
@@ -991,6 +1028,18 @@ enum Signer {
 
     /// Relay orders this signer checked (relayOrder), by id, until their deadline: a deposit naming any other id isn't
     /// signed, so whom a bridge pays is never only the app's word (the 2026-10-24 review).
+    /// The multisigs this signer signed a move of since it started: a person saw each one's address whole on a prompt
+    /// for such a move (its session's scope carries a key only a multisig's move has). Safe's execTransaction reads as a
+    /// multisig's move only at one of them (EVMCall.unreadTarget). Kept in memory, like the Relay orders: the move's
+    /// signature and the transaction that carries it out come seconds apart, and a multisig not here (one whose only
+    /// key on this Mac is a Ledger's) is asked about as a contract each time.
+    enum Multisigs {
+        private static let lock = NSLock()
+        nonisolated(unsafe) private static var signed: Set<String> = []
+        static func add(_ chainId: UInt64, _ safe: String) { lock.withLock { _ = signed.insert("\(chainId):" + safe.lowercased()) } }
+        static func known(_ chainId: UInt64, _ address: String) -> Bool { lock.withLock { signed.contains("\(chainId):" + address.lowercased()) } }
+    }
+
     enum RelayOrders {
         static let lock = NSLock()
         nonisolated(unsafe) static var held: [Data: RelayOrder] = [:]
@@ -1258,7 +1307,8 @@ enum Signer {
         var read: [(coin: String, units: Decimal, order: RelayOrder)] = []
         for ix in message.instructions where ix.programIndex < accounts.count && accounts[ix.programIndex] == SolanaGuard.relayDepository {
             let d = Data(ix.data), keys = ix.accounts.map { $0 < accounts.count ? accounts[$0] : "?" }
-            guard d.count >= 48, let order = RelayOrders.order(Data(d[16..<48])) else { return (read, "the signer hasn't checked the order it names.") }
+            // Exactly a deposit's 48 bytes (the guard refuses more): its amount and its order are read where the program reads them.
+            guard d.count == 48, let order = RelayOrders.order(Data(d[16..<48])) else { return (read, "the signer hasn't checked the order it names.") }
             let units = d[8..<16].reversed().reduce(Decimal()) { $0 * 256 + Decimal($1) }
             switch d.prefix(8).hex {
             case "0d9e0ddf5fd51c06": read.append(("SOL", units, order))

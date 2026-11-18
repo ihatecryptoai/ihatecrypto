@@ -237,7 +237,7 @@ struct PlanChartBoard<Header: View>: View {
         return [("\(intent.side == .long ? "Long" : "Short") · \(Fmt.num(intent.leverage ?? 1))×",
                  "\(Fmt.usd(s.notional)) · \(Fmt.num(s.size, maxFraction: ws.markets[state.coin]?.szDecimals ?? 4)) \(IntentParser.pretty(state.coin))"),
                 ("Margin", Fmt.usd(s.margin)),
-                ("Liquidation", "≈ \(Fmt.price(s.liquidationPrice))"),
+                (intent.twapMinutes == nil ? "Liquidation" : "Liquidation, fills 3% worse", "≈ \(Fmt.price(s.liquidationPrice))"),
                 ("At the stop", "−\(Fmt.usd(s.lossAtStopUSD))" + (pct.map { " · \(Fmt.num($0))%" } ?? "")),
                 ("At the take", s.profitAtTakeUSD.map { "+\(Fmt.usd($0))" })]
     }

@@ -38,8 +38,9 @@ extension Executor {
     }
 
     /// The move: the burn on `from`, Circle's mint on `to` followed in its API, then the USDC on the balance there.
-    /// Returns what arrived.
-    public func cctpMove(from: EVMNetwork, to: EVMNetwork, units: UInt64, maxFee: UInt64) async throws -> Decimal {
+    /// Returns what arrived: nil when Circle minted and the balance there hasn't shown it within a minute (a node behind,
+    /// the same USDC spent meanwhile). As 0 it read «0 USDC arrived» after a burn that was minted (the 2026-11-18 audit).
+    public func cctpMove(from: EVMNetwork, to: EVMNetwork, units: UInt64, maxFee: UInt64) async throws -> Decimal? {
         guard let source = CCTP.domain(from.rpc.chainId), let destination = CCTP.domain(to.rpc.chainId) else {
             throw ExecutionError("Circle's CCTP moves USDC between Ethereum, Arbitrum, Base and Polygon.")
         }
@@ -62,13 +63,16 @@ extension Executor {
             throw ExecutionError("Circle hasn't minted on \(to.name) within 15 minutes; the burn is \(from.explorer)/tx/\(burn), in transit on the portfolio.")
         }
         report("CCTP · Circle minted on \(to.name) in \(Int(Date().timeIntervalSince(started))) s. \(to.explorer)/tx/\(mint)")
-        var after = try await to.usdcBalance(wallet.evm)
-        for _ in 0..<30 where after <= before {
-            try await Task.sleep(for: .seconds(2))
-            after = try await to.usdcBalance(wallet.evm)
-        }
+        // Settled once Circle minted: the balance's read after it decides nothing and never throws. Thrown, it left a minted
+        // burn «in transit».
         try journal.append(.init(chain: "cctp", id: "\(source):\(burn)", kind: .settled, note: mint))
-        return Decimal(after > before ? after - before : 0) / 1_000_000
+        let me = wallet.evm
+        return await Self.seen(above: before, tries: 30, every: .seconds(2)) { try await to.usdcBalance(me) }.map { Decimal($0 - before) / 1_000_000 }
+    }
+
+    /// How a CCTP move's line ends: what arrived, or that Circle minted and the balance hasn't shown it yet.
+    static func cctpArrived(_ got: Decimal?, on to: String) -> String {
+        got.map { "\(Fmt.num($0)) USDC arrived." } ?? "Circle minted it on \(to), and the balance there hasn't shown it yet. It's on its way in, not lost: don't send it again."
     }
 
     /// «move 500 USDC from base to arbitrum via CCTP»: CCTP whatever Relay would land.
@@ -80,6 +84,6 @@ extension Executor {
         report("Circle's CCTP: \(Fmt.num(Decimal(units) / 1_000_000)) USDC from \(from.name) → ≈ \(Fmt.num(q.arrives, maxFraction: 4)) on \(to.name), minted by Circle.")
         let started = Date()
         let got = try await cctpMove(from: from, to: to, units: units, maxFee: q.maxFee)
-        return "Moved \(Fmt.num(Decimal(units) / 1_000_000)) USDC from \(from.name) to \(to.name) through Circle's CCTP in \(Int(Date().timeIntervalSince(started))) s: \(Fmt.num(got)) USDC arrived."
+        return "Moved \(Fmt.num(Decimal(units) / 1_000_000)) USDC from \(from.name) to \(to.name) through Circle's CCTP in \(Int(Date().timeIntervalSince(started))) s: " + Self.cctpArrived(got, on: to.name)
     }
 }

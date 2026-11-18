@@ -615,7 +615,7 @@ public enum ChatRouter {
                     return out
                 }
                 asked += wanted
-                found += results.flatMap(addresses)
+                found += foundAddresses(results)
                 messages.append(LLMMessage(.assistant, reply))
                 messages.append(LLMMessage(.user, zip(wanted, results).map { "Result of \($0.tool) \($0.arg):\n\($1)" }.joined(separator: "\n\n")
                                            + (round == rounds - 1 ? "\n\nNo more lookups: give your final answer now." : "")))
@@ -814,6 +814,13 @@ public enum ChatRouter {
             (32...60).contains(a.count) && a.contains(where: \.isNumber) && a.contains(where: \.isUppercase) && a.contains(where: \.isLowercase)
         }
     }
+
+    /// How ihatecrypto's own notice of a lookup the guard withheld begins (Workspace.screenedLookup).
+    public static let withheld = "Withheld by ihatecrypto's guard"
+
+    /// The addresses lookups found, for the steps that may use one (`found`). A withheld result names none: nothing of
+    /// it was read, and whatever its notice repeats (the lookup's own argument) isn't a find (the 2026-11-15 review).
+    static func foundAddresses(_ results: [String]) -> [String] { results.filter { !$0.hasPrefix(withheld) }.flatMap(addresses) }
 
     /// Contracts, mints and NEAR accounts in a text. A 0x one is taken whole: a transaction's hash or a Sui address is
     /// one thing, not the EVM address of its first 40 hex.

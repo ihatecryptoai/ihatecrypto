@@ -68,3 +68,26 @@ import Testing
     #expect(went.first { $0.id == "6" }?.note == "spot buy HYPE/USDC")
     #expect(try journal.unresolved().map(\.id) == ["pendingSig"])
 }
+
+/// A line a crash cut short mid-write doesn't make the journal unreadable: the sends before it are still found, and the
+/// next entry starts a line of its own. Unreadable, its readers took «can't read» for «nothing was sent».
+@Test func aTornLineLeavesTheRestOfTheJournalReadable() throws {
+    let url = FileManager.default.temporaryDirectory.appendingPathComponent("journal-\(UUID().uuidString).jsonl")
+    defer { try? FileManager.default.removeItem(at: url) }
+    let journal = Journal(url: url)
+    try journal.append(.init(chain: "relay", id: "0xorder", kind: .signed, note: "Relay deposit"))
+    try journal.append(.init(chain: "solana", id: "sigA", kind: .signed, note: "swap"))
+    // Power lost while «sigA confirmed» was being written: half a line, no newline.
+    let handle = try FileHandle(forWritingTo: url)
+    try handle.seekToEnd()
+    try handle.write(contentsOf: Data(#"{"at":"2026-11-18T10:00:00Z","chain":"solana","id":"sigA","ki"#.utf8))
+    try handle.close()
+    #expect(try journal.unresolved().map(\.id) == ["0xorder", "sigA"])
+    #expect(try journal.inTransit().map(\.id) == ["0xorder"])
+    // The next entry isn't glued onto the torn line.
+    try journal.append(.init(chain: "relay", id: "0xorder", kind: .settled))
+    try journal.append(.init(chain: "base", id: "0xnext", kind: .signed, note: "send"))
+    #expect(try journal.entries().count == 4)
+    #expect(try journal.unresolved().map(\.id) == ["sigA", "0xnext"])
+    #expect(try journal.wentThrough().map(\.id) == ["0xorder"])
+}

@@ -474,7 +474,8 @@ struct ContentView: View {
             // A crash since the last launch: one line in the chat; the report is kept (Crashes.swift).
             if let crash = Crashes.collect().first {
                 ws.reply(ws.say("ihatecrypto closed unexpectedly on \(Fmt.date(crash.date)) — \(crash.summary). The report is kept in Application Support/\(Flavor.folder)/Crashes.",
-                                "ihatecrypto упал \(Fmt.date(crash.date)) — \(crash.summary). Отчёт сохранён в Application Support/\(Flavor.folder)/Crashes."))
+                                "ihatecrypto упал \(Fmt.date(crash.date)) — \(crash.summary). Отчёт сохранён в Application Support/\(Flavor.folder)/Crashes."),
+                         note: Message.crash)
             }
             // `-openPlace kamino`: opens that place's card from the rail, to check the canvas layout in a screenshot;
             // `history` and `favorites` open the boards of the rail's buttons, `settings` Settings (the tab: `-settingsTab modules`). Only shows cards, so it stays in Release builds.

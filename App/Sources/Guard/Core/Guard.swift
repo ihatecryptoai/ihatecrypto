@@ -163,10 +163,11 @@ public enum SolanaGuard {
         }
     }
 
-    /// The Relay order ids the transaction's depository deposits name (bytes 16..<48 of each one's data).
+    /// The Relay order ids the transaction's depository deposits name (bytes 16..<48 of each one's data, of exactly the
+    /// 48 a deposit has: `check` refuses any other length).
     public static func relayDepositIDs(_ m: SolanaMessage) -> [Data] {
         m.instructions.compactMap { ix in
-            guard ix.programIndex < m.staticKeys.count, m.staticKeys[ix.programIndex] == relayDepository, ix.data.count >= 48 else { return nil }
+            guard ix.programIndex < m.staticKeys.count, m.staticKeys[ix.programIndex] == relayDepository, ix.data.count == 48 else { return nil }
             return Data(ix.data.dropFirst(16).prefix(32))
         }
     }
@@ -244,6 +245,24 @@ public enum SolanaGuard {
         "SKHYhSjuRWHgikq8eRKbtBbpABgJSkd7ytQV14i9EQ3": ("SKHY", 6), "SNDKbwMUQvZhnLnxLduradgLHG5KrPuKwpnrkkGRhfH": ("SNDK", 6),
     ]
 
+    /// The most compute units a transaction gets, whatever limit it names.
+    public static let maxUnits: UInt64 = 1_400_000
+    /// The programs built into the validator: System, Compute Budget, the loaders and the two signature checks. Vote is
+    /// one more until its feature gate moves it out, and counts here as any other program: more units, never fewer.
+    static let builtins: Set<String> = [system, computeBudget, "BPFLoaderUpgradeab1e11111111111111111111111", "BPFLoader2111111111111111111111111111111111",
+                                        "BPFLoader1111111111111111111111111111111111", "LoaderV411111111111111111111111111111111111",
+                                        "KeccakSecp256k11111111111111111111111111111", "Ed25519SigVerify111111111111111111111111111"]
+
+    /// The compute units the network gives a transaction that names no limit of its own (no SetComputeUnitLimit): 3,000
+    /// for each step of a built-in program, Compute Budget's own included, and 200,000 for each step of any other, up to
+    /// `maxUnits`. The priority fee is the price times this, whatever the transaction then uses. `programs`: each
+    /// instruction's program, in order. Agave's calculate_default_compute_unit_limit and its list of built-ins (SIMD-0170,
+    /// on mainnet since slot 327,456,000, read 2026-11-18). A flat 200,000 stood here: a price with no limit beside
+    /// seven steps paid seven times the fee the cap and the browser's fee line counted (the 2026-11-15 review).
+    public static func defaultUnits(programs: [String]) -> UInt64 {
+        min(programs.reduce(0) { $0 + (builtins.contains($1) ? 3_000 : 200_000) }, maxUnits)
+    }
+
     /// `accounts`: the message's full account list (static keys plus lookup tables).
     /// `tokenOwners`: token account → its owner wallet, for the owner's and the allowed recipients' accounts.
     public static func check(_ m: SolanaMessage, accounts: [String], policy: SolanaPolicy, tokenOwners: [String: String]) -> Verdict {
@@ -284,7 +303,7 @@ public enum SolanaGuard {
             return address
         }
 
-        var unitLimit: UInt64 = 200_000
+        var unitLimit: UInt64?
         var unitPrice: UInt64 = 0
         var refunded: UInt64 = 0
         var fills = 0, makerSteps = 0
@@ -382,11 +401,14 @@ public enum SolanaGuard {
                 v.checks.append(tag == 0 ? "Creates your lookup table (rent in SOL)." : "Extends your lookup table.")
             case relayDepository:
                 // Only deposits, with our wallet as the depositor; the amount goes into the envelope check too.
-                // deposit_token/deposit_native(amount, id): data 8 + 8 + 32, accounts depository, sender, depositor, …
+                // deposit_token/deposit_native(amount: u64, id: [u8; 32]): data 8 + 8 + 32 and nothing after it, as the
+                // program's own source and Relay's live quotes have it (2026-11-18), and as its EVM deposit is held to. The
+                // program ignores a tail, so one changed nothing it does, but SECURITY.md says such a deposit is refused
+                // (the 2026-11-15 review). Accounts: depository, sender, depositor, …
                 // The depositor (account 2, a static key) is this wallet: a recovered deposit is refunded to it. Whom the
                 // order pays is checked by the signer from the order itself (RelayOrder, relayDepositIDs).
                 let kind = ix.data.prefix(8)
-                guard kind == relayDepositToken || kind == relayDepositNative, ix.data.count >= 48 else {
+                guard kind == relayDepositToken || kind == relayDepositNative, ix.data.count == 48 else {
                     v.problems.append("Instruction \(n + 1): only deposits are allowed on Relay.")
                     continue
                 }
@@ -559,9 +581,12 @@ public enum SolanaGuard {
         // A JupiterZ maker fronts no rent: the wallet's own new account is paid by its own create step. SOL «back» to the
         // fee payer beside a fill would be the maker skimming the wallet (the 2026-10-29 review).
         if fills > 0, refunded > 0 { v.problems.append("\(Double(refunded) / 1e9) SOL to the market maker: a JupiterZ fill takes no SOL from your wallet.") }
-        // Both numbers are the transaction's: a product past 64 bits is refused, not trapped on.
-        let (product, overflow) = unitLimit.multipliedReportingOverflow(by: unitPrice)
-        let fee = product / 1_000_000
+        // Both numbers are the transaction's: a product past 64 bits is refused, not trapped on. The limit it names, or
+        // the one the network gives it when it names none, 1.4 million at most either way.
+        let units = min(unitLimit ?? defaultUnits(programs: m.instructions.map { $0.programIndex < m.staticKeys.count ? m.staticKeys[$0.programIndex] : "" }), maxUnits)
+        let (product, overflow) = units.multipliedReportingOverflow(by: unitPrice)
+        // Rounded up, as the network does.
+        let fee = product / 1_000_000 + (product % 1_000_000 == 0 ? 0 : 1)
         if overflow || fee > policy.maxPriorityFee { v.problems.append(overflow ? "Priority fee out of range." : "Priority fee up to \(Double(fee) / 1e9) SOL is too high.") }
         return v
     }
@@ -724,6 +749,12 @@ public enum HLGuard {
             }
             v.checks.append("Leverage \(leverage)× inside your account.")
         case "order":
+            // Only the fields ihatecrypto's own orders have, each once: what follows reads the order from them, and so
+            // does the session its prompt opens (HLAction.markets).
+            if let stray = HLAction.strayOrderField(action) {
+                v.problems.append("A Hyperliquid order with a field ihatecrypto's orders don't have, or the same one twice: \(stray).")
+                return v
+            }
             // What each order does, for a prompt when the main key signs it: side, size, limit price, market (by index).
             if case .array(let orders)? = pairs.first(where: { $0.0 == "orders" })?.1 {
                 for case .map(let o) in orders {
@@ -888,12 +919,19 @@ public enum DepositGuard {
 /// from the answer that created it alone. Money then rests with 1Click and pays out later without another signature, so
 /// whatever this check lets through is the only check the order gets.
 public enum OrderGuard {
-    /// `bound`: the order as OneClick.order reads it. `deposit`: the units the wallet is about to send; `most`: the units
-    /// the user approved (a sale's coins, a buy's USDC). `fee`: ihatecrypto's own fee, the only one an order may carry.
+    /// The units the order takes from the wallet, as 1Click's swap view of it says: a sale's amountIn, a buy's
+    /// maxAmountIn. Empty when the order names none. The one place `check` and the deposit itself read it from.
+    public static func deposit(_ bound: [String: String], sell: Bool) -> String { bound[sell ? "amountIn" : "maxAmountIn"] ?? "" }
+
+    /// `bound`: the order as OneClick.order reads it. `most`: the units the user approved (a sale's coins, a buy's USDC).
+    /// `fee`: ihatecrypto's own fee, the only one an order may carry. What the wallet sends is `deposit(bound, sell:)`,
+    /// held here to the plan's own numbers: a sale's quantity, and `most`. It used to come in as an argument beside
+    /// `bound` and be compared with the field it was read from, a check that could not fail (the 2026-11-15 review).
     public static func check(bound: [String: String], sell: Bool, base: String, quote: String, quantity: String, price: Decimal,
-                             depositAddress: String, recipient: String, refundTo: String, deposit: String, most: Decimal,
+                             depositAddress: String, recipient: String, refundTo: String, most: Decimal,
                              fee: (recipient: String, bps: Int), deadline: Date, now: Date = Date()) -> Verdict {
         var v = Verdict()
+        let deposit = Self.deposit(bound, sell: sell)
         let expected = ["orderType": "LIMIT", "side": sell ? "SELL" : "BUY", "baseAsset": base, "quoteAsset": quote, "quantity": quantity,
                         "depositAddress": depositAddress, "depositType": "ORIGIN_CHAIN", "recipient": recipient, "recipientType": "DESTINATION_CHAIN",
                         "refundTo": refundTo, "refundType": "ORIGIN_CHAIN"]
@@ -919,9 +957,7 @@ public enum OrderGuard {
             }
         }
         if others > protocolBps { v.problems.append("The order carries \(others) basis points of fees besides ihatecrypto's, more than 1Click's own \(protocolBps).") }
-        // What 1Click's swap view takes is what the wallet sends, and never more than was approved.
-        let takes = bound[sell ? "amountIn" : "maxAmountIn"]
-        if takes != deposit { v.problems.append("1Click's order takes \(takes ?? "an unknown amount"), not the \(deposit) units about to be sent.") }
+        // What 1Click's swap view takes is what the wallet sends: a sale's own quantity, and never more than was approved.
         if sell, deposit != quantity { v.problems.append("A sale deposits its own quantity, \(quantity) units, not \(deposit).") }
         if let d = Decimal(string: deposit), d > most || d <= 0 { v.problems.append("The deposit, \(deposit) units, is more than the \(most) approved.") }
         if Decimal(string: deposit) == nil { v.problems.append("The deposit isn't a number of units: \(deposit).") }

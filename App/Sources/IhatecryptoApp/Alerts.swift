@@ -25,7 +25,7 @@ extension Workspace {
                 return
             }
             var alert = PriceAlert(coin: coin, above: up, price: price, steps: steps.isEmpty ? nil : steps)
-            if SignerClient.untrusted { alert.untrusted = true }
+            if SignerClient.untrusted { alert.untrusted = true } else { alert.typed = String(Message.lastTyped(messages).prefix(2_000)) }
             // «add it to the plan»: a step that is this canvas's plan (its market and side) ties the alert to the plan.
             // It becomes the plan's first step, one per plan: a new level replaces the old.
             let tied = intent != TradeIntent() && !managesPosition && steps.contains { planStep($0).map { $0.asset == intent.asset && $0.side == intent.side } == true }
@@ -90,6 +90,7 @@ extension Workspace {
                                   "\(IntentParser.pretty(a.coin)) \(a.above ? "выше" : "ниже") \(Fmt.price(a.price))")
                 var task = ScheduledTask(steps: steps, next: Date(), every: nil, because: because)
                 task.untrusted = a.untrusted
+                task.typed = a.typed
                 // As the alert promised: its moves come to the user to confirm, never off the automation wallet by themselves.
                 task.fromActive = true
                 tasks.append(task)

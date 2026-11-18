@@ -188,7 +188,11 @@ public struct SignerCap: Codable, Sendable, Equatable {
     /// leaving doesn't fit: the card moves its coin, and a move the reader can't count isn't vouched for on the prompt.
     public func refusal(_ flows: [(asset: String, units: Decimal, to: String?)]) -> String? {
         func key(_ a: String) -> String { a.hasPrefix("0x") ? a.lowercased() : a }
-        guard let most = Decimal(string: units), most >= 0 else { return "The card's limit isn't a number: \(units.prefix(40))." }
+        // Digits and at most one point, the whole text: `Decimal(string:)` reads the number a text starts with («12abc» is 12).
+        let plain = !units.isEmpty && units.utf8.allSatisfy { (48...57).contains($0) || $0 == 46 } && units.utf8.filter { $0 == 46 }.count <= 1
+        guard plain, let most = Decimal(string: units, locale: Locale(identifier: "en_US_POSIX")), most >= 0 else {
+            return "The card's limit isn't a number: \(units.prefix(40))."
+        }
         guard !flows.isEmpty else { return "nothing of \(asset) leaves as the card «\(card)» says, so its bytes aren't the card's." }
         for f in flows where key(f.asset) != key(asset) {
             return "\(f.units) units of \(f.asset) leave too, and the card «\(card)» moves only \(asset)."

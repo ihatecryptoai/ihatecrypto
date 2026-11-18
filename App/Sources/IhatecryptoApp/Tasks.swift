@@ -57,7 +57,7 @@ extension Workspace {
             return
         }
         var task = task
-        if SignerClient.untrusted { task.untrusted = true }
+        if SignerClient.untrusted { task.untrusted = true } else if task.typed == nil { task.typed = String(Message.lastTyped(messages).prefix(2_000)) }
         let paused = waitsForSwitch(task)
         if paused { task.paused = true }
         tasks.append(task)
@@ -132,7 +132,7 @@ extension Workspace {
         newCanvas()
         keepViewport = false
         let request = (task.because.map { $0 + ": " } ?? say("Scheduled: ", "По расписанию: ")) + task.steps.joined(separator: say(", then ", ", потом "))
-        messages.append(Message(fromUser: true, text: request))
+        messages.append(Message(fromUser: true, text: request, note: Message.scheduled))
         beginActivity(.request, request: request, schedule: key)
         let run = currentActivity
         // With an automation wallet the task's moves go through at once from it, without Touch ID — never one typed
@@ -141,14 +141,17 @@ extension Workspace {
         if let automation { reply(say("From the automation wallet «\(automation.label)», no \(Presence.short).", "С кошелька автоматизации «\(automation.label)», без \(Presence.ruGen).")) }
         checkQuiet = false
         // One made through the debug API runs as if it came through it again: nothing in it signs or sets up a recurring buy.
-        await SignerClient.$untrusted.withValue(task.untrusted == true) {
+        // What the person typed when they made it stands for «their last message» in its run: the steps themselves don't.
+        // A task from before those words were kept has only its steps, which counted as theirs then: they still do for
+        // it, or every run of a task that pays a service or calls with an address would be refused after the update.
+        await SignerClient.$untrusted.withValue(task.untrusted == true) { await Message.$taskTyped.withValue(task.untrusted == true ? nil : task.typed ?? task.steps.joined(separator: "\n")) {
             await TaskRun.$automation.withValue(automation) {
                 // A task on the automation wallet starts as confirmed, so its length is said here (runSteps counts only
                 // a chain whose first card waits): it read whatever the last chain in the window had left.
                 if automation != nil { chainTotal = task.steps.count > 1 ? task.steps.count : nil }
                 await TaskRun.$task.withValue(automation == nil ? nil : task.id) { await runSteps(task.steps, confirmed: automation != nil) }
             }
-        }
+        } }
         let failed = finishedAction?.outcome.ok == false
         // Short of SOL, it fails the same way every run: said with what to do, and the way to do it as a card.
         if let automation, failed, let address = automation.solana, let sol = try? await Solana.balance(owner: address).sol, sol < TaskRun.solFloor {
@@ -230,6 +233,12 @@ extension Workspace {
             // What's there now: a later step may have spent some; SOL keeps the floor its fees need.
             if network == "solana", let held {
                 send = min(amount, token == "SOL" ? held.sol - TaskRun.solFloor : held.tokens.first { $0.contract == token }?.amount ?? 0)
+            } else if network != "solana" {
+                // On an EVM network too: what is owed can be a buy's quote, a hair over what filled (Executor.sendOn). All
+                // that's there goes then and nothing more is owed; nothing shown yet stays owed for the next run.
+                let there = try? await TaskRun.$automation.withValue(automation) { try await executor(wallet).heldTokens(token, on: network) }
+                guard let capped = Executor.sendOn(owed: amount, held: there) else { continue }
+                send = capped
             }
             guard send > 0 else { forMain[key] = nil; continue }
             guard let to = network == "solana" ? main.solana : main.evm else { continue }
@@ -378,7 +387,7 @@ extension Workspace {
         // A chain's whole length, for «step 2 of 5»: counted where it first comes to wait, not where a step of a confirmed
         // one waits again (a contract call's own Confirm).
         if !confirmed, !rest.isEmpty { chainTotal = steps.count }
-        taskQueue = rest.isEmpty ? nil : (canvasID, rest, Date(), arrived, false)
+        taskQueue = rest.isEmpty ? nil : (canvasID, rest, Date(), arrived, false, Message.taskTyped)
         // A confirmed chain is through (or stopped): the model goes on with the request it was a step of.
         if confirmed { await afterMove() }
     }
@@ -445,7 +454,9 @@ extension Workspace {
         // The next step's board in the same breath as the move's goes: no frame where the chain's cards are gone.
         chainAhead = (q.canvas, Array(q.steps.dropFirst()))
         showNext(first)
-        Task { await runSteps(q.steps, confirmed: true, brought: q.brought) }
+        // The steps after a Confirm go on with the words of the person their task was made with: started from the button's
+        // press, they had none, and a later step's own address or paid service was refused at every run.
+        Task { await Message.$taskTyped.withValue(q.typed) { await runSteps(q.steps, confirmed: true, brought: q.brought) } }
     }
 
     /// Confirm on the card a chain's steps wait behind (this canvas's): its move, once through, starts them. `after`:

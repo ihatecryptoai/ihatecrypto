@@ -398,13 +398,15 @@ extension Executor {
         try await ensureEVM(net, usdc: units)
         let before = try await balance(token.address, on: net.rpc)
         let hash = try await runPair(net, uni, best, what: "\(usdc) USDC", note: "Buy \(token.symbol) for \(usdc) USDC").last
-        var after = try await balance(token.address, on: net.rpc)
-        for _ in 0..<10 where after <= before {
-            try await Task.sleep(for: .seconds(1))
-            after = try await balance(token.address, on: net.rpc)
+        // After the buy nothing throws, and «not seen yet» isn't 0 (Self.seen): the quote stands in, said as «≈».
+        let address = token.address, node = net.rpc
+        let after = await Self.seen(above: before) { try await self.balance(address, on: node) }
+        traded?("\(net.key):\(token.address.lowercased())", (after.map { $0 - before } ?? best.out) / scale, cost ?? Decimal(units) / 1_000_000)
+        guard let after else {
+            return "Bought ≈ \(amount(best.out)) on \(net.name) for \(usdc) USDC there, on \(best.title): the buy went through, and the node hasn't shown the "
+                + "\(token.symbol) yet. \(net.explorer)/tx/\(hash)"
         }
-        if after > before { traded?("\(net.key):\(token.address.lowercased())", (after - before) / scale, cost ?? Decimal(units) / 1_000_000) }
-        return "Bought \(amount(after > before ? after - before : 0)) on \(net.name) for \(usdc) USDC there, on \(best.title). You hold \(amount(after)) there. \(net.explorer)/tx/\(hash)"
+        return "Bought \(amount(after - before)) on \(net.name) for \(usdc) USDC there, on \(best.title). You hold \(amount(after)) there. \(net.explorer)/tx/\(hash)"
     }
 
     /// Both ways to buy for `units` of USDC from Solana, quoted and valued (nothing is signed): Relay's swap, and Relay's
@@ -496,6 +498,10 @@ extension Executor {
             let sold = try await sellThere(net, fresh, uni)
             report(sold.text)
             traded?("\(net.key):\(token.address.lowercased())", -units / scale, sold.got)
+            // Not shown yet, how much to bridge isn't known: 0 was refused as «below the half-dollar» with the sale unsaid,
+            // and «everything» would take USDC that lay there before. The sale is confirmed in the journal, so this reads
+            // «Went through … Don't repeat it», and a chain stops here instead of spending dollars that aren't on Solana.
+            guard sold.seen else { throw ExecutionError(Self.soldNotBridged(sold.got, net)) }
             return try await evmToSolana(net, usdc: sold.got)
         }
         let text = try await relaySell(net, token: token, units: units)
@@ -504,18 +510,66 @@ extension Executor {
     }
 
     /// The sale on the network, the way `p` took: an exact approve of the tokens, then the swap to USDC at this wallet.
-    private func sellThere(_ net: EVMNetwork, _ p: PairSwap, _ uni: UniswapV3.Deployment) async throws -> (got: Decimal, text: String) {
+    /// `seen`: the node showed the USDC it brought, and `got` is that. Not shown within ten seconds (a node answering from
+    /// before the block), `got` is the quote and the text says «≈» and why: the sale went through, so nothing after it
+    /// throws or reads as nothing sold.
+    private func sellThere(_ net: EVMNetwork, _ p: PairSwap, _ uni: UniswapV3.Deployment) async throws -> (got: Decimal, seen: Bool, text: String) {
         let me = wallet.evm, scale = Decimal(sign: .plus, exponent: p.tokenIn.decimals, significand: 1)
         let tokens = "\(Fmt.num(p.units / scale, maxFraction: 6)) \(p.tokenIn.symbol)"
         let before = try await net.usdcBalance(me)
         let hash = try await runPair(net, uni, p, what: tokens, note: "Sell \(tokens)").last
-        var after = try await net.usdcBalance(me)
-        for _ in 0..<10 where after <= before {
-            try await Task.sleep(for: .seconds(1))
-            after = try await net.usdcBalance(me)
+        let after = await Self.seen(above: before) { try await net.usdcBalance(me) }
+        let got = Decimal(after.map { $0 - before } ?? net.micro(p.out)) / 1_000_000
+        let said = after == nil ? "≈ \(Fmt.num(got)) USDC on \(net.name), on \(p.title): the sale went through, and the node hasn't shown its USDC yet."
+            : "\(Fmt.num(got)) USDC on \(net.name), on \(p.title)."
+        return (got, after != nil, "Sold \(tokens) for \(said) \(net.explorer)/tx/\(hash)")
+    }
+
+    /// What a sale for USDC on Solana says when the sale went through and its dollars can't be bridged yet: where they
+    /// are, and the words that bring them. `got`: the sale's quote.
+    static func soldNotBridged(_ got: Decimal, _ net: EVMNetwork) -> String {
+        let usdc = Fmt.num(got.rounded(2, .down))
+        return "The sale went through, and its ≈ \(usdc) USDC is on \(net.name), not on Solana: the node there hasn't shown it yet, so nothing was bridged. "
+            + "«move \(usdc) USDC from \(net.key) to solana» brings it once the balance shows it."
+    }
+
+    /// A balance once it shows more than `before`, asked up to `tries` more times, `every` apart: nil when it never does
+    /// (a node answering from before the block) or can't be read. For the tail of a trade that went through: nothing
+    /// there throws, and «not seen yet» is never 0. As 0 it was «Sold … for 0 USDC», a bridge of nothing refused with
+    /// the sale's dollars left on the network, a swap «for ≈ 0 ETH» with its WETH unsaid, and 0 proceeds in the P/L
+    /// (the 2026-11-18 audit).
+    static func seen<T: Comparable & Sendable>(above before: T, tries: Int = 10, every: Duration = .seconds(1),
+                                               _ read: @Sendable () async throws -> T) async -> T? {
+        for i in 0...tries {
+            if i > 0 { try? await Task.sleep(for: every) }
+            if let now = try? await read(), now > before { return now }
         }
-        let got = Decimal(after > before ? after - before : 0) / 1_000_000
-        return (got, "Sold \(tokens) for \(Fmt.num(got)) USDC on \(net.name), on \(p.title). \(net.explorer)/tx/\(hash)")
+        return nil
+    }
+
+    /// How much of the token at `contract` this wallet holds on `network`, in tokens by its own decimals(): what a send
+    /// of «what a task bought» is capped at. nil: not an EVM network ihatecrypto knows, or decimals() not answered.
+    public func heldTokens(_ contract: String, on network: String) async throws -> Decimal? {
+        guard let net = EVMNetwork.named(network),
+              let decimals = ABI.uint(in: try await net.rpc.read(contract, Data([0x31, 0x3c, 0xe5, 0x67])), word: 0), decimals <= 36 else { return nil }
+        return try await balance(contract, on: net.rpc) / pow(Decimal(10), Int(decimals))
+    }
+
+    /// What of `owed` goes on now when the wallet shows `held` of it: what is owed, or all that's there when that is less.
+    /// The amount owed can be a quote (a buy whose credit the node hadn't shown: `seen`), a hair over what filled: sent
+    /// as it was, every run was refused «can't send» and the next buy added to a sum above what's held, forever. nil:
+    /// nothing shows yet (a node behind the buy), so it stays owed for the next run. `held` nil (unreadable): as owed, and
+    /// the send's own check decides.
+    public static func sendOn(owed: Decimal, held: Decimal?) -> Decimal? {
+        guard let held else { return owed }
+        return held > 0 ? min(owed, held) : nil
+    }
+
+    /// Whether money of a move went through, or was sent with no outcome yet, since `start`: the journal's own list of
+    /// what moves money (an approve alone doesn't). What a failure after it must not call «nothing moved».
+    func wentOut(since start: Date) -> Bool {
+        let from = Date(timeIntervalSince1970: start.timeIntervalSince1970.rounded(.down))   // the journal keeps whole seconds
+        return ((try? journal.wentThrough()) ?? []).contains { $0.at >= from } || ((try? journal.unresolved()) ?? []).contains { $0.at >= from }
     }
 
     /// Both ways to sell `units` back to USDC on Solana, quoted and valued (nothing is signed): Relay's swap-and-bridge,
@@ -807,22 +861,42 @@ extension Executor {
         let rpc = net.rpc, me = wallet.evm
         try await holdsPairImpact(net, p)
         func show(_ raw: Decimal, _ t: EVMTokens.Token) -> String { "\(Fmt.num(raw / Decimal(sign: .plus, exponent: t.decimals, significand: 1), maxFraction: 8)) \(t.symbol)" }
-        func held() async throws -> Decimal { p.coinOut ? Decimal(try await rpc.balance(me)) : try await balance(p.tokenOut.address, on: rpc) }
+        let coinOut = p.coinOut, tokenOut = p.tokenOut.address
+        @Sendable func held() async throws -> Decimal { coinOut ? Decimal(try await rpc.balance(me)) : try await self.balance(tokenOut, on: rpc) }
         let what = show(p.units, p.tokenIn)
         guard p.units <= Decimal(UInt64.max) || !p.coinIn else { throw ExecutionError("At most 18 \(net.gasCoin) at once. Nothing was signed.") }
         try await ensureEVM(net, usdc: 0)
+        // The coin wrapped first leaves the approve and the swap to pay their fees after it: room for them is checked
+        // before the wrap. Without it the wrap went, the rest ran out of gas, and the coin was WETH with nothing there to
+        // unwrap it with (the 2026-11-18 audit, as for an ETH supply on Aave).
+        if p.coinIn, !p.direct, p.route != nil || p.relayOut != nil {
+            // `p.gas` is the approve and the swap, the wrap ≈ 50k more.
+            if let most = Self.roomForFees(have: try await rpc.balance(me), value: p.units, maxFee: try await rpc.fees().maxFee, gas: p.gas + 50_000) {
+                throw ExecutionError("\(what) and the fees of the wrap, the approve and the swap don't all fit in the \(net.gasCoin) on \(net.name): "
+                                     + "at most \(Fmt.num(most.rounded(6, .down), maxFraction: 6)) \(net.gasCoin) can go in. Nothing was swapped.")
+            }
+        }
         let before = try await held()
         let (last, received) = try await runPair(net, uni, p, what: what, note: "Swap \(what) for \(p.tokenOut.symbol)")
-        var after = try await held()
-        for _ in 0..<10 where after <= before {
-            try await Task.sleep(for: .seconds(1))
-            after = try await held()
-        }
-        // ponytail: a token-for-token swap has no dollar cost to record; the P/L by token counts only buys and sales for USDC.
-        let got = received ?? (after > before ? after - before : 0)
-        let approx = p.direct && p.coinOut ? "≈ " : ""
+        // After the swap nothing throws, and «not seen yet» isn't 0 (Self.seen).
+        let after = await Self.seen(above: before) { try await held() }
         let via = p.route != nil || p.kyber != nil || p.relayOut != nil ? ", on \(p.title)" : ""
-        return "Swapped \(what) for \(approx)\(show(got, p.tokenOut)) on \(net.name)\(via). You hold \(show(after, p.tokenOut)) there. \(net.explorer)/tx/\(last)"
+        // ponytail: a token-for-token swap has no dollar cost to record; the P/L by token counts only buys and sales for USDC.
+        guard let got = received ?? after.map({ $0 - before }) else {
+            return "Swapped \(what) for ≈ \(show(p.out, p.tokenOut)) on \(net.name)\(via): the swap went through, and the node hasn't shown the "
+                + "\(p.tokenOut.symbol) yet. \(net.explorer)/tx/\(last)"
+        }
+        let approx = p.direct && p.coinOut ? "≈ " : ""
+        let holds = after.map { " You hold \(show($0, p.tokenOut)) there." } ?? ""
+        return "Swapped \(what) for \(approx)\(show(got, p.tokenOut)) on \(net.name)\(via).\(holds) \(net.explorer)/tx/\(last)"
+    }
+
+    /// The coin a wrap may take when the transactions after it pay their fees from the same balance: nil when `value`
+    /// and the fees of `gas` (with the quarter sendEVM adds to an estimate) fit in `have`, else the most that can go in,
+    /// in coins. Checked before the wrap, so «not enough for the fees» is said while nothing is signed.
+    static func roomForFees(have: UInt128, value: Decimal, maxFee: UInt64, gas: UInt64) -> Decimal? {
+        let fees = Decimal(gas + gas / 4) * Decimal(maxFee)
+        return value + fees <= Decimal(have) ? nil : max(0, Decimal(have) - fees) / 1e18
     }
 
     /// Carries out the swap `p` chose on the network, nothing checked here that the caller hasn't (holdsPairImpact): Relay's
@@ -883,13 +957,25 @@ extension Executor {
             guard p.coinOut else { return (last, nil) }
             // A node can answer from before the swap's block: it said 0, the unwrap was skipped and the WETH stayed in the
             // wallet (2026-10-22, after an EIP-7702 batch on Base). So it's asked again while nothing shows.
-            var got = try await balance(weth, on: rpc) - wethBefore
-            for _ in 0..<10 where got <= 0 {
-                try await Task.sleep(for: .seconds(1))
-                got = try await balance(weth, on: rpc) - wethBefore
+            // Still nothing after ten seconds: the swap went through and its WETH is in the wallet, which «for ≈ 0 ETH»
+            // left unsaid. In the journal the swap is confirmed, so this reads «Went through … Don't repeat it».
+            guard let wethNow = await Self.seen(above: wethBefore, { try await self.balance(weth, on: rpc) }) else {
+                // The least the swap could give (its own floor, swapUniswap's minOut): the quote itself, a hair over a
+                // real fill, made the words for the way back fail with «Only … WETH».
+                let least = Fmt.num((route.out * (1 - route.tolerance) / 1e18).rounded(8, .down), maxFraction: 8)
+                throw ExecutionError("The swap went through, and the node hasn't shown the \(wrappedName) it bought yet, so it wasn't unwrapped: at least \(least) "
+                                     + "\(wrappedName) is in the wallet, not \(net.gasCoin). «swap \(least) \(wrappedName) for \(net.gasCoin) on \(net.key)» "
+                                     + "unwraps that much once the balance shows it. \(net.explorer)/tx/\(last)")
             }
-            if got > 0 {
+            let got = wethNow - wethBefore
+            let swapped = Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))   // the journal keeps whole seconds
+            do {
                 last = try await sendEVM(rpc, to: weth, data: Data([0x2e, 0x1a, 0x7d, 0x4d]) + (try ABI.word(got)), note: "Unwrap \(Fmt.num(got / 1e18, maxFraction: 8)) \(wrappedName) into \(net.gasCoin)")
+            } catch {
+                // The unwrap that didn't go leaves what the swap bought as WETH: said, with the way to the coin. One sent
+                // with no outcome yet is said as it is.
+                let inFlight = (try? journal.unresolved())?.contains { $0.chain == net.key && $0.at >= swapped } ?? false
+                throw inFlight ? error : Self.leftWrapped(error, coins: got / 1e18, wrapped: wrappedName, net: net)
             }
             return (last, got)
         }

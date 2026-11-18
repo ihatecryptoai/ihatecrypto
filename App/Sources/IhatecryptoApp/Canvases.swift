@@ -384,7 +384,7 @@ extension Workspace {
         // drawn but faded and dead (the owner: «почему эти пункты блеклые»). Addresses the lookups had found aren't kept,
         // so a card naming one is checked against the user's own words only — refused rather than trusted.
         if let last = messages.last, !last.fromUser, last.picked == nil, let options = last.options, !options.isEmpty {
-            nextSteps = NextSteps(options: options, userText: messages.last(where: \.fromUser)?.text ?? "", found: [], message: last.id)
+            nextSteps = NextSteps(options: options, userText: Message.lastTyped(messages), found: [], message: last.id)
         }
         if LLMCatalog.provider(id: c.providerID) != nil {
             providerID = c.providerID
@@ -1911,7 +1911,8 @@ extension Workspace {
     /// at NEAR's pessimistic price (NearTransaction.intentDepositOverhead), most of which comes back after the sale.
     /// NEAR for USDC through 1Click, on Solana or (`to`) at our address on Base, Arbitrum or Ethereum.
     private func sellNearRoute(_ asked: Decimal?, to: String? = nil) -> MoveRoute {
-        let amount = asked ?? max(0, near - Decimal(string: "0.09")!)
+        // Only the native NEAR is sold (Executor.sellNear): wNEAR on the account isn't in «all».
+        let amount = asked ?? max(0, nearNative - Decimal(string: "0.09")!)
         let usd = markets["NEAR"].map { amount * $0.markPx }
         let name = to.map(WalletCommand.placeName) ?? "Solana", logo = to.flatMap { ModuleNetwork(place: $0)?.logo } ?? "sol"
         let fill = to.flatMap { RouteFill(rawValue: $0) } ?? .solana
@@ -1930,20 +1931,26 @@ extension Workspace {
     /// NEAR to a saved NEAR account, or the whole NEAR account closed into it.
     private func nearOutRoute(to name: String, amount asked: Decimal?, close: Bool) -> MoveRoute? {
         guard let entry = savedAddress(name, on: .near) else { return nil }
-        let amount = close ? near : asked ?? max(0, near - Decimal(string: "0.012")!)
+        // What really leaves: the native NEAR. wNEAR stays where it is, and a close is refused while any is held
+        // (Executor.nearCloseRefusal): the card says so before Confirm, not the refusal after it.
+        let amount = close ? nearNative : asked ?? max(0, nearNative - Decimal(string: "0.012")!)
         let usd = markets["NEAR"].map { amount * $0.markPx }
         let ends = AddressCheck.ends(entry.address)
+        let wrapped = close && nearWrapped >= Decimal(string: "0.01")!
+            ? "The account also holds \(Fmt.num(nearWrapped, maxFraction: 4)) wNEAR, which closing would leave behind: ihatecrypto won't close it while it does. «send all NEAR to \(entry.name)» moves the NEAR and keeps the account."
+            : nil
         return MoveRoute(title: close ? "Close the NEAR account into \(entry.name)" : "Send \(Fmt.num(amount, maxFraction: 4)) NEAR to \(entry.name)",
                          footer: (close
-                            ? "One NEAR transaction: your NEAR account is deleted and NEAR sends everything on it to \(entry.name). the \(Presence.short) prompt says it in plain words first; buying NEAR later opens the account again. "
+                            // Only NEAR itself moves with the account (Executor.nearCloseRefusal): «everything» was said over wNEAR too.
+                            ? "One NEAR transaction: your NEAR account is deleted and NEAR sends all the NEAR on it to \(entry.name). wNEAR and other tokens don't go with it: while the account holds any, ihatecrypto won't close it. The \(Presence.short) prompt says it in plain words first, and buying NEAR later opens the account again. "
                             : "One NEAR transfer, built and signed by the signer; only this saved address may receive it. ")
                             + "Press Confirm.",
                          steps: [
             step("near", "FROM · NEAR", "\(Fmt.num(amount, maxFraction: 4)) NEAR",
-                 usd.map { "≈ \(Fmt.usd($0))" + (close ? " · everything" : asked == nil ? " · ≈ 0.012 NEAR stays" : "") } ?? "", .near,
+                 usd.map { "≈ \(Fmt.usd($0))" + (close ? " · all its NEAR" : asked == nil ? " · ≈ 0.012 NEAR stays" : "") } ?? "", .near,
                  money: nearMove(by: -amount)),
             step(entry.network.logo, "TO · \(entry.label?.uppercased() ?? "SAVED ADDRESS")", entry.name, "\(ends.start) … \(ends.end)", .near, address: entry.address),
-        ], warning: firstSendWarning(entry))
+        ], warning: wrapped ?? firstSendWarning(entry))
     }
 
     /// «Send a small test amount first»: for someone else's address the first time — never for one of the user's own wallets.
@@ -4103,8 +4110,14 @@ extension Workspace {
         // A message the guard stopped never reaches a model, not even as history behind a «pass it»: only the guard's reply stays.
         let stopped = Set(chat.indices.dropLast().filter { chat[$0].fromUser && Message.stopsSteering(chat[$0 + 1].note) })
         // A long message the person wrote is read whole (up to 3000 characters); our own replies only need their gist.
-        return chat.indices.filter { !stopped.contains($0) }.map { i in
-            chat[i].fromUser ? "user: " + chat[i].text.prefix(3000) : "ihatecrypto: " + chat[i].text.prefix(600)
+        return Self.chatLines(chat.indices.filter { !stopped.contains($0) }.map { chat[$0] })
+    }
+
+    /// A line a message, as a model reads them. A crash report's line is left out: it is said in ihatecrypto's voice in
+    /// words of a file another program can write (Message.crash).
+    nonisolated static func chatLines(_ chat: [Message]) -> [String] {
+        chat.filter { $0.fromUser || $0.note != Message.crash }.map { m in
+            m.fromUser ? "user: " + m.text.prefix(3000) : "ihatecrypto: " + m.text.prefix(600)
         }
     }
 

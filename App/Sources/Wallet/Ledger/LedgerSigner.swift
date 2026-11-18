@@ -111,7 +111,7 @@ public struct LedgerSigner: TradeSigner {
         case .transfer, .approve: try? await LedgerDescriptors.erc20(chainId: chainId, contract: to)
         default: nil
         }
-        let raw = try await onDevice("Ethereum", call.summary(chainId: chainId, to: to, value: 0), hash: "0x" + hash.hex) {
+        let raw = try await onDevice("Ethereum", call.summary(chainId: chainId, to: to, value: 0, multisig: Self.moved(chainId, to)), hash: "0x" + hash.hex) {
             if let token { try? await device.provideERC20(token) }
             return try await device.signEVMTransaction(try tx.unsignedPayload(), path: evmPath)
         }
@@ -146,8 +146,16 @@ public struct LedgerSigner: TradeSigner {
     /// A move out of a Safe multisig, shown field by field (SafeTx); the same rules as the signing process's (Safe.refusal).
     public func signSafeMove(_ move: Safe.Move, recipients: [String]) async throws -> EVMSignature {
         if let why = Safe.refusal(move, approved: Set((recipients + [wallet.evm, move.safe]).map { $0.lowercased() })) { throw ExecutionError(why) }
-        return try await typed(move.typed, move.summary)
+        let signature = try await typed(move.typed, move.summary)
+        Self.movedLock.withLock { _ = Self.movedSafes.insert("\(move.chainId):" + move.safe.lowercased()) }
+        return signature
     }
+
+    /// The multisigs a Ledger signed a move of since the app started: the transaction that carries one out is named a
+    /// multisig's move only there, as in the signing process (EVMCall.summary's `multisig`).
+    private static let movedLock = NSLock()
+    nonisolated(unsafe) private static var movedSafes: Set<String> = []
+    static func moved(_ chainId: UInt64, _ address: String) -> Bool { movedLock.withLock { movedSafes.contains("\(chainId):" + address.lowercased()) } }
 
     public func signHyperliquid(_ action: MsgPack, nonce: UInt64) async throws -> EVMSignature {
         let verdict = HLGuard.check(action, owner: wallet.evm, recipients: [])

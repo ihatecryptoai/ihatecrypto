@@ -38,6 +38,49 @@ nonisolated struct Message: Identifiable, Codable, Equatable {
     /// The guard's notes on its reply to a message it stopped as steering (send()); that message never reaches a model.
     static let guardLocal = "guard: local rules", guardBoth = "guard: rules and the second check"
     static func stopsSteering(_ note: String?) -> Bool { note == guardLocal || note == guardBoth }
+
+    /// The note on the line a crash report's summary is said in (AppMain): its words come from a file another program
+    /// can write, so no model reads it (chatLines, said) and the chat draws it as it is, never as markdown (Reply) —
+    /// the 2026-11-15 review.
+    static let crash = "crash report"
+    /// Notes on a «user» line the person didn't type: a task's or an alert's run writes its steps on its canvas
+    /// (runDueTask), and a card picked in the chat is said by its title (pick). Both are words the model wrote.
+    static let scheduled = "scheduled", picked = "picked"
+    /// What the person last typed themselves on a canvas. Those two lines don't count: they stood for the person's
+    /// words, so an address only a task's `call` step or a card's title named was «theirs» and skipped the check that
+    /// it is their own or a verified contract, and a site only they named was called for its price (the 2026-11-15
+    /// review). Nor does the Confirm button's own «do it» (pressConfirm) or a typed «yes»: after Confirm on the first
+    /// step of «swap … then call … 0xMine», the address typed for the second was no longer in «their last message».
+    /// In a scheduled task's run, what they typed when they made the task counts too (`taskTyped`): its run's canvas is
+    /// new and holds none of their words, so a task of their own that pays a service or calls with an address they
+    /// named themselves was refused at every run.
+    static func lastTyped(_ messages: [Message]) -> String {
+        let last = messages.last { $0.fromUser && $0.note != scheduled && $0.note != picked && !ChatWords.confirms($0.text) }?.text ?? ""
+        return taskTyped.map { last.isEmpty ? $0 : last + "\n" + $0 } ?? last
+    }
+
+    /// The person's own words in the message being carried out, for the rules that take an address only from them:
+    /// `text`, unless the line it came in isn't their typing (a task's steps or a card's title, asked again by Refresh
+    /// or said by a press), which names nothing of theirs. What they last typed stands for it then.
+    static func ownWords(of text: String, in messages: [Message]) -> String {
+        let note = messages.last { $0.fromUser && !ChatWords.confirms($0.text) }?.note
+        return note == scheduled || note == picked ? lastTyped(messages) : text
+    }
+
+    /// The request that drew a board, for its Refresh: the last user line that isn't a «cancel» or a «да» said after
+    /// (Refresh asked «cancel» again). The line itself, so it is asked again with its note.
+    static func request(in messages: [Message]) -> Message? {
+        messages.last { $0.fromUser && !ChatWords.confirms($0.text) && !ChatWords.declines($0.text) }
+    }
+
+    /// The words of the person that made the scheduled task now running (ScheduledTask.typed); nil outside a run.
+    @TaskLocal static var taskTyped: String?
+
+    /// ihatecrypto's own lines as a model is handed them back (its next step of a request, a failure to explain), 800
+    /// characters of each. Never a crash report's line (Message.crash).
+    static func said(_ messages: some Sequence<Message>) -> [String] {
+        messages.filter { !$0.fromUser && $0.note != crash }.map { String($0.text.prefix(800)) }
+    }
 }
 
 @Observable
@@ -411,9 +454,11 @@ final class Workspace {
     private var tokenBalancesRead: [String: Decimal] = [:]
     var tokensCheckedAt = Date.distantPast
     /// Price alerts, one notification each; checked with every refresh (Alerts.swift).
-    var alerts: [PriceAlert] = LocalStore.load("alerts.json") ?? [] {
-        didSet { LocalStore.save(alerts, "alerts.json") }
+    var alerts: [PriceAlert] = TaskSeal.alerts().alerts {
+        didSet { TaskSeal.save(alerts: alerts) }
     }
+    /// The price alerts were changed outside ihatecrypto (TaskSeal) and loaded paused: said once in the chat.
+    @ObservationIgnored var alertsTampered = TaskSeal.alerts().tampered
     /// Loans whose health factor is read with every refresh (LoanGuards.swift).
     /// The agent wallet on NEAR Intents this wallet's NEAR key owns (AgentWallet.swift).
     var agentWallet: AgentWalletRecord? = LocalStore.load("agentwallet.json") {
@@ -572,7 +617,9 @@ final class Workspace {
     /// A running task's steps after one that waits for Confirm, and the canvas it runs on: they go when that move is done.
     /// `brought`: networks the steps before delivered USDC to, so a step there waits for the money (runSteps).
     /// `confirmed`: Confirm was pressed on the card they wait behind — only then do they run (continueTask).
-    var taskQueue: (canvas: UUID?, steps: [String], since: Date, brought: Set<String>, confirmed: Bool)?
+    /// `typed`: the words of the person behind a scheduled task's steps (Message.taskTyped), kept across the Confirm the
+    /// steps wait behind: the button's press starts them outside the task's run.
+    var taskQueue: (canvas: UUID?, steps: [String], since: Date, brought: Set<String>, confirmed: Bool, typed: String?)?
     /// While a confirmed chain runs, its steps after the one under way: drawn after its cards (Workspace.chainSteps).
     /// Only for the canvas; `taskQueue` is what runs.
     var chainAhead: (canvas: UUID?, steps: [String])?
@@ -649,6 +696,10 @@ final class Workspace {
     var nearAddress: String?
     /// NEAR on that account: native and wNEAR, in NEAR.
     var near: Decimal = 0
+    /// The wNEAR part of it. A transfer, a sale and closing the account move only the native NEAR (`nearNative`): their
+    /// cards showed the sum as what leaves (the 2026-11-18 audit).
+    var nearWrapped: Decimal = 0
+    var nearNative: Decimal { max(0, near - nearWrapped) }
     /// Its value in dollars, at Hyperliquid's NEAR price.
     var nearUSD: Decimal { near * (markets["NEAR"]?.markPx ?? 0) }
     /// Gas money: SOL on Solana, ETH on Base and Robinhood Chain, at Hyperliquid's prices. It is the user's money, so
@@ -1136,7 +1187,10 @@ final class Workspace {
     /// `shown`: the message as typed, when its «$» mentions became plain text (ChatComposer.send).
     /// `about`: what this message alone is about («What's going on here?» from a block's menu); the attached chips then
     /// stay for the next one.
-    func send(_ raw: String, shown: String? = nil, about: [StepContext]? = nil) async {
+    /// `note`: `Message.scheduled` or `Message.picked` when the line isn't the person's typing — a board's Refresh asking
+    /// a task's steps or a card's title again, an answer card said by its title. Sent with no note, such a line became
+    /// «what they typed», and every address and site in it theirs (the 2026-11-15 review).
+    func send(_ raw: String, shown: String? = nil, about: [StepContext]? = nil, note: String? = nil) async {
         var text = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty, !busy else { return }
         // A move the message asked for that was refused before its card: reasoned about once the message is through.
@@ -1158,7 +1212,7 @@ final class Workspace {
         let step = (about ?? attached).map { c in c.about == nil ? StepContext(title: c.title, logo: c.logo, about: StepContext.block(c.title, shows: blockFacts(c.title))) : c }
         if about == nil, !attached.isEmpty { attached = [] }
         let heading = step.isEmpty ? "" : step.map { "«\($0.title)»" }.joined(separator: " ") + "\n"
-        messages.append(Message(fromUser: true, text: heading + text, shown: step.isEmpty ? shown : shown ?? text, context: step.isEmpty ? nil : step))
+        messages.append(Message(fromUser: true, text: heading + text, note: note, shown: step.isEmpty ? shown : shown ?? text, context: step.isEmpty ? nil : step))
         thinking = true
         draftReply = nil
         defer { thinking = false; draftReply = nil }
@@ -1577,6 +1631,9 @@ final class Workspace {
         stopRequested = false
         var reading: ChatRouter.Reading?
         var failure = "", unreadable = false
+        // The person's own words, for the rules that take an address only from them: not a line they didn't type
+        // (Message.ownWords), and none where the caller says there are none (a check, a failure being explained).
+        let theirs = said?.isEmpty == true ? "" : Message.ownWords(of: said ?? text, in: messages)
         let context = routerContext(offered: offered, messageShown: said == nil)
         // The model's lookups run here, on this canvas's data; the chat shows which one is under way.
         let lookup: @Sendable (ChatRouter.Lookup) async -> String = { [weak self] l in await self?.screenedLookup(l) ?? "" }
@@ -1639,8 +1696,8 @@ final class Workspace {
             updateActivity { $0.understood = "looked up " + reading.lookups.map { "\($0.tool) \($0.arg)" }.joined(separator: ", ") }
         }
         // The block the answer points to opens with it; the cards follow the reply.
-        if let reading { await show(reading, userText: said ?? text) }
-        defer { if let reading { offer(reading, userText: said ?? text) } }
+        if let reading { await show(reading, userText: theirs) }
+        defer { if let reading { offer(reading, userText: theirs) } }
         var note = reading.map { $0.lookups.isEmpty ? model : "\(model) · looked at \(Set($0.lookups.map(\.tool)).sorted().joined(separator: ", "))" } ?? model
         if let why = reading?.corrected, why != unchecked { note += " · corrected after a second reading" }
         // The second reader still disagrees after the model tried again, or couldn't be read: nothing runs, the user decides.
@@ -1728,17 +1785,17 @@ final class Workspace {
         case .command(let canonical)?:
             // A new command takes the place of the card that waited; a chart or the rates beside it don't.
             if !Self.displays(canonical) { dropWaiting(keepAction: typed != nil) }
-            guard ChatRouter.addressesAllowed(canonical, userText: said ?? text, known: knownContracts, found: reading?.found ?? [],
+            guard ChatRouter.addressesAllowed(canonical, userText: theirs, known: knownContracts, found: reading?.found ?? [],
                                               displays: Self.foundRuns, markets: Set(markets.keys)) else {
                 // A favorite of an address a lookup found: theirs to press, never done for them.
-                if TokenCommand.addsFavorite(canonical), ChatRouter.addressesAllowed(canonical, userText: said ?? text, known: knownContracts,
+                if TokenCommand.addsFavorite(canonical), ChatRouter.addressesAllowed(canonical, userText: theirs, known: knownContracts,
                                                                                     found: reading?.found ?? [], displays: Self.foundAllowed, markets: Set(markets.keys)) {
                     // The card first (it reads the token's listing), then the reply it goes under: built after the reply, it
                     // came up to a minute later, under whatever message was the last by then.
                     let card = await favoriteCard(canonical)
                     reply(say("That address came from a lookup, not from you, so adding it to your favorites is yours to press.",
                               "Этот адрес пришёл из поиска, а не от тебя, поэтому в избранное он попадёт только по твоему нажатию."), note: model)
-                    offerCards([card], userText: said ?? text, found: reading?.found ?? [])
+                    offerCards([card], userText: theirs, found: reading?.found ?? [])
                     return
                 }
                 reply(say("I read that as “\(canonical)”, but its address is neither in your message nor among your favorites, so I won’t use it. Paste the address itself.",
@@ -1746,7 +1803,7 @@ final class Workspace {
                 return
             }
             let mark = messages.count
-            if await !runCanonical(canonical, userText: said ?? text, before: before) {
+            if await !runCanonical(canonical, userText: theirs, before: before) {
                 reply(say("I read that as “\(canonical)”, but ihatecrypto can’t do that yet — nothing moved. Tell me another way, or ask what ihatecrypto can do.",
                           "Я понял это как «\(canonical)», но ihatecrypto пока так не умеет — ничего не ушло. Скажи иначе или спроси, что ihatecrypto умеет."), note: model)
             } else if reading?.continues == true {
@@ -2354,7 +2411,7 @@ final class Workspace {
                 if b.ok, b.loan != kaminoLoan { kaminoLoan = b.loan }
                 if b.ok, !kaminoLoanRead { kaminoLoanRead = true }
                 if main.ok, main.loan != kaminoMainLoan { kaminoMainLoan = main.loan }
-                if let n { near = n.near + n.wrapped }
+                if let n { (near, nearWrapped) = (n.near + n.wrapped, n.wrapped) }
             }
             // What the deposits earned: not with every balance read (Jupiter's free API answers 429 to many).
             if let deposits, !deposits.isEmpty, Date().timeIntervalSince(lendEarnedAt ?? .distantPast) > 300 {
@@ -2521,6 +2578,11 @@ final class Workspace {
             schedulesTampered = false
             reply(say("Your recurring buys were changed outside ihatecrypto, so every one is paused. Check each one's coin and amount in the Schedule and switch on only the ones you made.",
                       "Регулярные покупки изменили вне ihatecrypto, поэтому все они на паузе. Проверь монету и сумму каждой в Schedule и включи только свои."))
+        }
+        if alertsTampered {
+            alertsTampered = false
+            reply(say("Your price alerts were changed outside ihatecrypto, so every one is paused. Check each one's price and steps in the Schedule and switch on only the ones you made.",
+                      "Алерты на цену изменили вне ihatecrypto, поэтому все они на паузе. Проверь цену и шаги каждого в Schedule и включи только свои."))
         }
         if exitRulesTampered {
             exitRulesTampered = false

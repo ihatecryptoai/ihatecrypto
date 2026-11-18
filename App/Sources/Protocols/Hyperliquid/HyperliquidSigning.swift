@@ -202,15 +202,48 @@ public enum HLAction {
         }
     }
 
-    /// Every market the action names (an order's, a cancel's or a TWAP's «a», a trailing stop's «asset»), at any depth.
+    /// The markets the action trades on, read only where its own kind keeps them: each order's and each cancel's «a», a
+    /// TWAP's inside its «twap», a TWAP stop's «a», a trailing stop's and a leverage change's «asset». Read at any depth
+    /// under either name, a stray {"asset": N} anywhere in an order put market N in the session its prompt opened,
+    /// which named only the orders' own (the 2026-11-15 review). An action of any other kind names none.
     public static func markets(_ action: MsgPack) -> Set<UInt64> {
-        switch action {
-        case .map(let pairs): pairs.reduce(into: Set<UInt64>()) { out, p in
-            if ["a", "asset"].contains(p.0), case .uint(let n) = p.1 { out.insert(n) } else { out.formUnion(markets(p.1)) }
+        guard case .map(let pairs) = action else { return [] }
+        func field(_ key: String, _ pairs: [(String, MsgPack)]) -> MsgPack? { pairs.first { $0.0 == key }?.1 }
+        func each(_ list: String) -> [MsgPack?] {
+            guard case .array(let items)? = field(list, pairs) else { return [] }
+            return items.map { if case .map(let item) = $0 { field("a", item) } else { nil } }
         }
-        case .array(let items): items.reduce(into: Set<UInt64>()) { $0.formUnion(markets($1)) }
+        let named: [MsgPack?] = switch type(action) {
+        case "order": each("orders")
+        case "cancel": each("cancels")
+        case "twapOrder": if case .map(let twap)? = field("twap", pairs) { [field("a", twap)] } else { [] }
+        case "twapCancel": [field("a", pairs)]
+        case "trailingStop", "updateLeverage": [field("asset", pairs)]
         default: []
         }
+        return Set(named.compactMap { if case .uint(let n)? = $0 { n } else { nil } })
+    }
+
+    /// The fields ihatecrypto's own order action carries (`order`, `withBuilder`) and each of its orders (`wire`).
+    static let orderFields: Set<String> = ["type", "orders", "grouping", "builder"], orderItemFields: Set<String> = ["a", "b", "p", "s", "r", "t", "c"]
+
+    /// A field of an order action that ihatecrypto's own orders don't have, or one that comes twice, by name; nil when
+    /// there is none. The prompt and the session read an order's market, side, size and price from its known fields, the
+    /// first of each: anything else in it is something nobody was shown (the 2026-11-15 review).
+    public static func strayOrderField(_ action: MsgPack) -> String? {
+        guard case .map(let pairs) = action else { return nil }
+        func stray(_ pairs: [(String, MsgPack)], _ known: Set<String>) -> String? {
+            var seen = Set<String>()
+            return pairs.first { !known.contains($0.0) || !seen.insert($0.0).inserted }?.0
+        }
+        if let key = stray(pairs, orderFields) { return key }
+        guard let orders = pairs.first(where: { $0.0 == "orders" })?.1 else { return nil }
+        guard case .array(let items) = orders else { return "orders" }
+        for item in items {
+            guard case .map(let fields) = item else { return "orders" }
+            if let key = stray(fields, orderItemFields) { return key }
+        }
+        return nil
     }
 
     /// A string field of the action.

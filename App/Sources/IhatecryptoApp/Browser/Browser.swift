@@ -305,7 +305,9 @@ final class Browser {
             let typed: TypedData
             do { typed = try TypedData.parse(body) } catch { throw SiteError("4200|\(error.localizedDescription)") }
             if let refusal = typed.refusal(owner: address) {
-                workspace?.reply("Site \(origin) asked for a “\(typed.primaryType)” signature. Declined — \(refusal)", note: "browser")
+                // The model reads this line as ihatecrypto's own: the page's name for its type goes in cleaned and cut, as
+                // the refusal's own words for the page's fields do (TypedData.plain, the 2026-11-15 review).
+                workspace?.reply("Site \(origin) asked for a “\(typed.shownType)” signature. Declined — \(refusal)", note: "browser")
                 throw SiteError("4001|" + refusal)
             }
             guard await ask(.typedData(typed), origin: origin, site: site) else { throw SiteError("4001|The user declined.") }
@@ -490,7 +492,9 @@ final class Browser {
             let t = await token(asset)
             lines.append("Repay \(a.allSatisfy { $0 == 0xff } ? "all the \(t.symbol)" : sum(a, t)) debt of \(owner.lowercased() == from.lowercased() ? "this wallet" : owner) to \(to).")
         case .multisigExec:
-            lines.append("Carry out a signed move of the multisig \(to): " + call.summary(chainId: rpc.chainId, to: to, value: value) + ".")
+            // Named as the signer names it: a multisig's move only at a multisig it signed for, else that contract's call
+            // in a multisig's form, asked about as one (the 2026-11-15 review).
+            lines.append("This would " + call.summary(chainId: rpc.chainId, to: to, value: value) + ".")
         case .cctpBurn(let r, let domain, let a):
             lines.append("Circle's CCTP: burn \(amount(a, 6)) USDC here to mint on \(CCTP.chainName(domain)) to \(r.map { $0.lowercased() == from.lowercased() ? "this wallet" : $0 } ?? "a non-EVM account").")
         case .oftSend(let r, let eid, let a, let plain, _):
@@ -642,8 +646,11 @@ final class Browser {
         // What it can cost (the 2026-11-13 review): the fee its signatures and its own Compute Budget set and, added below,
         // the rent of each token account it opens for the wallet, at the node's rate for its size (one read each). SOL
         // leaving past that is sent, not a fee.
+        // With no limit of its own the network charges by the steps (SolanaGuard.defaultUnits): the same number the
+        // signer's cap counts, so the fee shown is the fee held to (the 2026-11-15 review).
         var cost = SiteCheck.solanaFee(signatures: message.requiredSignatures, budget: message.instructions
-            .filter { $0.programIndex < accounts.count && accounts[$0.programIndex] == SolanaGuard.computeBudget }.map(\.data))
+            .filter { $0.programIndex < accounts.count && accounts[$0.programIndex] == SolanaGuard.computeBudget }.map(\.data),
+            unset: SolanaGuard.defaultUnits(programs: message.instructions.map { $0.programIndex < accounts.count ? accounts[$0.programIndex] : "" }))
         if let error = simulation.error {
             problems.append("Simulation failed: \(error).")
         } else {
@@ -909,11 +916,15 @@ struct ApprovalSheet: View {
                 }
                 note("Simulated on the latest block, before the network fee. A token names itself — check its address. The signer decodes the call again.")
             case .typedData(let t):
-                Text("\(t.primaryType) for “\(t.domainName)”, chain \(t.chainId)").font(.ui(12, .semibold))
+                // The page's strings as the signer's prompt prints them (TypedData.plain): drawn as sent, a line break in a
+                // type's name was a second line here and a bidi mark turned the site's name around, and the prompt that
+                // came next said something else (the 2026-11-15 review). A value has room here, so more of it than there.
+                let lines = t.lines(value: 200)
+                Text("\(t.shownType) for “\(t.shownDomain)”, chain \(TypedData.plain(t.chainId, 20))").font(.ui(12, .semibold))
                 ScrollView {
                     VStack(alignment: .leading, spacing: 2) {
-                        ForEach(t.fields.indices, id: \.self) { i in
-                            Text("\(t.fields[i].name): \(t.fields[i].value)").font(.system(.caption, design: .monospaced)).textSelection(.enabled)
+                        ForEach(lines.indices, id: \.self) { i in
+                            Text(lines[i]).font(.system(.caption, design: .monospaced)).textSelection(.enabled)
                         }
                     }.frame(maxWidth: .infinity, alignment: .leading)
                 }.frame(maxHeight: 160)

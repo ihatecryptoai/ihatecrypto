@@ -130,13 +130,22 @@ extension Executor {
             + " \(EVMNetwork.of(chainId: m.rpc.chainId)?.explorer ?? "")/tx/\(hash)"
     }
 
+    /// Gas an ETH supply's three transactions take together: the wrap ≈ 45k, the approve ≈ 46k, Aave's supply ≈ 250k
+    /// (more the first time, when it turns the collateral on).
+    static let supplyETHGas: UInt64 = 400_000
+
     /// ETH as collateral on Aave: wrapped into the network's WETH, an exact approve, the supply — to this wallet.
     public func aaveSupplyETH(_ m: AaveV3.Market, eth: Decimal) async throws -> String {
         guard let weth = UniswapV2.on(m.rpc.chainId)?.weth else { throw ExecutionError("No WETH ihatecrypto knows on \(m.chainName).") }
         let wei = (eth * 1_000_000_000_000_000_000).rounded(0, .down)
         guard wei > 0, let value = UInt64(exactly: NSDecimalNumber(decimal: wei).uint64Value), Decimal(value) == wei else { throw ExecutionError("Say how much ETH, under 18.") }
         let have = try await m.rpc.balance(wallet.evm)
-        guard have > value else { throw ExecutionError("\(Fmt.num(Decimal(have) / 1_000_000_000_000_000_000, maxFraction: 6)) ETH on \(m.chainName): its fees come out of it too. Nothing was signed.") }
+        // Room for all three transactions' fees before the first: with only the wrap's own checked, the approve and the
+        // supply ran out of gas and the ETH was WETH on a network with nothing left to move it (the 2026-11-18 audit).
+        if let most = Self.roomForFees(have: have, value: wei, maxFee: try await m.rpc.fees().maxFee, gas: Self.supplyETHGas) {
+            throw ExecutionError("\(Fmt.num(Decimal(have) / 1_000_000_000_000_000_000, maxFraction: 6)) ETH on \(m.chainName): the fees of the wrap, the approve and the "
+                                 + "supply come out of it too, so at most \(Fmt.num(most.rounded(6, .down), maxFraction: 6)) ETH can go in. Nothing was signed.")
+        }
         _ = try await sendEVM(m.rpc, to: weth, data: Data([0xd0, 0xe3, 0x0d, 0xb0]), note: "Wrap \(Fmt.num(eth, maxFraction: 6)) ETH", value: value)
         let hash = try await approveAndSend(m.rpc, token: weth, spender: m.pool, units: wei, approveNote: "Approve exactly \(Fmt.num(eth, maxFraction: 6)) WETH to Aave",
                                             to: m.pool, data: try AaveV3.supply(asset: weth, amount: value, onBehalfOf: wallet.evm),

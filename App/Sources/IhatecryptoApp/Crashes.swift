@@ -42,7 +42,7 @@ enum Crashes {
         return fresh.sorted { $0.date > $1.date }
     }
 
-    /// «EXC_BREAKPOINT · VoiceInput.allowed() (Voice.swift)»: the first line is JSON with the time, the rest the report.
+    /// «ihatecrypto: EXC BREAKPOINT · VoiceInput.allowed Voice.swift»: the first line is JSON with the time, the rest the report.
     static func read(_ url: URL) -> Report? {
         guard let text = try? String(contentsOf: url, encoding: .utf8), let cut = text.firstIndex(of: "\n"),
               let header = try? JSONSerialization.jsonObject(with: Data(text[..<cut].utf8)) as? [String: Any],
@@ -62,6 +62,18 @@ enum Crashes {
             (f["symbol"] as? String ?? "?") + ((f["sourceFile"] as? String).map { " (\($0))" } ?? "")
         }
         let process = header["app_name"] as? String ?? url.lastPathComponent
-        return Report(file: url.lastPathComponent, date: date, summary: "\(process): \(exception)" + (frame.map { " · \($0)" } ?? ""))
+        return Report(file: url.lastPathComponent, date: date, summary: plain("\(process): \(exception)" + (frame.map { " · \($0)" } ?? "")))
+    }
+
+    /// One plain line, 120 characters at most. A report is a file any program running as the user can write, and its
+    /// summary is said in the chat in ihatecrypto's own voice: a planted one wrote lines of its own and a link there
+    /// (the 2026-11-15 review). So no line break or control character, none of the characters markdown reads, and
+    /// nothing a link is made of: no slash, no «&» (an entity is decoded: «&#47;» is a slash, «&#10;» a new line), no
+    /// «@» (a mail address is linked) and no «www.» (a bare host is). «EXC BREAKPOINT · VoiceInput.allowed Voice.swift».
+    nonisolated static func plain(_ text: String) -> String {
+        let cut = CharacterSet.controlCharacters.union(.newlines).union(CharacterSet(charactersIn: "[]()<>*_`/\\&@"))
+        let spaced = String(String.UnicodeScalarView(text.unicodeScalars.map { cut.contains($0) ? " " : $0 }))
+            .replacingOccurrences(of: "www.", with: "www ", options: .caseInsensitive)
+        return String(spaced.split(separator: " ").joined(separator: " ").prefix(120))
     }
 }

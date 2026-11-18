@@ -32,8 +32,9 @@ extension Workspace {
             acrossDeposit = AcrossDeposit(network: network, token: token.uppercased(), amount: amount, minimum: r.minimum, address: r.deposit,
                                           arrives: r.quote.amountOutFormatted, until: Date().addingTimeInterval(3600))
             withAnimation(StudioView.spring) { detail = "receive-across" }
-            reply(say("Send \(Fmt.num(amount)) \(token.uppercased()) on \(title) to the address on the canvas within an hour: ≈ \(r.quote.amountOutFormatted) USDC lands on Solana.",
-                      "Отправь \(Fmt.num(amount)) \(token.uppercased()) в сети \(title) на адрес на холсте в течение часа: на Solana придёт ≈ \(r.quote.amountOutFormatted) USDC."),
+            // Said before anything is sent: a refund lands where ihatecrypto can't take it out (ReceiveAcrossBoard.refundNote).
+            reply(say("Send \(Fmt.num(amount)) \(token.uppercased()) on \(title) to the address on the canvas within an hour: ≈ \(r.quote.amountOutFormatted) USDC lands on Solana. Send no less than the least amount on the canvas and before its time: what 1Click can't swap it returns to your NEAR Intents account, and ihatecrypto can't take money out of there yet.",
+                      "Отправь \(Fmt.num(amount)) \(token.uppercased()) в сети \(title) на адрес на холсте в течение часа: на Solana придёт ≈ \(r.quote.amountOutFormatted) USDC. Отправляй не меньше минимума с холста и до указанного там времени: то, что 1Click не сможет обменять, он вернёт на твой счёт в NEAR Intents, а выводить оттуда ihatecrypto пока не умеет."),
                   note: note ?? "NEAR Intents · \(title)")
         } catch {
             reply(error.localizedDescription, note: note)
@@ -79,13 +80,18 @@ struct ReceiveAcrossBoard: View {
                     }
                 }
                 Label("1Click · \(state)", systemImage: "arrow.down.circle").font(.ui(11.5))
-                Text("If it can't be swapped, 1Click returns it to your NEAR Intents account, under this wallet's NEAR key.")
-                    .font(.ui(10)).foregroundStyle(.secondary)
+                Text(Self.refundNote).font(.ui(10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(16)
         .task(id: ws.acrossDeposit?.address) { await follow() }
     }
+
+    /// Where a deposit 1Click can't swap goes, and that it stays there: said on the board before the person sends
+    /// anything. It read «returns it to your NEAR Intents account» and no more, as if the money were back (the
+    /// 2026-11-18 audit); a withdrawal from that account isn't built (Executor.receiveAcross).
+    static let refundNote = "A deposit 1Click can't swap (less than the least amount, after the time above, a pair it can't fill) is returned to your NEAR Intents account, "
+        + "under this wallet's NEAR key. ihatecrypto can't take money out of that account yet, so send at least the amount above and before the time above."
 
     private func follow() async {
         guard let address = ws.acrossDeposit?.address else { return }

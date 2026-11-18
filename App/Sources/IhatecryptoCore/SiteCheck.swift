@@ -60,10 +60,13 @@ public enum SiteCheck {
     /// What a Solana transaction pays the network, in lamports: 5,000 a signature, and the price its Compute Budget steps
     /// name (tag 3, micro-lamports a unit) for their unit limit (tag 2, 1.4 million at most), rounded up. 0 past 64 bits:
     /// the guard refuses that.
-    /// ponytail: no limit named counts as 200,000 units, the guard's number. Solana gives 200,000 a program step, so a
-    /// transaction with a price and no limit pays more and its SOL reads as sent — count the steps if sites send those.
-    public static func solanaFee(signatures: Int, budget: [Data]) -> UInt64 {
-        var limit: UInt64 = 200_000, price: UInt64 = 0
+    /// `unset`: the units the network gives a transaction that names no limit. That depends on its steps, which the guard
+    /// counts (SolanaGuard.defaultUnits: 3,000 for a built-in program's step, 200,000 for any other), so the caller hands
+    /// that number in and the fee shown and the guard's cap come from one rule. A flat 200,000 in both read a seventh
+    /// of what a price with no limit beside seven steps paid (the 2026-11-15 review). Left out: one step of a program
+    /// that isn't built in.
+    public static func solanaFee(signatures: Int, budget: [Data], unset: UInt64 = 200_000) -> UInt64 {
+        var limit = min(unset, 1_400_000), price: UInt64 = 0
         func le(_ d: Data, _ bytes: Int) -> UInt64 { d.dropFirst().prefix(bytes).reversed().reduce(0) { $0 << 8 | UInt64($1) } }
         for d in budget {
             if d.first == 2, d.count >= 5 { limit = min(le(d, 4), 1_400_000) }

@@ -113,9 +113,10 @@ extension Executor {
         let bound = try await OneClick.order(order.id)
         let paid = sell ? plan.coin : plan.usdc
         let unit = pow(Decimal(10), paid.decimals)
-        let deposit = bound[sell ? "amountIn" : "maxAmountIn"] ?? ""
+        // The number the guard checks and the number sent are one read of the order (OrderGuard.deposit).
+        let deposit = OrderGuard.deposit(bound.fields, sell: sell)
         let verdict = OrderGuard.check(bound: bound.fields, sell: sell, base: plan.coin.asset, quote: plan.usdc.asset, quantity: plan.quantity, price: price,
-                                       depositAddress: address, recipient: recipient, refundTo: refund, deposit: deposit,
+                                       depositAddress: address, recipient: recipient, refundTo: refund,
                                        most: (plan.deposit * unit).whole, fee: OneClick.orderFee, deadline: ends)
         guard verdict.ok else {
             throw GuardStop("The guard stopped the order's deposit: " + verdict.problems.joined(separator: " ") + " Nothing was sent.")

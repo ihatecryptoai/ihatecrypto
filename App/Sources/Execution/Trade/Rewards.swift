@@ -58,6 +58,7 @@ extension Executor {
         var lines = [try await claimRewards()]
         for r in Merkl.toSell(owed, into: into) {
             guard let net = EVMNetwork.of(chainId: r.chainId) else { continue }
+            let started = Date()
             do {
                 let before = try await rpc.tokenBalance(owner: wallet.solana, mint: SpotAsset.usdc.mint)
                 lines.append(try await sellOn(net, r.token, amount: r.claimable))
@@ -65,10 +66,20 @@ extension Executor {
                 let after = try await rpc.tokenBalance(owner: wallet.solana, mint: SpotAsset.usdc.mint)
                 lines.append(try await buyOn(net, into, usdc: Decimal(after > before ? after - before : 0) / 1_000_000))
             } catch {
-                lines.append("\(r.symbol) on \(net.name) stays as it is: \(error.localizedDescription)")
+                lines.append(Self.sweepStopped(r.symbol, on: net.name, error, wentOut: wentOut(since: started)))
             }
         }
         return lines.joined(separator: "\n")
+    }
+
+    /// What a reward's sale that stopped says. «Stays as it is» only when nothing of it went out (the journal): its sale
+    /// could be through with the bridge or the buy after it failed, and the token read as untouched while its dollars
+    /// sat on the network (the 2026-11-18 audit).
+    static func sweepStopped(_ symbol: String, on net: String, _ error: any Error, wentOut: Bool) -> String {
+        guard wentOut else { return "\(symbol) on \(net) stays as it is: \(error.localizedDescription)" }
+        // The error's own «Nothing was signed» is of its last step only: something before it was.
+        return "\(symbol) on \(net): part of this went through before it stopped, so check the balances before selling it again. "
+            + error.localizedDescription.replacingOccurrences(of: " Nothing was signed.", with: "")
     }
 
     /// Each reward token's balance, in its smallest units (256-bit: an 18-decimal token passes 64 bits at 18.4 tokens).

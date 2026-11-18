@@ -101,7 +101,7 @@ enum Automation {
     static func evm(_ chainId: UInt64, to: String, value: UInt64, data: Data,
                     add: (String, Decimal, Int?, String?, String) -> Void) {
         let call = EVMCall.decode(data)
-        if value > 0, !call.returnsCoins(to: to, value: value, chainId: chainId) {
+        if call.spendsCoins(to: to, value: value, chainId: chainId) {
             add("native", Decimal(value), nil, to, "\(Decimal(value) / 1_000_000_000_000_000_000) \(EVMRPC.coin(chainId))")
         }
         let token = to.lowercased(), decimals = dollarDecimals(token)
