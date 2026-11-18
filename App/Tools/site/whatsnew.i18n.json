@@ -1,5 +1,33 @@
 {
  "es": {
+  "56220e09fbe2": {
+   "title": "Una llamada que el proceso de firma no puede leer pregunta cada vez",
+   "text": "Una llamada a un contrato que el proceso de firma no puede leer preguntaba una sola vez cuando llevaba monedas, y las siguientes a ese contrato pasaban sin pregunta. Ahora pregunta cada vez, con monedas o sin ellas. Una llamada con la forma de un movimiento de multifirma se lee así solo en una multifirma cuyo movimiento firmaste aquí: en cualquier otra dirección la pregunta dice que es una llamada a ese contrato. Una llamada que retira un permiso y lleva datos de más al final pregunta igual."
+  },
+  "5ccc62f4e807": {
+   "title": "La cartera de automatización solo gasta dólares sin ti",
+   "text": "Un intercambio de ETH, POL o BNB de la cartera de automatización por Uniswap v4 no contaba en su límite diario y semanal, y nadie era preguntado. Ahora te pregunta en persona, como el mismo intercambio por v2 y v3."
+  },
+  "7debef23171c": {
+   "title": "La pregunta dice qué es de verdad la llamada",
+   "text": "Los datos de un intercambio enviados a un contrato que no es el de la bolsa se nombran como una llamada a ese contrato, no como un intercambio. La pregunta de la cartera del agente de NEAR imprime el presupuesto solo como número y todo lo demás en una línea: la respuesta de un servicio no puede añadirle líneas. Un permiso «exacto» de un billón de dólares o más se rechaza por ilimitado. Una orden a Hyperliquid con un campo que las órdenes de ihatecrypto no tienen se rechaza. Una transacción de Solana de un sitio con precio de prioridad y sin límite se cuenta como la cuenta la red: la fila de la comisión es la que paga."
+  },
+  "fe6f07082d42": {
+   "title": "Una entrada en Hyperliquid nunca sale peor que el precio de la tarjeta",
+   "text": "La tarjeta dice «no peor que» un precio. El límite de la orden se calculaba con un precio fresco que podía estar a un 1%, y la entrada podía quedar a cerca de un 2% de la tarjeta. Ahora el límite es el de la tarjeta o más estricto. El precio de liquidación de un TWAP cuenta que sus partes se ejecuten un 3% peor: un plan cuya liquidación llegaría antes que su stop se rechaza."
+  },
+  "f09a40c371e8": {
+   "title": "Tras una respuesta perdida, el chat dice lo que pasó de verdad",
+   "text": "Cuando la respuesta de la red se perdía después de que el movimiento ya había salido, el chat podía decir «Falló» y ofrecerlo otra vez. Ahora vuelve a leer el resultado: un envío de NEAR se anota antes de salir y no se ofrece dos veces, una compra programada dice «enviada, estado desconocido», un cierre parcial dice cuánto se cerró, y un límite que quedó sin su stop lo dice y explica cómo cancelarlo. Una venta cuyos dólares el nodo aún no muestra dice «≈» con la cotización, nunca 0."
+  },
+  "b4f0a1077997": {
+   "title": "Nada queda donde ihatecrypto no puede moverlo",
+   "text": "Una cuenta de NEAR que tiene NEAR envuelto o tokens no se cierra: quedarían bajo la cuenta borrada. «Deposita ETH en Aave» y un intercambio que envuelve ETH dejan margen para las comisiones de todos los pasos antes de firmar el primero. «Detén las compras periódicas» nombra las órdenes de Jupiter que siguen comprando. El panel de recepción dice adónde llega un reembolso."
+  },
+  "279b3446c416": {
+   "title": "Las alertas de precio van selladas como las tareas",
+   "text": "El archivo de alertas lleva la misma etiqueta que las tareas programadas, las reglas de salida y las compras periódicas: si cambia fuera de ihatecrypto, las alertas se cargan en pausa y el chat lo dice. Los pasos de una tarea ya no cuentan como palabras que escribiste tú, y la línea del chat sobre un cierre inesperado no llega al modelo."
+  },
   "3e2aba634a5c": {
    "title": "Una confirmación vale solo para lo que nombró",
    "text": "Después de Touch ID, la contraseña del Mac o el código, las firmas siguientes pasan sin otra pregunta solo para el contrato que esa pregunta nombró. Un permiso y el depósito en el mismo pool son una sola confirmación, otro contrato vuelve a preguntar. Un intercambio en una red EVM pregunta cada vez, y la pregunta dice qué sale y lo mínimo que vuelve. Una llamada que el proceso de firma no puede leer también pregunta cada vez."
@@ -666,6 +694,34 @@
   }
  },
  "ru": {
+  "56220e09fbe2": {
+   "title": "Вызов, который подписант не может прочитать, спрашивает каждый раз",
+   "text": "Вызов контракта, который процесс подписи не может прочитать, спрашивал один раз, если с ним шли монеты, и следующие вызовы туда проходили без вопроса. Теперь он спрашивает каждый раз, с монетами и без. Вызов в форме хода мультисига читается так только у мультисига, ход которого ты здесь подписывал: у любого другого адреса в вопросе сказано, что это вызов этого контракта. Вызов, который забирает разрешение обратно и несёт лишние данные в хвосте, спрашивает так же."
+  },
+  "5ccc62f4e807": {
+   "title": "Кошелёк автоматизации без тебя тратит только доллары",
+   "text": "Своп ETH, POL или BNB кошелька автоматизации через Uniswap v4 не считался в его дневной и недельный лимит, и никого не спрашивали. Теперь он спрашивает тебя лично, как такой же своп через v2 и v3."
+  },
+  "7debef23171c": {
+   "title": "Вопрос называет вызов тем, что он есть",
+   "text": "Данные свопа, отправленные на контракт, который не принадлежит бирже, названы вызовом этого контракта, а не свопом. В вопросе кошелька агента NEAR бюджет печатается только числом, всё остальное одной строкой: ответ сервиса не может дописать туда строки. «Точное» разрешение на триллион долларов и больше получает отказ как безлимитное. Ордер на Hyperliquid с полем, которого нет в ордерах ihatecrypto, получает отказ. Транзакция сайта на Solana с ценой приоритета и без лимита считается так же, как её считает сеть: строка комиссии показывает то, что возьмут."
+  },
+  "fe6f07082d42": {
+   "title": "Вход на Hyperliquid никогда не хуже цены на карточке",
+   "text": "На карточке написано «не хуже» цены. Лимит ордера строился от свежей цены, которая могла отойти на 1%, и вход мог оказаться примерно в 2% от карточки. Теперь лимит равен цене карточки или строже. Цена ликвидации TWAP считается так, будто его части исполнились на 3% хуже: план, где ликвидация наступит раньше стопа, получает отказ."
+  },
+  "f09a40c371e8": {
+   "title": "После потерянного ответа чат говорит, что произошло на самом деле",
+   "text": "Когда ответ сети терялся после того, как ход уже ушёл, чат мог написать «Не вышло» и предложить повторить. Теперь он перечитывает результат: перевод NEAR записывается до отправки и дважды не предлагается, покупка по расписанию пишет «отправлено, статус неизвестен», частичное закрытие говорит, сколько закрыто, а лимит, оставшийся без стопа, говорит об этом и о том, как его отменить. Продажа, доллары от которой узел ещё не показал, пишет «≈» с котировкой, а не 0."
+  },
+  "b4f0a1077997": {
+   "title": "Ничего не остаётся там, откуда ihatecrypto не может это забрать",
+   "text": "Аккаунт NEAR, на котором есть обёрнутый NEAR или токены, не закрывается: они остались бы под удалённым аккаунтом. «Положи ETH в Aave» и своп с оборачиванием ETH оставляют запас на комиссии всех шагов до подписи первого. «Останови регулярные покупки» называет ордера Jupiter, которые продолжают покупать. На доске получения сказано, куда придёт возврат."
+  },
+  "279b3446c416": {
+   "title": "Ценовые алерты под печатью, как задачи",
+   "text": "Файл алертов получил ту же печать, что задачи по расписанию, правила выхода и регулярные покупки: изменённые снаружи алерты встают на паузу, и чат об этом говорит. Шаги самой задачи больше не считаются словами, которые набрал ты, а строку чата о сбое модель не читает."
+  },
   "3e2aba634a5c": {
    "title": "Подтверждение действует только на то, что в нём названо",
    "text": "После Touch ID, пароля Mac или код-пароля следующие подписи проходят без нового вопроса только для контракта, который был назван в вопросе. Разрешение и вклад в один пул идут одним подтверждением, другой контракт спрашивает заново. Обмен в EVM-сети спрашивает каждый раз, и в вопросе написано, что уходит и сколько придёт самое меньшее. Вызов, который процесс подписи не может прочитать, тоже спрашивает каждый раз."

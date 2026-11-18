@@ -1,5 +1,54 @@
 [
   {
+    "version": "0.8.9",
+    "date": "2026-11-18",
+    "stories": [
+      {
+        "title": "A call the signing process can't read asks every time",
+        "text": "A contract call the signing process can't read asked once when coins went with it, and later calls to that contract passed unasked. Now it asks every time, with coins or without. A call in the form of a multisig's move is read as one only at a multisig you signed a move of here: at any other address the prompt says it is a call to that contract. A call that takes a permission back with extra data after it is asked about the same way.",
+        "symbol": "lock.shield.fill",
+        "color": "34C759"
+      },
+      {
+        "title": "The automation wallet spends only dollars without you",
+        "text": "A swap of ETH, POL or BNB from the automation wallet through Uniswap v4 wasn't counted in its day and week, and nobody was asked. Now it asks you in person, like the same swap through v2 and v3.",
+        "symbol": "clock.badge.checkmark.fill",
+        "color": "FF7A2F"
+      },
+      {
+        "title": "A prompt says what the call really is",
+        "text": "A swap's calldata sent to a contract that isn't the exchange's own is named a call to that contract, not a swap. The NEAR agent wallet's prompt prints a budget only as a number and everything else in one line, so a service's answer can't add lines to it. An «exact» approval of a trillion dollars or more is refused as unlimited. An order to Hyperliquid with a field ihatecrypto's orders don't have is refused. A site's Solana transaction with a priority price and no limit is counted the way the network counts it, so the fee row is the fee it pays.",
+        "symbol": "text.badge.checkmark",
+        "color": "0A84FF"
+      },
+      {
+        "title": "An entry on Hyperliquid is never worse than the card's price",
+        "text": "The card says «no worse than» a price. The order's limit was built from a fresh price that could sit 1% away, so a fill could land about 2% from the card. Now the limit is the card's own, or tighter. A TWAP's liquidation price counts its parts filling 3% worse, so a plan whose liquidation would come before its stop is refused.",
+        "symbol": "scope",
+        "color": "FF7A2F",
+        "try": "long ETH risk $1 stop 3%"
+      },
+      {
+        "title": "After a lost answer the chat says what really happened",
+        "text": "When a network answer was lost after a move went out, the chat could say «Failed» and offer it again. Now it reads the result back: a NEAR transfer is written down before it goes and is never offered twice, a scheduled buy says «sent, status unknown», a partial close says how much closed, a limit left without its stop says so and how to cancel it. A sale whose dollars the node hasn't shown yet says «≈» with the quote, never 0.",
+        "symbol": "arrow.triangle.2.circlepath",
+        "color": "0A84FF"
+      },
+      {
+        "title": "Nothing is left where ihatecrypto can't move it",
+        "text": "A NEAR account that holds wrapped NEAR or tokens isn't closed: they would stay under the deleted account. «Supply ETH on Aave» and a swap of wrapped ETH leave room for the fees of every step before the first one is signed. «Stop recurring buys» names Jupiter orders that still buy. The receive board says where a refund lands.",
+        "symbol": "tray.and.arrow.down.fill",
+        "color": "34C759"
+      },
+      {
+        "title": "Price alerts are sealed like tasks",
+        "text": "The alerts file carries the same tag as scheduled tasks, exit rules and recurring buys: changed outside ihatecrypto, the alerts load paused and the chat says so. A scheduled task's own steps no longer count as words you typed, and the line the chat says about a crash is plain text the model never reads.",
+        "symbol": "bell.badge.fill",
+        "color": "FF375F"
+      }
+    ]
+  },
+  {
     "version": "0.8.8",
     "date": "2026-11-15",
     "stories": [
