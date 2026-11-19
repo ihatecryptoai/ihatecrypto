@@ -198,8 +198,8 @@ public enum Tempo {
     /// the tokens' quote tokens; a swap pays the caller (tempo.xyz/developers/docs/protocol/exchange, 2026-10-06).
     public static let exchange = "0xdec0000000000000000000000000000000000000"
     /// The dollars it trades that ihatecrypto names, 6 decimals each. USDT0 had no liquidity there (2026-10-06).
-    public static let stables = ["USDC": "0x20c000000000000000000000b9537d11c60e8b50", "PATHUSD": "0x20c0000000000000000000000000000000000000",
-                                 "OUSD": "0x20c0000000000000000000006a37da5c996874be", "USDT0": "0x20c00000000000000000000014f22ca97301eb73"]
+    public static let stables = ["USDC": EVMDollar.tempoUSDC, "PATHUSD": EVMDollar.tempoPathUSD,
+                                 "OUSD": "0x20c0000000000000000000006a37da5c996874be", "USDT0": EVMDollar.tempoUSDT0]
 
     /// quoteSwapExactAmountIn(tokenIn, tokenOut, amountIn) → amountOut.
     public static func quote(_ tokenIn: String, _ tokenOut: String, units: UInt64) throws -> Data {
@@ -346,7 +346,7 @@ public struct EVMRPC: Sendable {
     /// (refuses receipts) and Polygon (timeouts). Solana has no free node that serves token accounts too: it keeps its one.
     public static let arbitrum = EVMRPC(url: URL(string: "https://arb1.arbitrum.io/rpc")!, chainId: 42161,
                                         fallbacks: [URL(string: "https://arbitrum.drpc.org")!], followsSettings: true)
-    public static let arbitrumUSDC = "0xaf88d065e77c8cc2239327c5edb3a432268e5831"
+    public static let arbitrumUSDC = EVMUSDC.arbitrum
     public static let robinhood = EVMRPC(url: URL(string: "https://rpc.mainnet.chain.robinhood.com")!, chainId: 4663,
                                          fallbacks: [URL(string: "https://robinhood.drpc.org")!], followsSettings: true)
     /// USDG (Global Dollar), Robinhood Chain's dollar, 6 decimals — docs.robinhood.com/chain/contracts.
@@ -359,7 +359,7 @@ public struct EVMRPC: Sendable {
                                     fallbacks: [URL(string: "https://base.gateway.tenderly.co")!, URL(string: "https://base.drpc.org")!],
                                     followsSettings: true)
     /// Circle's native USDC on Base (6 decimals).
-    public static let baseUSDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+    public static let baseUSDC = EVMUSDC.base
     /// Polygon PoS, gas in POL; drpc serves calls, estimates and receipts (checked 2026-09-29).
     public static let polygon = EVMRPC(url: URL(string: "https://polygon.drpc.org")!, chainId: 137, fallbacks: [URL(string: "https://polygon.gateway.tenderly.co")!],
                                        followsSettings: true)
@@ -372,12 +372,12 @@ public struct EVMRPC: Sendable {
     public static let ethereum = EVMRPC(url: URL(string: "https://eth.drpc.org")!, chainId: 1,
                                         fallbacks: [URL(string: "https://ethereum-rpc.publicnode.com")!],
                                         sendURL: URL(string: "https://rpc.mevblocker.io")!, followsSettings: true)
-    public static let ethereumUSDC = "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48"
+    public static let ethereumUSDC = EVMUSDC.ethereum
     /// Tempo, Stripe's payments chain: no coin of its own, fees come out of a USD stablecoin (Tempo.feeManager), and
     /// eth_getBalance answers a placeholder (4242…42) for every address, so it's never read there (checked 2026-09-30).
     public static let tempo = EVMRPC(url: URL(string: "https://rpc.mainnet.tempo.xyz")!, chainId: 4217, followsSettings: true)
     /// «Bridged USDC (Stargate)», 6 decimals: the USDC Relay delivers and MPP services charge in.
-    public static let tempoUSDC = "0x20c000000000000000000000b9537d11c60e8b50"
+    public static let tempoUSDC = EVMDollar.tempoUSDC
 
     /// HyperEVM, Hyperliquid's EVM (chain 999), gas in HYPE at 0.1 gwei: drpc first (the official node allows 100 calls a
     /// minute an address), then Hyperliquid's own and Hypurrscan's; each served fees and estimates (checked 2026-10-06).
@@ -385,7 +385,7 @@ public struct EVMRPC: Sendable {
                                         fallbacks: [URL(string: "https://rpc.hyperliquid.xyz/evm")!, URL(string: "https://rpc.hypurrscan.io")!],
                                         followsSettings: true)
     /// Circle's native USDC on HyperEVM, 6 decimals: the one Relay delivers (its /chains, 2026-10-06).
-    public static let hyperevmUSDC = "0xb88339cb7199b77e23db6e890353e22632ba630f"
+    public static let hyperevmUSDC = EVMDollar.hyperEVMUSDC
 
     /// Optimism (OP Mainnet), gas in ETH at ≈ 0.001 gwei plus its L1 data fee: Optimism's own node, then drpc, which
     /// answered 429 to every call on 2026-11-05 (the official one served calls, receipts, eth_simulateV1, estimates with
@@ -402,7 +402,7 @@ public struct EVMRPC: Sendable {
                                    fallbacks: [URL(string: "https://bsc-rpc.publicnode.com")!, URL(string: "https://bsc.drpc.org")!],
                                    followsSettings: true)
     /// Binance-Peg USDC on BNB Chain, the one Relay delivers — 18 decimals, not 6 (its decimals(), 2026-10-08).
-    public static let bnbUSDC = "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d"
+    public static let bnbUSDC = EVMDollar.bnbUSDC
 
     /// The only networks the signer signs for: the app's signing process and the CLI check the same list.
     public static let signable: Set<UInt64> = [1, 137, 42161, 8453, 4663, 4217, 999, 10, 56]
@@ -1107,7 +1107,7 @@ public enum EVMCall: Equatable, Sendable {
     /// needs it approved in person, like a recipient.
     public static func knownSpenders(chainId: UInt64) -> Set<String> {
         // Relay's depository and its approval proxies (v3, and v3.2 from 2026-10-26).
-        var s = ["0x4cd00e387622c35bddb9b4c962c136462338bc31"] + Permit3009.relayProxies
+        var s = [RelayContract.depository] + Permit3009.relayProxies
         s += AaveV3.markets.filter { $0.rpc.chainId == chainId }.map(\.pool) + MorphoVault.vaults.filter { $0.rpc.chainId == chainId }.map(\.address)
         if CCTP.domain(chainId) != nil { s.append(CCTP.tokenMessenger) }
         if let usdt0 = USDT0.on(chainId), usdt0.approves { s.append(usdt0.oft) }

@@ -198,7 +198,7 @@ extension SolanaRPC {
             guard let state = state(account) else { throw WalletError("Solana RPC getMultipleAccounts: \(address) isn't an account") }
             // A plain system account holds no tokens: a wallet, or a coin account's address someone sent SOL to before it
             // was opened (the Associated Token program opens a funded address). A mint or another program's account stays nil.
-            let system = (account as? [String: Any])?["owner"] as? String == "11111111111111111111111111111111"
+            let system = (account as? [String: Any])?["owner"] as? String == SolanaProgram.system
             return (address, (state.lamports, state.token ?? (system ? 0 : nil)))
         }, uniquingKeysWith: { first, _ in first })
     }

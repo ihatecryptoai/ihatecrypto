@@ -17,20 +17,23 @@ public enum UniswapV3 {
         public let weth: String
     }
 
+    /// QuoterV2 and SwapRouter02 at the same addresses on Ethereum, Arbitrum, Polygon and Optimism.
+    static let canonicalQuoter = "0x61ffe014ba17989e743c5f6cb21bf9697530b21e", canonicalRouter = "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45"
+
     public static func on(_ chainId: UInt64) -> Deployment? {
         switch chainId {
         case 8453: Deployment(quoter: "0x3d4e44eb1374240ce5f1b871ab261cd16335b76a", router: "0x2626664c2603336e57b271c5c0b26f421741e481",
                               weth: WrappedCoin.opStack)
-        case 42161: Deployment(quoter: "0x61ffe014ba17989e743c5f6cb21bf9697530b21e", router: "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45",
+        case 42161: Deployment(quoter: canonicalQuoter, router: canonicalRouter,
                                weth: WrappedCoin.arbitrum)
-        case 1: Deployment(quoter: "0x61ffe014ba17989e743c5f6cb21bf9697530b21e", router: "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45",
+        case 1: Deployment(quoter: canonicalQuoter, router: canonicalRouter,
                            weth: WrappedCoin.ethereum)
-        case 137: Deployment(quoter: "0x61ffe014ba17989e743c5f6cb21bf9697530b21e", router: "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45",
+        case 137: Deployment(quoter: canonicalQuoter, router: canonicalRouter,
                              weth: WrappedCoin.polygon)
         // Optimism and HyperEVM (developers.uniswap.org v3 deployments; each checked on-chain 2026-10-07: the router's
         // WETH9() and factory() and the quoter's answer). HyperEVM's pools hold almost nothing — its swaps fill through
         // Relay — but the table names its router and WHYPE for the signer.
-        case 10: Deployment(quoter: "0x61ffe014ba17989e743c5f6cb21bf9697530b21e", router: "0x68b3465833fb72a70ecdf485e0e4c7bd8665fc45",
+        case 10: Deployment(quoter: canonicalQuoter, router: canonicalRouter,
                             weth: WrappedCoin.opStack)
         case 999: Deployment(quoter: "0x7dfd4f31be6814d2906bde155c3e1b146eac1468", router: "0x7adf4701abcdbc5dcf5cb58b526f897e048f0d11",
                              weth: WrappedCoin.hyperEVM)

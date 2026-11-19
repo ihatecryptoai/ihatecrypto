@@ -1,5 +1,6 @@
 import EVMChain
 import Foundation
+import HyperliquidSigning
 import LLMCore
 import SolanaChain
 import WalletCore
@@ -174,7 +175,7 @@ public enum AgentReads {
         guard let json = try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any], json["type"] != nil else {
             throw LLMError("Write it as: hl {\"type\": \"…\", …} — the body of a Hyperliquid info request.")
         }
-        let data = try await cached("hl " + text) { try await HTTP.post("https://api.hyperliquid.xyz/info", json: json, timeout: 20) }
+        let data = try await cached("hl " + text) { try await HTTP.post(HyperliquidAPI.info.absoluteString, json: json, timeout: 20) }
         return shaped(data, find: find)
     }
 

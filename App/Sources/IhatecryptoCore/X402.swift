@@ -5,7 +5,7 @@ import WalletCore
 /// `accepts` lists what it takes — and the request is sent again with PAYMENT-SIGNATURE, the chosen entry echoed and an
 /// EIP-3009 authorization the service's facilitator settles. ihatecrypto takes the `exact` scheme in USDC on Base only.
 public enum X402 {
-    public static let baseUSDC = "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913"
+    public static let baseUSDC = EVMUSDC.base
     /// The signer's cap per payment (X402Authorization.cap): a dearer offer gets no card.
     public static let cap: UInt64 = 5_000_000
 

@@ -46,7 +46,7 @@ public enum Jupiter {
 
     /// Jupiter's price impact (its sign dropped: v2 says it negative) and the swap's USD worth, from a quote or an order.
     static func impactAndWorth(_ j: [String: Any]) -> (impact: Decimal, usd: Decimal) {
-        func dec(_ v: Any?) -> Decimal { (v as? String).flatMap { Decimal(string: $0) } ?? (v as? NSNumber)?.decimalValue ?? 0 }
+        func dec(_ v: Any?) -> Decimal { JSONValue.decimal(v) ?? 0 }
         return (abs(dec(j["priceImpactPct"])), dec(j["swapUsdValue"]))
     }
 

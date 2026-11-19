@@ -39,7 +39,7 @@ public struct RelayOrder: Sendable, Equatable {
     /// coin as the order writes it — an amount on the prompt, never none.
     static func amount(_ units: String, of currency: String, on chain: String) -> String {
         // Solana's own coin, which an order names by the System program's address.
-        if chain == "solana", currency == "11111111111111111111111111111111", let sol = dollars(units, 9) { return "\(NSDecimalNumber(decimal: sol).stringValue) SOL" }
+        if chain == "solana", currency == SolanaProgram.system, let sol = dollars(units, 9) { return "\(NSDecimalNumber(decimal: sol).stringValue) SOL" }
         guard let coin = dollarCoins[chain], coin.currency == currency, let n = dollars(units, coin.decimals) else {
             return "\(units) units of \(currency)"
         }
@@ -65,7 +65,7 @@ public struct RelayOrder: Sendable, Equatable {
     /// by signature). More, or another coin, would sit in the depository under the order's refunds while the prompt
     /// names only what the order pays (the 2026-11-13 review).
     public func inputProblem(coin: String, units: Decimal) -> String? {
-        let takes = inputCurrency == "11111111111111111111111111111111" ? "SOL" : inputCurrency
+        let takes = inputCurrency == SolanaProgram.system ? "SOL" : inputCurrency
         guard coin == takes else { return "The Relay deposit is in \(coin), the order it names takes \(takes)." }
         guard units == Decimal(string: inputAmount) else {
             return "The Relay deposit is \(NSDecimalNumber(decimal: units).stringValue) units, the order it names takes \(inputAmount)."

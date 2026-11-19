@@ -197,7 +197,7 @@ public struct SolanaRPC: Sendable {
 
 public enum SolanaTransaction {
     static let systemProgram = Data(count: 32) // 11111111111111111111111111111111
-    static let computeBudgetProgram = try! Base58.decode("ComputeBudget111111111111111111111111111111")
+    static let computeBudgetProgram = try! Base58.decode(SolanaProgram.computeBudget)
 
     /// Native SOL transfer with a small priority fee, as a signed legacy transaction.
     public static func transfer(from privateKey: Data, to recipient: String, lamports: UInt64, blockhash: String,
@@ -441,7 +441,7 @@ extension SolanaNodes {
         do {
             guard let genesis = try await node.call("getGenesisHash", []) as? String else { return "The node didn't answer like a Solana node." }
             guard genesis == mainnetGenesis else { return "That node is on another Solana network (devnet or testnet), not mainnet." }
-            _ = try await node.call("getTokenAccountsByOwner", ["11111111111111111111111111111111",
+            _ = try await node.call("getTokenAccountsByOwner", [SolanaProgram.system,
                                                                 ["programId": SolanaProgram.token], ["encoding": "jsonParsed"]])
             _ = try await node.call("getLatestBlockhash", [["commitment": "finalized"]])
             return nil

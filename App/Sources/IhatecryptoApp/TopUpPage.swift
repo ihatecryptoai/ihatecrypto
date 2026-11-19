@@ -128,7 +128,7 @@ final class TopUpPage {
         return SolanaTransaction.unsigned(try SPL.transferMessage(payer: from, to: order.recipient, mint: order.network.usdc, amount: units, decimals: 6, blockhash: blockhash))
     }
 
-    nonisolated static let system = "11111111111111111111111111111111"
+    nonisolated static let system = SolanaProgram.system
     nonisolated static func le<T: FixedWidthInteger>(_ n: T) -> Data { withUnsafeBytes(of: n.littleEndian) { Data($0) } }
 
     /// USDC into this wallet's account (made if missing) and `TopUpOrder.solanaFeeTopUp` SOL to the wallet itself, in one

@@ -373,8 +373,8 @@ extension Workspace {
     /// The real dollars and wrapped ether where the app moves money: their tickers on any other contract are a fake.
     static let genuineContracts = Set(EVMNetwork.all.map { $0.usdc.lowercased() } + Stablecoins.byNetwork.values.joined().map { $0.address.lowercased() } + [
         WrappedCoin.opStack, WrappedCoin.arbitrum, WrappedCoin.ethereum,   // WETH · Base, Arbitrum, Ethereum
-        "0xdac17f958d2ee523a2206206994597c13d831ec7",   // USDT · Ethereum
-        "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9",   // USDT · Arbitrum
+        EVMDollar.ethereumUSDT,   // USDT · Ethereum
+        EVMDollar.arbitrumUSDT,   // USDT · Arbitrum
     ])
 
     func favoriteToken(_ contract: String) -> FavoriteToken? {

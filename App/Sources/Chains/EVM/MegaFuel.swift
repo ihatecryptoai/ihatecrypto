@@ -21,7 +21,7 @@ public struct SponsoredTransfer: Codable, Sendable, Equatable {
 
     /// The dollars MegaFuel sponsors a transfer of, by "chain:token", with their symbol and decimals.
     public static let tokens: [String: (symbol: String, decimals: Int)] = [
-        "56:0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d": ("USDC", 18),
+        "56:\(EVMDollar.bnbUSDC)": ("USDC", 18),
     ]
 
     public static func supports(chainId: UInt64, token: String) -> Bool { tokens["\(chainId):\(token.lowercased())"] != nil }
@@ -32,7 +32,7 @@ public struct SponsoredTransfer: Codable, Sendable, Equatable {
     public var refusal: String? {
         guard known != nil else { return "\(token) on network \(chainId) isn't a dollar BNB Chain pays the gas for." }
         guard let units = Decimal(string: amount), units > 0, units == units.whole else { return "The transfer's amount isn't a whole number of units." }
-        guard (try? ABI.address(to)) != nil, to.lowercased() != "0x0000000000000000000000000000000000000000" else { return "The transfer has no recipient." }
+        guard (try? ABI.address(to)) != nil, to.lowercased() != EVMAddress.zero else { return "The transfer has no recipient." }
         guard gasLimit > 0, gasLimit <= 100_000 else { return "A token transfer takes under 100,000 gas." }
         return nil
     }

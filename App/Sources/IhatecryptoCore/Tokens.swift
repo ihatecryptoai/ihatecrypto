@@ -1,4 +1,5 @@
 import Foundation
+import WalletCore
 
 /// Any token by its contract: name, symbol, price, 24 h move, liquidity and its icon, from DexScreener's public API
 /// (api.dexscreener.com, no key). The chain is the one with the most liquidity for it.
@@ -40,7 +41,7 @@ public enum TokenLookup {
     /// characters and the symbol 12: no caller shows a raw one or hands it to the chat's model (the 2026-11-13 review).
     public static func parse(_ data: Data, address: String) -> [Info] {
         guard let pairs = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["pairs"] as? [[String: Any]] else { return [] }
-        func dec(_ v: Any?) -> Decimal? { (v as? String).flatMap { Decimal(string: $0) } ?? (v as? NSNumber).map { $0.decimalValue } }
+        func dec(_ v: Any?) -> Decimal? { JSONValue.decimal(v) }
         var best: [String: (Decimal, Info)] = [:]
         for p in pairs {
             guard let base = p["baseToken"] as? [String: Any], (base["address"] as? String)?.lowercased() == address.lowercased(),
@@ -103,7 +104,7 @@ public enum TokenMarket {
     /// chat's model with every message while the card is open.
     public static func parse(_ data: Data, address: String, chain: String) -> Info? {
         guard let pairs = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["pairs"] as? [[String: Any]] else { return nil }
-        func dec(_ v: Any?) -> Decimal? { (v as? String).flatMap { Decimal(string: $0) } ?? (v as? NSNumber).map { $0.decimalValue } }
+        func dec(_ v: Any?) -> Decimal? { JSONValue.decimal(v) }
         let ours = pairs.filter { ($0["baseToken"] as? [String: Any])?["address"].map { "\($0)".lowercased() } == address.lowercased() && $0["chainId"] as? String == chain }
         guard let p = ours.max(by: { (dec(($0["liquidity"] as? [String: Any])?["usd"]) ?? 0) < (dec(($1["liquidity"] as? [String: Any])?["usd"]) ?? 0) }),
               let pool = p["pairAddress"] as? String else { return nil }

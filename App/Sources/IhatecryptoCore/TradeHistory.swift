@@ -1,4 +1,5 @@
 import Foundation
+import HyperliquidSigning
 
 /// What happened on Hyperliquid, from the exchange itself: every fill, grouped into position stories
 /// (open → changes → close), and the money that came in or went out.
@@ -176,7 +177,7 @@ public enum TradeHistory {
     }
 
     static func info(_ body: [String: Any]) async throws -> Data {
-        var request = URLRequest(url: URL(string: "https://api.hyperliquid.xyz/info")!)
+        var request = URLRequest(url: HyperliquidAPI.info)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)

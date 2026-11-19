@@ -21,11 +21,11 @@ public enum USDT0 {
     }
 
     public static let deployments: [UInt64: Deployment] = [
-        1: .init(eid: 30101, oft: "0x6c96de32cea08842dcc4058c14d3aaad7fa41dee", token: "0xdac17f958d2ee523a2206206994597c13d831ec7", approves: true, minutes: 20),
-        42161: .init(eid: 30110, oft: "0x14e4a1b13bf7f943c8ff7c51fb60fa964a298d92", token: "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9", approves: false, minutes: 20),
+        1: .init(eid: 30101, oft: "0x6c96de32cea08842dcc4058c14d3aaad7fa41dee", token: EVMDollar.ethereumUSDT, approves: true, minutes: 20),
+        42161: .init(eid: 30110, oft: "0x14e4a1b13bf7f943c8ff7c51fb60fa964a298d92", token: EVMDollar.arbitrumUSDT, approves: false, minutes: 20),
         10: .init(eid: 30111, oft: "0xf03b4d9ac1d5d1e7c4cef54c2a313b9fe051a0ad", token: "0x01bff41798a0bcf287b996046ca68b395dbc1071", approves: false, minutes: 35),
         137: .init(eid: 30109, oft: "0x6ba10300f0dc58b7a1e4c0e41f5dabb7d7829e13", token: "0xc2132d05d31c914a87c6611c10748aeb04b58e8f", approves: false, minutes: 2),
-        999: .init(eid: 30367, oft: "0x904861a24f30ec96ea7cfc3be9ea4b476d237e98", token: "0xb8ce59fc3717ada4c02eadf9682a9e934f625ebb", approves: false, minutes: 710),
+        999: .init(eid: 30367, oft: "0x904861a24f30ec96ea7cfc3be9ea4b476d237e98", token: EVMDollar.hyperEVMUSDT0, approves: false, minutes: 710),
     ]
 
     public static func on(_ chainId: UInt64) -> Deployment? { deployments[chainId] }

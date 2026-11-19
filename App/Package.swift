@@ -60,7 +60,7 @@ let package = Package(
         .target(name: "DeFiJupiterLend", dependencies: ["WalletCore"], path: "Sources/DeFi/JupiterLend"),
         .target(name: "DeFiKamino", dependencies: ["WalletCore"], path: "Sources/DeFi/Kamino"),
         // Where money earns now across the DeFi modules: lending, liquid staking, Hyperliquid's HLP.
-        .target(name: "DeFiYields", dependencies: ["DeFiJupiterLend", "DeFiKamino"], path: "Sources/DeFi/Yields"),
+        .target(name: "DeFiYields", dependencies: ["DeFiJupiterLend", "DeFiKamino", "HyperliquidSigning"], path: "Sources/DeFi/Yields"),
         // Runs an approved plan: bridge, leverage, entry, stop and take, through whichever signer holds the keys.
         .target(name: "TradeExecution", dependencies: ["IhatecryptoCore", "ExecutionCore", "HyperliquidSigning", "SolanaChain", "EVMChain", "RelayBridge", "TxGuard", "WalletCore",
                                                        "DeFiJupiterLend", "JupiterSwap", "DeFiKamino", "DeFiYields", "OneClickKit", "SignerAPI"],

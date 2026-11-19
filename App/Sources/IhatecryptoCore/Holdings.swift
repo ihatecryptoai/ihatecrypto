@@ -200,7 +200,7 @@ public enum Holdings {
     /// What Hyperliquid itself says each spot token held cost (its `entryNtl`), by the token's name; nil when it
     /// couldn't be read.
     public static func hyperliquidEntries(user: String) async -> [String: CostBasis]? {
-        guard let state = await retrying({ try await HTTP.post("https://api.hyperliquid.xyz/info", json: ["type": "spotClearinghouseState", "user": user]) }) else { return nil }
+        guard let state = await retrying({ try await HTTP.post(Hyperliquid.info, json: ["type": "spotClearinghouseState", "user": user]) }) else { return nil }
         var out: [String: CostBasis] = [:]
         for b in (json(state) as? [String: Any])?["balances"] as? [[String: Any]] ?? [] {
             guard let coin = b["coin"] as? String, let total = number(b["total"]), let entry = number(b["entryNtl"]) else { continue }
@@ -252,9 +252,9 @@ public enum Holdings {
     /// Tempo's dollars, read from its node (it has no Blockscout): USDC — what Relay brings and services charge — and
     /// pathUSD and USDT0, Tempo's other stablecoins. Tempo has no coin of its own. nil when the node didn't answer.
     /// With the icons Relay publishes for them (its /chains, 2026-09-30).
-    static let tempoStables = [("0x20c000000000000000000000b9537d11c60e8b50", "USDC", "https://assets.relay.link/icons/currencies/usdc.png"),
-                               ("0x20c0000000000000000000000000000000000000", "pathUSD", "https://assets.relay.link/icons/currencies/pathUSD.png"),
-                               ("0x20c00000000000000000000014f22ca97301eb73", "USDT0", "https://coin-images.coingecko.com/coins/images/53705/large/usdt0.jpg")]
+    static let tempoStables = [(EVMDollar.tempoUSDC, "USDC", "https://assets.relay.link/icons/currencies/usdc.png"),
+                               (EVMDollar.tempoPathUSD, "pathUSD", "https://assets.relay.link/icons/currencies/pathUSD.png"),
+                               (EVMDollar.tempoUSDT0, "USDT0", "https://coin-images.coingecko.com/coins/images/53705/large/usdt0.jpg")]
     static func tempo(_ address: String) async -> [Holding]? {
         let owner = address.lowercased().replacingOccurrences(of: "0x", with: "")
         guard owner.count == 40 else { return [] }
@@ -281,10 +281,10 @@ public enum Holdings {
     /// the node didn't answer.
     /// Unit's UBTC, UETH and USOL and Kinetiq's kHYPE too, the coins ihatecrypto swaps there (EVMTokens.hyperevm), priced
     /// by DexScreener.
-    static let hyperevmTokens = [("0xb88339cb7199b77e23db6e890353e22632ba630f", "USDC", 6, "https://coin-images.coingecko.com/coins/images/6319/large/usdc.png"),
-                                 ("0xb8ce59fc3717ada4c02eadf9682a9e934f625ebb", "USD₮0", 6, "https://coin-images.coingecko.com/coins/images/53705/large/usdt0.jpg"),
-                                 ("0x5d3a1ff2b6bab83b63cd9ad0787074081a52ef34", "USDe", 18, usdeIcon),
-                                 ("0x5555555555555555555555555555555555555555", "WHYPE", 18, "https://coin-images.coingecko.com/coins/images/54469/large/_UP3jBsi_400x400.jpg"),
+    static let hyperevmTokens = [(EVMDollar.hyperEVMUSDC, "USDC", 6, "https://coin-images.coingecko.com/coins/images/6319/large/usdc.png"),
+                                 (EVMDollar.hyperEVMUSDT0, "USD₮0", 6, "https://coin-images.coingecko.com/coins/images/53705/large/usdt0.jpg"),
+                                 (EVMDollar.usde, "USDe", 18, usdeIcon),
+                                 (WrappedCoin.hyperEVM, "WHYPE", 18, "https://coin-images.coingecko.com/coins/images/54469/large/_UP3jBsi_400x400.jpg"),
                                  ("0x9fdbda0a5e284c32744d2f17ee5c74b284993463", "UBTC", 8, ""),
                                  ("0xbe6727b535545c67d5caa73dea54865b92cf7907", "UETH", 18, ""),
                                  ("0x068f321fa8fb9f0d135f290ef6a3e2813e1c8a29", "USOL", 9, ""),
@@ -299,11 +299,11 @@ public enum Holdings {
     /// BNB Chain, read from its node too (its explorers want an API key): BNB itself, Binance-Peg USDC and USDT (18
     /// decimals), WBNB, the coins ihatecrypto names there (EVMTokens.bnb), and any token bought here (`extra`: an address
     /// with no explorer would lose it otherwise). BNB priced by Relay, the rest by DexScreener (contracts read 2026-10-08).
-    static let bnbTokens = [("0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d", "USDC", 18, "https://coin-images.coingecko.com/coins/images/6319/large/usdc.png"),
+    static let bnbTokens = [(EVMDollar.bnbUSDC, "USDC", 18, "https://coin-images.coingecko.com/coins/images/6319/large/usdc.png"),
                             ("0x55d398326f99059ff775485246999027b3197955", "USDT", 18, "https://coin-images.coingecko.com/coins/images/39963/large/usdt.png"),
-                            ("0x5d3a1ff2b6bab83b63cd9ad0787074081a52ef34", "USDe", 18, usdeIcon),
+                            (EVMDollar.usde, "USDe", 18, usdeIcon),
                             ("0x1af3f329e8be154074d8769d1ffa4ee058b1dbc3", "DAI", 18, "https://coin-images.coingecko.com/coins/images/9956/large/Badge_Dai.png"),
-                            ("0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c", "WBNB", 18, "https://assets.relay.link/icons/currencies/bnb.png"),
+                            (WrappedCoin.bnb, "WBNB", 18, "https://assets.relay.link/icons/currencies/bnb.png"),
                             ("0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82", "CAKE", 18, ""),
                             ("0x7130d2a12b9bcbfae4f2634d864a1ee1ce3ead9c", "BTCB", 18, ""),
                             ("0x2170ed0880ac9a755fd29b2688956bd959f933f8", "ETH", 18, "")]
@@ -424,8 +424,8 @@ public enum Holdings {
     /// A unified account's USDC is the account itself (Hyperliquid.balance counts it), so it isn't listed again.
     /// nil when it couldn't be read.
     public static func hyperliquidSpot(user: String) async -> [Holding]? {
-        async let state = retrying { try await HTTP.post("https://api.hyperliquid.xyz/info", json: ["type": "spotClearinghouseState", "user": user]) }
-        async let meta = retrying { try await HTTP.post("https://api.hyperliquid.xyz/info", json: ["type": "spotMetaAndAssetCtxs"]) }
+        async let state = retrying { try await HTTP.post(Hyperliquid.info, json: ["type": "spotClearinghouseState", "user": user]) }
+        async let meta = retrying { try await HTTP.post(Hyperliquid.info, json: ["type": "spotMetaAndAssetCtxs"]) }
         async let one = retrying { try await Hyperliquid.unified(user: user) }
         guard let s = await state, let m = await meta, let unified = await one else { return nil }
         return hyperliquidSpot(s, meta: m).filter { !(unified && $0.contract == "USDC") }

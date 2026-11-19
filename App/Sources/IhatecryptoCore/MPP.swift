@@ -9,7 +9,7 @@ import WalletCore
 /// its own EIP-1559 transfers, so a service that takes only those is refused with the reason.
 public enum MPP {
     /// The one token ihatecrypto pays in: USDC on Tempo, 6 decimals.
-    public static let usdc = "0x20c000000000000000000000b9537d11c60e8b50"
+    public static let usdc = EVMDollar.tempoUSDC
     public static let chainId: UInt64 = 4217
 
     public struct Challenge: Equatable, Sendable {

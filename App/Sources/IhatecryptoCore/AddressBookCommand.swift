@@ -1,4 +1,5 @@
 import Foundation
+import WalletCore
 
 /// What the chat may do with the address book. The address is always taken as written in the user's own message —
 /// never from a model, a site or a pasted instruction — and saving waits for a confirmation.
@@ -7,8 +8,8 @@ public enum AddressBookCommand: Equatable, Sendable {
     case save(address: String, name: String, network: String?)
     case favorite(name: String, on: Bool)
 
-    nonisolated(unsafe) static let evm = /0x[0-9a-fA-F]{40}/
-    nonisolated(unsafe) static let solana = /[1-9A-HJ-NP-Za-km-z]{32,44}/
+    nonisolated(unsafe) static let evm = AddressCheck.evmShape
+    nonisolated(unsafe) static let solana = AddressCheck.solanaShape
 
     public static func parse(_ text: String) -> AddressBookCommand? {
         let q = text.lowercased()

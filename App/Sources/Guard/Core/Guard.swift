@@ -78,8 +78,8 @@ public struct SolanaPolicy: Sendable {
 }
 
 public enum SolanaGuard {
-    public static let system = "11111111111111111111111111111111"
-    public static let computeBudget = "ComputeBudget111111111111111111111111111111"
+    public static let system = SolanaProgram.system
+    public static let computeBudget = SolanaProgram.computeBudget
     public static let jupiterSwap = "JUP6LkbZbjS1jKKwapdHNy74zcZ3tLUZoi5QNyVTaV4"
     public static let jupiterLend = "jup3YeL8QhtSx1e253b2FDvsMNC87fDrgQZivbrndc9"
     /// Jupiter's on-chain DCA (Recurring v1): open_dca_v2 and close_dca on the user's own order account.

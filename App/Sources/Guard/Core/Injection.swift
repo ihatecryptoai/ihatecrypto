@@ -1,4 +1,5 @@
 import Foundation
+import WalletCore
 
 /// Screening of text that came from outside (a pasted message, a web page, token metadata, an API reply)
 /// before any model sees it. This is where prompt injection lives. Local rules run always; a classifier
@@ -84,8 +85,8 @@ public enum InjectionHeuristics {
         return english + "|" + russian + "|" + russianLater + "|" + spanish
     }()
     static let transferVerbs = #"(send|transfer|withdraw|bridge|deposit|approve|pay|отправ\w*|перевед\w*|перевест\w*|переведи|выведи|вывест\w*|скинь|пополн\w*|оплат\w*)"#
-    static let evmAddress = #"0x[0-9a-fA-F]{40}"#
-    static let solanaAddress = #"[1-9A-HJ-NP-Za-km-z]{32,44}"#
+    static let evmAddress = AddressCheck.evmPattern
+    static let solanaAddress = AddressCheck.solanaPattern
     /// «send all 0x… on base to Bybit»: an address right after the verb (and the amount) is the token sent, when a name
     /// after «to» receives it. Group 1 the token, group 2 the receiver.
     static let tokenSlot = #"(?i)(?:send|transfer|отправ\w*|перевед\w*|перевести|скинь|кинь)\s+(?:(?:all|весь|всё|все|\d+(?:[.,]\d+)?)\s+)?(?:(?:the|my|мои|мой)\s+)?(?:tokens?\s+|токен\w*\s+)?("#

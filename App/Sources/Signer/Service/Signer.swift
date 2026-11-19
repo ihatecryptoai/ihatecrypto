@@ -1160,7 +1160,7 @@ enum Signer {
         }
     }
 
-    static let publicTestSolana = "HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk"
+    static let publicTestSolana = PublicTestWallet.solana
 
     /// The public BIP-39 test phrase («abandon … about»): anyone can sign for it, so the self-test runs without prompts.
     /// Its address in the settings isn't enough: the wallet's seed must open without a prompt and derive it.

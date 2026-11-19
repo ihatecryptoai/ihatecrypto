@@ -540,3 +540,10 @@ public final class SignerClient: @unchecked Sendable {
         }
     }
 }
+
+/// The public test phrase («abandon … about»)'s Solana address: the signer opens a wallet with it without a prompt, and
+/// the Debug self-test checks the import against it.
+public enum PublicTestWallet {
+    public static let solana = "HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk"
+}
+

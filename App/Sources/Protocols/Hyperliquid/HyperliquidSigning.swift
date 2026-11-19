@@ -352,7 +352,7 @@ public enum HLSigner {
                 .init("name", "string", .string("Exchange")),
                 .init("version", "string", .string("1")),
                 .init("chainId", "uint256", .uint(1337)),
-                .init("verifyingContract", "address", .address("0x0000000000000000000000000000000000000000")),
+                .init("verifyingContract", "address", .address(EVMAddress.zero)),
             ],
             type: "Agent",
             message: [
@@ -380,7 +380,7 @@ public enum HLSigner {
                 .init("name", "string", .string("HyperliquidSignTransaction")),
                 .init("version", "string", .string("1")),
                 .init("chainId", "uint256", .uint(0x66eee)),
-                .init("verifyingContract", "address", .address("0x0000000000000000000000000000000000000000")),
+                .init("verifyingContract", "address", .address(EVMAddress.zero)),
             ],
             type: "HyperliquidTransaction:\(type)",
             message: [.init("hyperliquidChain", "string", .string(mainnet ? "Mainnet" : "Testnet"))] + fields
@@ -464,7 +464,7 @@ public enum HLSigner {
         guard id.count == 32 else { throw WalletError("Invalid Relay mapping id.") }
         return EIP712.Typed(
             domain: [.init("name", "string", .string("RelayNonceMapping")), .init("version", "string", .string("2")),
-                     .init("chainId", "uint256", .uint(1)), .init("verifyingContract", "address", .address("0x0000000000000000000000000000000000000000"))],
+                     .init("chainId", "uint256", .uint(1)), .init("verifyingContract", "address", .address(EVMAddress.zero))],
             type: "NonceMapping",
             message: [.init("chainId", "string", .string("hyperliquid")), .init("wallet", "address", .address(wallet)),
                       .init("depositor", "address", .address(depositor)), .init("id", "bytes32", .bytes32(id)),
@@ -599,4 +599,9 @@ extension MsgPack {
         case .map(let pairs): Dictionary(pairs.map { ($0.0, $0.1.json) }, uniquingKeysWith: { a, _ in a })
         }
     }
+}
+
+/// Hyperliquid's public read endpoint (positions, prices, orders, the spot book): one address for every module.
+public enum HyperliquidAPI {
+    public static let info = URL(string: "https://api.hyperliquid.xyz/info")!
 }

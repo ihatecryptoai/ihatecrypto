@@ -83,9 +83,9 @@ public enum OneClick {
         /// Arbitrum and Ethereum on 2026-10-05; Polygon's «Quoting for this pair is not available»), by ihatecrypto's key.
         public static func usdc(onEVM key: String) -> String? {
             switch key {
-            case "base": "nep141:base-0x833589fcd6edb6e08f4c7c32d4f71b54bda02913.omft.near"
-            case "arbitrum": "nep141:arb-0xaf88d065e77c8cc2239327c5edb3a432268e5831.omft.near"
-            case "ethereum": "nep141:eth-0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48.omft.near"
+            case "base": "nep141:base-\(EVMUSDC.base).omft.near"
+            case "arbitrum": "nep141:arb-\(EVMUSDC.arbitrum).omft.near"
+            case "ethereum": "nep141:eth-\(EVMUSDC.ethereum).omft.near"
             default: nil
             }
         }

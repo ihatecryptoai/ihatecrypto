@@ -3,6 +3,7 @@ import WalletCore
 import LLMCore
 import OneClickKit
 import RelayBridge
+import HyperliquidSigning
 
 func dec(_ s: String?) throws -> Decimal {
     guard let s, let d = Decimal(string: s) else { throw NetError(message: "Unexpected number format: \(s ?? "nil")") }
@@ -12,7 +13,7 @@ func dec(_ s: String?) throws -> Decimal {
 // MARK: - Hyperliquid (read-only `info`)
 
 public enum Hyperliquid {
-    static let info = "https://api.hyperliquid.xyz/info"
+    static let info = HyperliquidAPI.info.absoluteString
 
     /// An address Hyperliquid has never seen: its first deposit pays a one-time fee for opening the account.
     /// An answer without a role throws: read as «not new», a send to a new account lost its 1 USDC. Any role but «missing»

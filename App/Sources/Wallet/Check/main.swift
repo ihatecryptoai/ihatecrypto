@@ -51,6 +51,8 @@ let send = args.contains("--yes")
 let rpc = SolanaRPC()
 let lamportsPerSOL: Decimal = 1_000_000_000
 let journal = Journal(url: TestWallet.folder.appendingPathComponent("journal.jsonl"))
+/// Where the checks below send nothing real: a send that would land here is refused or fails before any money moves.
+let dummyRecipient = "0x0000000000000000000000000000000000000001"
 
 do {
     switch command {
@@ -396,7 +398,7 @@ func roundTrip(usd: Decimal, signingKey: Data? = nil) async throws {
 }
 
 func infoRequest(_ body: String, testnet: Bool = false) async throws -> Data {
-    var request = URLRequest(url: URL(string: testnet ? "https://api.hyperliquid-testnet.xyz/info" : "https://api.hyperliquid.xyz/info")!)
+    var request = URLRequest(url: testnet ? URL(string: "https://api.hyperliquid-testnet.xyz/info")! : HyperliquidAPI.info)
     request.httpMethod = "POST"
     request.setValue("application/json", forHTTPHeaderField: "Content-Type")
     request.httpBody = Data(body.utf8)
@@ -424,7 +426,7 @@ func hyperliquidSignatureCheck() async throws {
     let t = UInt64(Date().timeIntervalSince1970 * 1000)
     let (toPerp, s1) = try HLSigner.usdClassTransfer(amount: 1, toPerp: true, nonce: t, privateKey: key, mainnet: false)
     try await check("spot → perp", toPerp, t, s1)
-    let (spot, s2) = try HLSigner.spotSend(destination: "0x0000000000000000000000000000000000000001", token: "USDC:0xeb62eee3685fc4c43992febcd9e75443",
+    let (spot, s2) = try HLSigner.spotSend(destination: dummyRecipient, token: "USDC:0xeb62eee3685fc4c43992febcd9e75443",
                                            amount: 1, time: t + 1, privateKey: key, mainnet: false)
     try await check("spotSend", spot, t + 1, s2)
     let (approve, s3) = try HLSigner.approveAgent(agent: "0x0000000000000000000000000000000000000002", name: "ihatecrypto", nonce: t + 2, privateKey: key, mainnet: false)
@@ -542,7 +544,7 @@ func agentLimitsCheck() async throws {
     let t = UInt64(Date().timeIntervalSince1970 * 1000)
     let (toSpot, s1) = try HLSigner.usdClassTransfer(amount: 1, toPerp: false, nonce: t, privateKey: agent, mainnet: true)
     print("Agent moves perp → spot: \(String(decoding: try await HLExchange.send(action: toSpot, nonce: t, signature: s1, mainnet: true), as: UTF8.self))")
-    let (spot, s2) = try HLSigner.spotSend(destination: "0x0000000000000000000000000000000000000001", token: "USDC:0x6d1e7cde53ba9467b783cb7c530ce054",
+    let (spot, s2) = try HLSigner.spotSend(destination: dummyRecipient, token: "USDC:0x6d1e7cde53ba9467b783cb7c530ce054",
                                            amount: 1, time: t + 1, privateKey: agent, mainnet: true)
     print("Agent sends USDC out: \(String(decoding: try await HLExchange.send(action: spot, nonce: t + 1, signature: s2, mainnet: true), as: UTF8.self))")
     print("The local guard would block this too: \(HLGuard.check(spot, owner: a.evm, recipients: []).problems.joined())")
@@ -767,7 +769,7 @@ func relayBack(usdc: Decimal) async throws {
     guard let id = Data(hex: hl.mappingId), id.count == 32 else { throw WalletError("Invalid mapping id") }
     let digest = try EIP712.digest(
         domain: [.init("name", "string", .string("RelayNonceMapping")), .init("version", "string", .string("2")),
-                 .init("chainId", "uint256", .uint(1)), .init("verifyingContract", "address", .address("0x0000000000000000000000000000000000000000"))],
+                 .init("chainId", "uint256", .uint(1)), .init("verifyingContract", "address", .address(EVMAddress.zero))],
         type: "NonceMapping",
         message: [.init("chainId", "string", .string("hyperliquid")), .init("wallet", "address", .address(hl.wallet)),
                   .init("depositor", "address", .address(hl.depositor)), .init("id", "bytes32", .bytes32(id)),
@@ -798,8 +800,8 @@ func evmSignatureCheck() async throws {
     let chain = EVMRPC.arbitrum
     let fees = try await chain.fees()
     for (label, to, value, data) in [
-        ("ETH transfer", "0x0000000000000000000000000000000000000001", UInt64(1_000_000_000_000), Data()),
-        ("ERC-20 USDC", EVMRPC.arbitrumUSDC, UInt64(0), try ERC20.transfer(to: "0x0000000000000000000000000000000000000001", amount: 1_000_000)),
+        ("ETH transfer", dummyRecipient, UInt64(1_000_000_000_000), Data()),
+        ("ERC-20 USDC", EVMRPC.arbitrumUSDC, UInt64(0), try ERC20.transfer(to: dummyRecipient, amount: 1_000_000)),
     ] {
         let tx = EVMTransaction(chainId: chain.chainId, nonce: 0, maxPriorityFeePerGas: fees.maxPriority, maxFeePerGas: fees.maxFee,
                                 gasLimit: 100_000, to: to, value: value, data: data)

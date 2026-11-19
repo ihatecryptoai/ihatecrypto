@@ -12,10 +12,13 @@ public enum UniswapV2 {
         public let weth: String
     }
 
+    /// Router02 at the same address on Base, Arbitrum and BNB Chain.
+    static let router02 = "0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24"
+
     public static func on(_ chainId: UInt64) -> Deployment? {
         switch chainId {
-        case 8453: Deployment(router: "0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24", weth: WrappedCoin.opStack)
-        case 42161: Deployment(router: "0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24", weth: WrappedCoin.arbitrum)
+        case 8453: Deployment(router: router02, weth: WrappedCoin.opStack)
+        case 42161: Deployment(router: router02, weth: WrappedCoin.arbitrum)
         case 1: Deployment(router: "0x7a250d5630b4cf539739df2c5dacb4c659f2488d", weth: WrappedCoin.ethereum)
         case 137: Deployment(router: "0xedf6066a2b290c185783862c7f4776a2c8077ad1", weth: WrappedCoin.polygon)
         case 4663: Deployment(router: "0x89e5db8b5aa49aa85ac63f691524311aeb649eba", weth: WrappedCoin.robinhood)
@@ -23,7 +26,7 @@ public enum UniswapV2 {
         case 10: Deployment(router: "0x4a7b5da61326a6379179b40d00f57e5bbdc962c2", weth: WrappedCoin.opStack)
         case 999: Deployment(router: "0x1f7d7550b1b028f7571e69a784071f0205fd2efa", weth: WrappedCoin.hyperEVM)
         // BNB Chain: Router02's WETH() is WBNB, its factory 0x8909…8ec6 (checked 2026-10-08).
-        case 56: Deployment(router: "0x4752ba5dbc23f44d87826276bf6fd6b1c372ad24", weth: WrappedCoin.bnb)
+        case 56: Deployment(router: router02, weth: WrappedCoin.bnb)
         default: nil
         }
     }

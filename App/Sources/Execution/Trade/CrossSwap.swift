@@ -26,7 +26,7 @@ extension Executor {
         var token2022 = false
     }
 
-    static let evmCoin = "0x0000000000000000000000000000000000000000"
+    static let evmCoin = EVMAddress.zero
 
     func crossSide(_ token: String, on place: String) async throws -> CrossSide {
         if place == "solana" {

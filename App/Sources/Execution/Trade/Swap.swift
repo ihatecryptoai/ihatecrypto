@@ -23,8 +23,8 @@ public enum EVMTokens {
                            Token(symbol: "UETH", name: "Unit Ethereum", address: "0xbe6727b535545c67d5caa73dea54865b92cf7907", decimals: 18),
                            Token(symbol: "USOL", name: "Unit Solana", address: "0x068f321fa8fb9f0d135f290ef6a3e2813e1c8a29", decimals: 9),
                            Token(symbol: "kHYPE", name: "Kinetiq Staked HYPE", address: "0xfd739d4e423301ce9385c1fb8850539d657c296d", decimals: 18),
-                           Token(symbol: "USDT0", name: "USD₮0", address: "0xb8ce59fc3717ada4c02eadf9682a9e934f625ebb", decimals: 6),
-                           Token(symbol: "WHYPE", name: "Wrapped HYPE", address: "0x5555555555555555555555555555555555555555", decimals: 18)]
+                           Token(symbol: "USDT0", name: "USD₮0", address: EVMDollar.hyperEVMUSDT0, decimals: 6),
+                           Token(symbol: "WHYPE", name: "Wrapped HYPE", address: WrappedCoin.hyperEVM, decimals: 18)]
 
     /// BNB Chain's own beside Uniswap's list, which has neither CAKE nor BTCB nor Binance-Peg ETH: read on-chain 2026-10-08.
     static let bnb = [Token(symbol: "CAKE", name: "PancakeSwap Token", address: "0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82", decimals: 18),

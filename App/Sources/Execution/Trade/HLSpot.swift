@@ -18,7 +18,7 @@ extension Executor {
         let szDecimals: Int
     }
 
-    static let hlInfo = URL(string: "https://api.hyperliquid.xyz/info")!
+    static let hlInfo = HyperliquidAPI.info
     static let spotMinimum: Decimal = 10
 
     static func hlInfo(_ body: [String: Any]) async throws -> Any {

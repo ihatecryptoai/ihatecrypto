@@ -11,7 +11,7 @@ public enum Safe {
     public static let singleton = "0x29fcb43b46531bca003ddc8fcb67ffe91900c762"
     /// CompatibilityFallbackHandler 1.4.1, what Safe's own app sets up.
     public static let fallbackHandler = "0xfd0732dc9e303f09fcef3a7388ad10a83459ec99"
-    static let zero = "0x0000000000000000000000000000000000000000"
+    static let zero = EVMAddress.zero
 
     /// The factory's proxyCreationCode(), read from it on Base (the same on every network): with the singleton it makes the
     /// init code whose hash, with the salt, fixes the address (CREATE2).

@@ -126,7 +126,7 @@ nonisolated enum Tamper {
         for ix in m.instructions where ix.programIndex < m.staticKeys.count {
             let program = m.staticKeys[ix.programIndex], data = Data(ix.data)
             var to: Int?, amount: Range<Int>?
-            if program == "11111111111111111111111111111111", data.count >= 12, data.prefix(4) == Data([2, 0, 0, 0]) { to = 1; amount = 4..<12 }
+            if program == SolanaProgram.system, data.count >= 12, data.prefix(4) == Data([2, 0, 0, 0]) { to = 1; amount = 4..<12 }
             else if [SPL.tokenProgram, SPL.token2022Program].contains(program), data.count >= 9, data[0] == 3 || data[0] == 12 {
                 to = data[0] == 3 ? 1 : 2; amount = 1..<9
             }

@@ -1,6 +1,7 @@
 import DeFiJupiterLend
 import DeFiKamino
 import Foundation
+import HyperliquidSigning
 
 /// Where an asset earns right now, across the protocols ihatecrypto knows, with what ihatecrypto can do there and the catch.
 public enum Yields {
@@ -53,7 +54,7 @@ public enum Yields {
 
     /// A Hyperliquid vault's APR, % a year.
     public static func hyperliquidVaultAPR(_ vault: String) async throws -> Decimal {
-        var request = URLRequest(url: URL(string: "https://api.hyperliquid.xyz/info")!, timeoutInterval: 20)
+        var request = URLRequest(url: HyperliquidAPI.info, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: ["type": "vaultDetails", "vaultAddress": vault])

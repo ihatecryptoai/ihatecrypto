@@ -10,6 +10,9 @@ public enum SolanaMint {
 
 /// Solana's token programs.
 public enum SolanaProgram {
+    /// The System program: SOL transfers and account creation; also how Relay and Kamino write «no token» (native SOL).
+    public static let system = "11111111111111111111111111111111"
+    public static let computeBudget = "ComputeBudget111111111111111111111111111111"
     public static let token = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
     public static let token2022 = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
 }

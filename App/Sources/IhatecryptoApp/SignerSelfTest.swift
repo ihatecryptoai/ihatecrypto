@@ -23,14 +23,14 @@ enum SignerSelfTest {
             let signer = SignerClient()
             let status = try await signer.send(.status)
             check(status.ok, "signer responds")
-            if status.hasWallet == true, status.solanaAddress != "HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk" {
+            if status.hasWallet == true, status.solanaAddress != PublicTestWallet.solana {
                 print("✗ secure storage holds another wallet; the self-test leaves it alone")
                 return false
             }
 
             let imported = try await signer.send(.importMnemonic(phrase: phrase, passphrase: "", requirePresence: false))
             check(imported.evmAddress == "0x9858EfFD232B4033E47d90003D41EC34EcaEda94", "EVM address from storage matches the reference")
-            check(imported.solanaAddress == "HAgk14JpMQLgt6rVgv7cBQFJWFto5Dqxi472uT3DKpqk", "Solana address matches the reference")
+            check(imported.solanaAddress == PublicTestWallet.solana, "Solana address matches the reference")
             check(try await signer.send(.status).hasWallet == true, "key is in the Keychain")
 
             // The trading rules live in the signer: saved, read back, a wrong one refused, an older sender keeps them.

@@ -14,7 +14,7 @@ enum Automation {
     /// Dollars the signer counts by contract or mint, with their decimals.
     static let solanaDollars: [String: Int] = [SolanaMint.usdc: 6, SolanaMint.usdt: 6]
     /// Programs a task's Solana move may call without the person: fees, accounts, transfers, Jupiter's swaps and fills.
-    static let solanaPrograms: Set<String> = ["ComputeBudget111111111111111111111111111111", "11111111111111111111111111111111",
+    static let solanaPrograms: Set<String> = [SolanaProgram.computeBudget, SolanaProgram.system,
                                               SPL.tokenProgram, SPL.token2022Program, "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
                                               SolanaGuard.jupiterSwap, SolanaGuard.jupiterZ]
 

@@ -14,7 +14,7 @@ public enum UniswapV4 {
     public static let robinhoodRouter = "0x204faca1764b154221e35c0d20abb3c525710498"
     public static let permit2 = "0x000000000022d473030f116ddee9f6b43ac78ba3"
     /// The currency v4 pools name the network's own coin by (ETH, POL): paid with the call's value, taken as coins.
-    public static let native = "0x0000000000000000000000000000000000000000"
+    public static let native = EVMAddress.zero
 
     /// A network's PoolManager, V4Quoter, Universal Router and PositionManager (whose poolKeys names a pool's key), and the
     /// Blockscout that reads the PoolManager's whole log.

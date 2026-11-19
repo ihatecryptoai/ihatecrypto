@@ -318,7 +318,7 @@ public enum TokenResearch {
         return data
     }
 
-    static func dec(_ v: Any?) -> Decimal? { (v as? String).flatMap { Decimal(string: $0) } ?? (v as? NSNumber).map { $0.decimalValue } }
+    static func dec(_ v: Any?) -> Decimal? { JSONValue.decimal(v) }
     static func int(_ v: Any?) -> Int { (v as? NSNumber)?.intValue ?? 0 }
     static func usd(_ d: Decimal?) -> String {
         d.map { $0.formatted(.currency(code: "USD").notation(.compactName).precision(.significantDigits(3)).locale(Locale(identifier: "en_US"))) } ?? "unknown"

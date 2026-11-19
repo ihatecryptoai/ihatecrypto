@@ -79,7 +79,7 @@ public enum KyberSwap {
         return r
     }
 
-    static func number(_ v: Any?) -> Decimal? { (v as? String).flatMap { Decimal(string: $0) } ?? (v as? NSNumber)?.decimalValue }
+    static func number(_ v: Any?) -> Decimal? { JSONValue.decimal(v) }
 
     /// The route for `amount` (smallest units) of `from` into `to` on the network.
     public static func route(chainId: UInt64, from: String, to: String, amount: Decimal) async throws -> Route {

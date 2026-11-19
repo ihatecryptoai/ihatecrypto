@@ -30,11 +30,11 @@ public struct Permit3009: Codable, Sendable, Equatable {
     /// contract's DOMAIN_SEPARATOR (2026-10-23). Not on BNB Chain (Binance-Peg USDC has no EIP-3009) or HyperEVM: Relay asks
     /// for an approval transaction there.
     public static let tokens: [String: (name: String, version: String, symbol: String)] = [
-        "8453:0x833589fcd6edb6e08f4c7c32d4f71b54bda02913": ("USD Coin", "2", "USDC"),
-        "42161:0xaf88d065e77c8cc2239327c5edb3a432268e5831": ("USD Coin", "2", "USDC"),
+        "8453:\(EVMUSDC.base)": ("USD Coin", "2", "USDC"),
+        "42161:\(EVMUSDC.arbitrum)": ("USD Coin", "2", "USDC"),
         "10:0x0b2c639c533813f4aa9d7837caf62653d097ff85": ("USD Coin", "2", "USDC"),
         "137:0x3c499c542cef5e3811e1192ce70d8cc03d5c3359": ("USD Coin", "2", "USDC"),
-        "1:0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48": ("USD Coin", "2", "USDC"),
+        "1:\(EVMUSDC.ethereum)": ("USD Coin", "2", "USDC"),
         "4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168": ("Global Dollar", "1", "USDG"),
     ]
     /// Relay's approval proxies, at one address on every network: v3, and v3.2 from 2026-10-26 (both stay live a while).
@@ -156,7 +156,7 @@ public struct RelayMulticallPermit: Codable, Sendable, Equatable {
     public static let proxy = "0x5567954cd026cebfe486062cb75848e0f1c12e58"
     /// Relay's ERC-20 routers (v3, v3.2) and its depository, at one address on every network.
     public static let routers: Set<String> = ["0xb92fe925dc43a0ecde6c8b1a2709c170ec4fff4f", "0x0729e2a4716d9f7dd17858d5d504426d228697f7"]
-    public static let depository = "0x4cd00e387622c35bddb9b4c962c136462338bc31"
+    public static let depository = RelayContract.depository
     /// cleanupErc20sViaCall(address[],address[],bytes[],uint256[]) on the router; depositErc20(address,address,bytes32) on
     /// the depository (the router's whole balance of the token, for `depositor`).
     static let cleanupViaCall = "73b7bb2f", depositAll = "5a1ee3ac"

@@ -42,7 +42,6 @@ public enum Kamino {
     public static func reserves(market: String = mainMarket) async throws -> [Reserve] {
         let data = try await get("/kamino-market/\(market)/reserves/metrics")
         guard let rows = try JSONSerialization.jsonObject(with: data) as? [[String: Any]] else { throw KaminoError(data) }
-        func dec(_ v: Any?) -> Decimal { (v as? String).flatMap { Decimal(string: $0) } ?? (v as? NSNumber)?.decimalValue ?? 0 }
         var best: [String: Reserve] = [:]
         for r in rows {
             guard let address = r["reserve"] as? String, let symbol = r["liquidityToken"] as? String, let mint = r["liquidityTokenMint"] as? String else { continue }
@@ -149,7 +148,7 @@ public enum Kamino {
         guard let o = rows.first(where: { ($0["obligationTag"] as? NSNumber)?.intValue == 0 }),
               let state = o["state"] as? [String: Any], let stats = o["refreshedStats"] as? [String: Any] else { return nil }
         let reserves = Dictionary(try await Self.reserves(market: market).map { ($0.address, $0) }, uniquingKeysWith: { a, _ in a })
-        let none = "11111111111111111111111111111111"
+        let none = SolanaProgram.system
         let deposits = (state["deposits"] as? [[String: Any]] ?? []).filter { ($0["depositReserve"] as? String).map { $0 != none } ?? false }
         // Each deposit's stored value is as fresh as the last refresh; the refreshed total, split in those proportions.
         let stored = deposits.map { (dec($0["marketValueSf"]) / pow(Decimal(2), 60)) }
@@ -199,7 +198,7 @@ public enum Kamino {
         var out: [Position] = []
         for o in obligations {
             let deposits = (((o["state"] as? [String: Any])?["deposits"] as? [[String: Any]]) ?? [])
-                .filter { ($0["depositReserve"] as? String).map { $0 != "11111111111111111111111111111111" } ?? false }
+                .filter { ($0["depositReserve"] as? String).map { $0 != SolanaProgram.system } ?? false }
             // The stored per-deposit value (fixed point, 2⁶⁰) is only as fresh as the obligation's last refresh — 0 right
             // after a first deposit. The API's refreshed total is current, so it is split in the stored proportions.
             let stored = deposits.map { d in (d["marketValueSf"] as? String).flatMap { Decimal(string: $0) }.map { $0 / pow(Decimal(2), 60) } ?? 0 }
@@ -260,7 +259,7 @@ public enum Kamino {
     static let symbols = [SolanaMint.usdc: "USDC", SolanaMint.usdt: "USDT",
                           SolanaMint.wsol: "SOL"]
 
-    static func dec(_ v: Any?) -> Decimal { (v as? String).flatMap { Decimal(string: $0) } ?? (v as? NSNumber)?.decimalValue ?? 0 }
+    static func dec(_ v: Any?) -> Decimal { JSONValue.decimal(v) ?? 0 }
 
     /// A vault's name and token, read for the vault itself each time: a failed read throws, never a nameless vault with
     /// no mint. The list of every vault (≈ 400 KB) was read once per launch, and an error answer stayed «no vaults» to a restart.

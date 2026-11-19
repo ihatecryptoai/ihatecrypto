@@ -27,7 +27,7 @@ public enum Relay {
 
     public enum Currency {
         public static let solanaUSDC = SolanaMint.usdc
-        public static let solanaSOL = "11111111111111111111111111111111"
+        public static let solanaSOL = SolanaProgram.system
         /// USDC on the Hyperliquid perp balance, 8 decimals.
         public static let hyperliquidUSDC = "0x00000000000000000000000000000000"
     }

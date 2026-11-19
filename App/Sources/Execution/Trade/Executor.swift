@@ -1798,7 +1798,7 @@ public enum HyperliquidAccount {
     }
 
     static func info(_ body: [String: String]) async throws -> Data {
-        var request = URLRequest(url: URL(string: "https://api.hyperliquid.xyz/info")!, timeoutInterval: 20)
+        var request = URLRequest(url: HyperliquidAPI.info, timeoutInterval: 20)
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = try JSONSerialization.data(withJSONObject: body)

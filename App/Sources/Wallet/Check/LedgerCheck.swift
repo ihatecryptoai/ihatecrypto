@@ -104,7 +104,7 @@ func ledgerCheck(_ args: [String]) async throws {
         guard sign else { return }
         let signer = LedgerSigner(device: device, wallet: TradeWallet(solana: address, evm: ""), prompt: prompt)
         let to = "3YqEpfo3c818GhvbQ1UmVY1nJxw16vtu4JB9peJXT94k"
-        let accounts = [address, to, "11111111111111111111111111111111", "ComputeBudget111111111111111111111111111111"]
+        let accounts = [address, to, SolanaProgram.system, SolanaProgram.computeBudget]
         let wire = try unsignedTransfer(accounts: accounts, lamports: 1_000_000)
         let signed = try await signer.signSolana(wire, accounts: accounts, recipients: [to], tokenOwners: [:])
         print("✓ 0.001 SOL transfer signed, ed25519 checked against \(address): \(Base58.encode(signed.dropFirst().prefix(64)).prefix(20))…")

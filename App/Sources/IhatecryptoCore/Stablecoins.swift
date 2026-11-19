@@ -17,7 +17,7 @@ public enum Stablecoins {
 
     public static let top = ["USDT", "USDC", "USDS", "USDe", "DAI"]
 
-    static let usde = "0x5d3a1ff2b6bab83b63cd9ad0787074081a52ef34" // the same address on every EVM network Ethena is on
+    static let usde = EVMDollar.usde // the same address on every EVM network Ethena is on
     static let usdt0 = ["USDT0", "USD₮0"]
 
     public static let byNetwork: [String: [Coin]] = [
@@ -25,18 +25,18 @@ public enum Stablecoins {
                    Coin(symbol: "USDT", address: SolanaMint.usdt, decimals: 6),
                    Coin(symbol: "USDS", address: "USDSwr9ApdHk5bvJKMjzff41FfuX8bSxdKcR81vTwcA", decimals: 6),
                    Coin(symbol: "USDe", address: "DEkqHyPN7GMRJ5cArtQFAWefqbZb33Hyf6s5iCwjEonT", decimals: 9)],
-        "ethereum": [Coin(symbol: "USDC", address: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", decimals: 6),
-                     Coin(symbol: "USDT", address: "0xdac17f958d2ee523a2206206994597c13d831ec7", decimals: 6),
+        "ethereum": [Coin(symbol: "USDC", address: EVMUSDC.ethereum, decimals: 6),
+                     Coin(symbol: "USDT", address: EVMDollar.ethereumUSDT, decimals: 6),
                      Coin(symbol: "USDS", address: "0xdc035d45d973e3ec169d2276ddab16f1e407384f", decimals: 18),
                      Coin(symbol: "USDe", address: "0x4c9edd5852cd905f086c759e8383e09bff1e68b3", decimals: 18),
                      Coin(symbol: "DAI", address: "0x6b175474e89094c44da98b954eedeac495271d0f", decimals: 18)],
-        "base": [Coin(symbol: "USDC", address: "0x833589fcd6edb6e08f4c7c32d4f71b54bda02913", decimals: 6),
+        "base": [Coin(symbol: "USDC", address: EVMUSDC.base, decimals: 6),
                  Coin(symbol: "USDT", address: "0xfde4c96c8593536e31f229ea8f37b2ada2699bb2", decimals: 6),
                  Coin(symbol: "USDS", address: "0x820c137fa70c8691f0e44dc420a5e53c168921dc", decimals: 18),
                  Coin(symbol: "USDe", address: usde, decimals: 18),
                  Coin(symbol: "DAI", address: "0x50c5725949a6f0c72e6c4a641f24049a917db0cb", decimals: 18)],
-        "arbitrum": [Coin(symbol: "USDC", address: "0xaf88d065e77c8cc2239327c5edb3a432268e5831", decimals: 6),
-                     Coin(symbol: "USDT", address: "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9", decimals: 6, also: usdt0),
+        "arbitrum": [Coin(symbol: "USDC", address: EVMUSDC.arbitrum, decimals: 6),
+                     Coin(symbol: "USDT", address: EVMDollar.arbitrumUSDT, decimals: 6, also: usdt0),
                      Coin(symbol: "USDS", address: "0x6491c05a82219b8d1479057361ff1654749b876b", decimals: 18),
                      Coin(symbol: "USDe", address: usde, decimals: 18),
                      Coin(symbol: "DAI", address: "0xda10009cbd5d07dd0cecc66161fc93d7c9000da1", decimals: 18)],
@@ -48,15 +48,15 @@ public enum Stablecoins {
                     Coin(symbol: "USDT", address: "0xc2132d05d31c914a87c6611c10748aeb04b58e8f", decimals: 6, also: usdt0),
                     Coin(symbol: "DAI", address: "0x8f3cf7ad23cd3cadbd9735aff958023239c6a063", decimals: 18)],
         // Binance-Peg: 18 decimals, USDC too.
-        "bnb": [Coin(symbol: "USDC", address: "0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d", decimals: 18),
+        "bnb": [Coin(symbol: "USDC", address: EVMDollar.bnbUSDC, decimals: 18),
                 Coin(symbol: "USDT", address: "0x55d398326f99059ff775485246999027b3197955", decimals: 18),
                 Coin(symbol: "USDe", address: usde, decimals: 18),
                 Coin(symbol: "DAI", address: "0x1af3f329e8be154074d8769d1ffa4ee058b1dbc3", decimals: 18)],
-        "hyperevm": [Coin(symbol: "USDC", address: "0xb88339cb7199b77e23db6e890353e22632ba630f", decimals: 6),
-                     Coin(symbol: "USDT0", address: "0xb8ce59fc3717ada4c02eadf9682a9e934f625ebb", decimals: 6, also: ["USDT", "USD₮0"]),
+        "hyperevm": [Coin(symbol: "USDC", address: EVMDollar.hyperEVMUSDC, decimals: 6),
+                     Coin(symbol: "USDT0", address: EVMDollar.hyperEVMUSDT0, decimals: 6, also: ["USDT", "USD₮0"]),
                      Coin(symbol: "USDe", address: usde, decimals: 18)],
-        "tempo": [Coin(symbol: "USDC", address: "0x20c000000000000000000000b9537d11c60e8b50", decimals: 6),
-                  Coin(symbol: "USDT0", address: "0x20c00000000000000000000014f22ca97301eb73", decimals: 6, also: ["USDT", "USD₮0"])],
+        "tempo": [Coin(symbol: "USDC", address: EVMDollar.tempoUSDC, decimals: 6),
+                  Coin(symbol: "USDT0", address: EVMDollar.tempoUSDT0, decimals: 6, also: ["USDT", "USD₮0"])],
         "hyperliquid": [Coin(symbol: "USDC", address: "USDC", decimals: 8),
                         Coin(symbol: "USDT0", address: "USDT0", decimals: 8, also: ["USDT", "USD₮0"]),
                         Coin(symbol: "USDE", address: "USDE", decimals: 8, also: ["USDe"])],
