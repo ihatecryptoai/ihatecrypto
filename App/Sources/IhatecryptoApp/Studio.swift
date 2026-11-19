@@ -511,7 +511,7 @@ struct StudioNode: Identifiable {
                 lines.append(ws.fundingNet.map { "\($0.key == "robinhood" ? "USDG" : "USDC") on \($0.name): \($0.usdc.prefix(6))…\($0.usdc.suffix(4))." } ?? "USDC: Circle's token on Solana, EPjF…Dt1v.")
                 lines.append("Bridge: \(ws.quote?.provider ?? "Relay"), its program on the allowed list; each signature is checked again at Execute.")
             }
-            if isEVMAddress(ws.hlAddress) { lines.append("To: your own Hyperliquid account \(ws.hlAddress.prefix(6))…\(ws.hlAddress.suffix(4)).") }
+            if AddressCheck.isEVM(ws.hlAddress) { lines.append("To: your own Hyperliquid account \(ws.hlAddress)") }
             if ws.market != nil { lines.append("Market: \(IntentParser.pretty(ws.intent.asset)) on Hyperliquid.") }
             if let t = ws.txReview { lines.append("Signatures: " + t.text) }
             let doubt = r.concern || ws.txReview?.concern == true

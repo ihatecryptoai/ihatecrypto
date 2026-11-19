@@ -8,6 +8,7 @@ import RelayBridge
 import SolanaChain
 import SwiftUI
 import TradeExecution
+import WalletCore
 
 /// The portfolio by network (the user's pick of ten, P01 on the design canvas): each network is one card holding
 /// everything on it — idle money, deposits, gas, tokens, positions. Solana, Hyperliquid and Robinhood Chain lead;
@@ -649,7 +650,7 @@ extension Workspace {
         wanted = wanted.filter { chainCost[$0.key]?.held != $0.held }
         // Taken: a run started meanwhile (the portfolio and a card both ask) leaves these to this one.
         for w in wanted { chainCost[w.key] = (w.held, CostBasis()) }
-        let owner = solanaAddress, evm = isEVMAddress(hlAddress) ? hlAddress : nil
+        let owner = solanaAddress, evm = AddressCheck.isEVM(hlAddress) ? hlAddress : nil
         var solPrices: [Hyperliquid.Candle]?, spot: [String: CostBasis]?, nearTokens: [String: [CostBasis.Change]]?
         var cutShort = false
         for w in wanted {

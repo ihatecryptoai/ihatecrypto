@@ -37,7 +37,7 @@ extension Workspace {
     /// Read at most every two minutes with the balances; `force` after a site's transaction was signed. A source that
     /// doesn't answer keeps its last reading.
     func loadProtocols(force: Bool = false) async {
-        guard force || Date().timeIntervalSince(protocolsReadAt ?? .distantPast) > 120, isSolanaAddress(solanaAddress) else { return }
+        guard force || Date().timeIntervalSince(protocolsReadAt ?? .distantPast) > 120, AddressCheck.isSolana(solanaAddress) else { return }
         protocolsReadAt = Date()
         let wallet = solanaAddress
         async let kamino = try? Kamino.vaultPositions(wallet: wallet)

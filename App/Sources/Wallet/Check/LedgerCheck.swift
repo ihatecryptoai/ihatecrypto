@@ -38,7 +38,7 @@ func ledgerCheck(_ args: [String]) async throws {
         let plain = try await signer.signEVM(chainId: 8453, nonce: 7, maxPriorityFee: 1_000_000, maxFee: 20_000_000, gasLimit: 21_000,
                                              to: address, data: Data(), recipients: [])
         print("✓ Base transaction signed and recovered to \(address): 0x\(plain.hex.prefix(24))… (\(plain.count) bytes)")
-        let usdc = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", aave = "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5"
+        let usdc = EVMUSDC.base, aave = "0xA238Dd80C259a72e81d7e4664a9801593F98d1c5"
         do {
             let main = "0x90F79bf6EB2c4f870365E785982E1f101E93b906"
             let send = try await signer.signEVM(chainId: 8453, nonce: 10, maxPriorityFee: 1_000_000, maxFee: 20_000_000, gasLimit: 65_000,

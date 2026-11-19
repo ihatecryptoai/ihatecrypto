@@ -70,7 +70,7 @@ extension Workspace {
 
     /// This Mac's EVM key: the signing process's own address, whichever wallet the app shows (the Ledger too).
     func macEVM() async -> String? {
-        guard let a = (try? await SignerClient().send(.status))?.evmAddress, isEVMAddress(a) else { return nil }
+        guard let a = (try? await SignerClient().send(.status))?.evmAddress, AddressCheck.isEVM(a) else { return nil }
         return a.lowercased()
     }
 
@@ -95,7 +95,7 @@ extension Workspace {
         let others = names.filter { !isLedger($0) }
         if let ledger, ledger.address != mac, names.contains(where: isLedger) || of == nil || (of ?? 0) > others.count + 1 { keys.append(ledger) }
         for name in others {
-            guard let entry = savedEntry(name, network: "base"), isEVMAddress(entry.address) else {
+            guard let entry = savedEntry(name, network: "base"), AddressCheck.isEVM(entry.address) else {
                 reply(say("There's no EVM address «\(name)» in Addresses. Save it first («save 0x… as \(name) on base»), then make the multisig.",
                           "В адресной книге нет EVM-адреса «\(name)». Сначала сохрани его («сохрани 0x… как \(name) на base»), потом делай мультисиг."), note: note)
                 return
@@ -144,7 +144,7 @@ extension Workspace {
         var out: [Multisig.Key] = []
         if let l = LedgerAccount.saved, let a = l.evm?.lowercased() { out.append(.init(name: l.label, address: a, kind: "ledger")) }
         let evm: Set<AddressCheck.Network> = [.base, .arbitrum, .ethereum, .polygon, .robinhood, .tempo, .hyperevm, .optimism, .bnb]
-        for e in addressBook where evm.contains(e.network) && isEVMAddress(e.address) && isConfirmed(e) && !multisigs.contains(where: { $0.address == e.address.lowercased() }) {
+        for e in addressBook where evm.contains(e.network) && AddressCheck.isEVM(e.address) && isConfirmed(e) && !multisigs.contains(where: { $0.address == e.address.lowercased() }) {
             if !out.contains(where: { $0.address == e.address.lowercased() }) { out.append(.init(name: e.name, address: e.address.lowercased(), kind: "address")) }
         }
         return out.filter { !have.contains($0.address) }
@@ -217,7 +217,7 @@ extension Workspace {
         do {
             entry = try tokenRecipient(name, network: key).entry
             try requireConfirmed(entry)
-            guard isEVMAddress(entry.address) else { throw ExecutionError("“\(entry.name)” isn't an EVM address.") }
+            guard AddressCheck.isEVM(entry.address) else { throw ExecutionError("“\(entry.name)” isn't an EVM address.") }
         } catch { reply(error.localizedDescription, note: note); return }
         let coin = token.uppercased() == net.gasCoin.uppercased()
         guard let contract = coin ? "" : token.hasPrefix("0x") ? token : token.uppercased() == "USDC" ? net.usdc : Stablecoins.find(token, on: key)?.address else {

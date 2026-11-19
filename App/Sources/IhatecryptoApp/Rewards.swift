@@ -8,7 +8,7 @@ import WalletCore
 /// card shows each reward and where it lands, and Confirm claims it on each chain (Rewards.swift in TradeExecution).
 extension Workspace {
     func prepareClaim(_ command: WalletCommand, note: String? = nil) async {
-        guard let me = signerWallet?.evm ?? (isEVMAddress(hlAddress) ? hlAddress : nil) else {
+        guard let me = signerWallet?.evm ?? (AddressCheck.isEVM(hlAddress) ? hlAddress : nil) else {
             reply(say("This wallet has no EVM address to claim rewards to.", "У этого кошелька нет EVM-адреса, куда забрать награды."), note: note)
             return
         }

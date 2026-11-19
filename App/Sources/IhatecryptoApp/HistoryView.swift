@@ -151,11 +151,10 @@ struct HistoryView: View {
                             tint: .secondary, text: t.text))
         }
         for e in journal where e.kind == .signed || e.kind == .settled || e.kind == .failed {
-            let link: URL? = switch e.chain {
-            case "solana": URL(string: "https://solscan.io/tx/\(e.id)")
-            case "relay": URL(string: "https://relay.link/transaction/\(e.id)")
-            default: nil
-            }
+            // Where an explorer finds it, as the chat says it (whereToLook: a sponsored swap still «signed» is found by the
+            // wallet's page, not its own signature); a Relay order by its page there.
+            let look = Workspace.whereToLook(e, solana: ws.solanaAddress)
+            let link: URL? = e.chain == "relay" ? URL(string: "https://relay.link/transaction/\(e.id)") : look.hasPrefix("https://") ? URL(string: look) : nil
             rows.append(Row(id: "j\(e.at.timeIntervalSince1970)\(e.id)\(e.kind.rawValue)", at: e.at, icon: e.kind == .failed ? "xmark.octagon" : "signature",
                             tint: e.kind == .failed ? Brand.loss : .secondary,
                             text: "\(e.kind == .settled ? "Settled" : e.kind == .failed ? "Failed" : "Signed") · \(e.chain.capitalized): \(Self.english(e.note))",

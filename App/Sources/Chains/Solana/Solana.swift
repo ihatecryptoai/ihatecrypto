@@ -335,6 +335,24 @@ extension SolanaTransaction {
     /// A one-signer transaction with an empty signature slot, for a signer in another process.
     public static func unsigned(_ message: Data) -> Data { compact(1) + Data(count: 64) + message }
 
+    /// Every account the instructions name, the fee payer first and the rest in order of appearance, each with its
+    /// flags merged (programs readonly non-signers). Throws when one besides the payer must sign.
+    static func accounts(_ instructions: [SolanaInstruction], payer: String) throws -> (order: [String], flags: [String: (signer: Bool, writable: Bool)]) {
+        var flags: [String: (signer: Bool, writable: Bool)] = [payer: (true, true)]
+        var order = [payer]
+        func add(_ key: String, signer: Bool, writable: Bool) {
+            if let f = flags[key] { flags[key] = (f.signer || signer, f.writable || writable) }
+            else { flags[key] = (signer, writable); order.append(key) }
+        }
+        for ix in instructions {
+            for a in ix.accounts { add(a.pubkey, signer: a.isSigner, writable: a.isWritable) }
+            add(ix.program, signer: false, writable: false)
+        }
+        let signers = order.filter { flags[$0]!.signer }
+        guard signers == [payer] else { throw WalletError("The instructions need other signers: \(signers.filter { $0 != payer })") }
+        return (order, flags)
+    }
+
     /// The legacy message for `instructions`, fee payer first, with a priority fee.
     /// ponytail: no lookup tables, so every account is static; fine up to ~30 accounts (1232-byte limit).
     public static func compileMessage(_ instructions: [SolanaInstruction], payer: String, blockhash: String,
@@ -343,19 +361,7 @@ extension SolanaTransaction {
                                        data: Data([3]) + le(microLamportsPerCU))
         let all = [budget] + instructions
 
-        // Merge every account's flags; programs are readonly non-signers.
-        var flags: [String: (signer: Bool, writable: Bool)] = [payer: (true, true)]
-        var order = [payer]
-        func add(_ key: String, signer: Bool, writable: Bool) {
-            if let f = flags[key] { flags[key] = (f.signer || signer, f.writable || writable) }
-            else { flags[key] = (signer, writable); order.append(key) }
-        }
-        for ix in all {
-            for a in ix.accounts { add(a.pubkey, signer: a.isSigner, writable: a.isWritable) }
-            add(ix.program, signer: false, writable: false)
-        }
-        let signers = order.filter { flags[$0]!.signer }
-        guard signers == [payer] else { throw WalletError("The instructions need other signers: \(signers.filter { $0 != payer })") }
+        let (order, flags) = try accounts(all, payer: payer)
         let keys = [payer]
             + order.filter { $0 != payer && flags[$0]!.writable }
             + order.filter { $0 != payer && !flags[$0]!.writable }
@@ -381,19 +387,8 @@ extension SolanaTransaction {
     /// (the wallet's own accounts: the signer lets money land only in an account the message names itself).
     public static func compileV0(_ instructions: [SolanaInstruction], payer: String, blockhash: String,
                                  tables: [(address: String, entries: [String])], keepStatic: Set<String> = []) throws -> Data {
-        var flags: [String: (signer: Bool, writable: Bool)] = [payer: (true, true)]
-        var order = [payer], programs = Set<String>()
-        func add(_ key: String, signer: Bool, writable: Bool) {
-            if let f = flags[key] { flags[key] = (f.signer || signer, f.writable || writable) }
-            else { flags[key] = (signer, writable); order.append(key) }
-        }
-        for ix in instructions {
-            for a in ix.accounts { add(a.pubkey, signer: a.isSigner, writable: a.isWritable) }
-            add(ix.program, signer: false, writable: false)
-            programs.insert(ix.program)
-        }
-        let signers = order.filter { flags[$0]!.signer }
-        guard signers == [payer] else { throw WalletError("The instructions need other signers: \(signers.filter { $0 != payer })") }
+        let (order, flags) = try accounts(instructions, payer: payer)
+        let programs = Set(instructions.map(\.program))
         // Each loadable account from the first table that has it.
         var loaded: [String: (table: Int, index: Int)] = [:]
         for key in order where key != payer && !programs.contains(key) && !keepStatic.contains(key) {

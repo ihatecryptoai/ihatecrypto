@@ -156,7 +156,7 @@ extension Workspace {
 
     /// What the wallet holds of each favorite on the EVM chains ihatecrypto reads.
     func loadTokenBalances() async {
-        guard isEVMAddress(hlAddress) else { return }
+        guard AddressCheck.isEVM(hlAddress) else { return }
         var held: [String: Decimal] = [:]
         for t in favoriteTokens {
             guard let rpc = t.rpc, let raw = try? await rpc.read(t.address, try ERC20.balanceOf(hlAddress)), let units = ABI.decimal(in: raw, word: 0),

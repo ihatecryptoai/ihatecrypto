@@ -338,8 +338,8 @@ struct FavoritesBoard: View {
     /// The addresses ihatecrypto reads balances from, shown for copying.
     private var ownWallets: [SavedAddress] {
         var out: [SavedAddress] = []
-        if isSolanaAddress(ws.solanaAddress) { out.append(SavedAddress(name: "Solana · USDC and SOL", address: ws.solanaAddress, network: .solana, category: "Your wallet", icon: .logo("sol"))) }
-        if isEVMAddress(ws.hlAddress) { out.append(SavedAddress(name: "Base · USDC and ETH (same 0x as Hyperliquid)", address: ws.hlAddress, network: .base, category: "Your wallet", icon: .logo("base"))) }
+        if AddressCheck.isSolana(ws.solanaAddress) { out.append(SavedAddress(name: "Solana · USDC and SOL", address: ws.solanaAddress, network: .solana, category: "Your wallet", icon: .logo("sol"))) }
+        if AddressCheck.isEVM(ws.hlAddress) { out.append(SavedAddress(name: "Base · USDC and ETH (same 0x as Hyperliquid)", address: ws.hlAddress, network: .base, category: "Your wallet", icon: .logo("base"))) }
         return out
     }
 

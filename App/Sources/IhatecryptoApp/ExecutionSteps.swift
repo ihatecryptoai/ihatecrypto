@@ -354,7 +354,7 @@ extension Workspace {
         // The USDT a move takes, the same way on each of USDT0's networks: 0.7 USDT that LayerZero had just landed on
         // Polygon read as «Polygon has 0 USDT» (2026-10-13).
         if case .usdt(let from, _, _, _) = command {
-            guard let net = EVMNetwork.named(from), let token = USDT0.on(net.rpc.chainId)?.token, isEVMAddress(hlAddress),
+            guard let net = EVMNetwork.named(from), let token = USDT0.on(net.rpc.chainId)?.token, AddressCheck.isEVM(hlAddress),
                   let units = try? await net.rpc.tokenBalance(token, owner: hlAddress) else { return }
             let known = otherTokens.first { $0.chain == from && $0.contract == token }
             let fresh = Holdings.dollar(from, contract: token, amount: Decimal(units) / 1_000_000, symbol: known?.symbol ?? "USDT", icon: known?.icon)
@@ -367,7 +367,7 @@ extension Workspace {
         case .buyOn(_, _, _, let from?): from
         default: nil
         }
-        guard let place, !["base", "arbitrum", "robinhood", "solana"].contains(place), let net = EVMNetwork.named(place), isEVMAddress(hlAddress),
+        guard let place, !["base", "arbitrum", "robinhood", "solana"].contains(place), let net = EVMNetwork.named(place), AddressCheck.isEVM(hlAddress),
               let units = try? await net.usdcBalance(hlAddress) else { return }
         let fresh = Holdings.dollar(place, contract: net.usdc, amount: Decimal(units) / 1_000_000,
                                     icon: otherTokens.first { $0.chain == place && $0.contract == net.usdc }?.icon)

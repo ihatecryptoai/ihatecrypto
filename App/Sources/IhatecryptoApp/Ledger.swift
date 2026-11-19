@@ -118,7 +118,7 @@ extension Workspace {
     /// (which shows its address), sent to Hyperliquid. Afterwards orders, stops, trailing and closes go without the
     /// device; withdrawals and transfers are still signed on it.
     func enableLedgerAgent() async {
-        guard ledgerActive, let wallet = signerWallet, isEVMAddress(wallet.evm), let account = LedgerAccount.saved else {
+        guard ledgerActive, let wallet = signerWallet, AddressCheck.isEVM(wallet.evm), let account = LedgerAccount.saved else {
             reply("Switch to your Ledger first (“use my Ledger”): the trading key belongs to its Hyperliquid account.")
             return
         }

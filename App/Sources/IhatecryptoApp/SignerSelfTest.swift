@@ -118,7 +118,7 @@ enum SignerSelfTest {
 
             // EVM transactions from sites: an exact approve to an approved spender signs exactly like our own builder; to a
             // spender nobody approved, or unlimited, it does not.
-            let arbitrumUSDC = "0xaf88d065e77c8cC2239327C5EDb3A432268e5831"
+            let arbitrumUSDC = EVMUSDC.arbitrum
             let word = { (hex: String) in Data(hex: String(repeating: "0", count: 64 - hex.count) + hex)! }
             let exact = Data(hex: "095ea7b3")! + word(String(repeating: "5c", count: 20)) + word("f4240")
             check(try await signer.send(.signEVMTransaction(chainId: 42161, nonce: 0, maxPriorityFee: 1, maxFee: 20_000_000, gasLimit: 60_000,

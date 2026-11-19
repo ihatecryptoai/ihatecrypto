@@ -354,25 +354,25 @@ struct PlaceDetailBoard: View {
     }
     private var link: URL? {
         switch place {
-        case "solana": isSolanaAddress(ws.solanaAddress) ? URL(string: "https://solscan.io/account/\(ws.solanaAddress)") : nil
-        case "hyperliquid": isEVMAddress(ws.hlAddress) ? URL(string: "https://app.hyperliquid.xyz/explorer/address/\(ws.hlAddress)") : nil
+        case "solana": AddressCheck.isSolana(ws.solanaAddress) ? URL(string: "https://solscan.io/account/\(ws.solanaAddress)") : nil
+        case "hyperliquid": AddressCheck.isEVM(ws.hlAddress) ? URL(string: "https://app.hyperliquid.xyz/explorer/address/\(ws.hlAddress)") : nil
         case "jupiter": URL(string: "https://jup.ag/lend/earn")
         case "kamino": URL(string: "https://app.kamino.finance")
         case "near": ws.nearAddress.flatMap { URL(string: "https://nearblocks.io/address/\($0)") }
-        case "robinhood": isEVMAddress(ws.hlAddress) ? URL(string: "https://robinhoodchain.blockscout.com/address/\(ws.hlAddress)") : nil
+        case "robinhood": AddressCheck.isEVM(ws.hlAddress) ? URL(string: "https://robinhoodchain.blockscout.com/address/\(ws.hlAddress)") : nil
         case "morpho": URL(string: "https://app.morpho.org/base/vault/\(MorphoVault.gauntletUSDCPrime)")
-        case "arbitrum": isEVMAddress(ws.hlAddress) ? URL(string: "https://arbiscan.io/address/\(ws.hlAddress)") : nil
-        default: isEVMAddress(ws.hlAddress) ? URL(string: "https://basescan.org/address/\(ws.hlAddress)") : nil
+        case "arbitrum": AddressCheck.isEVM(ws.hlAddress) ? URL(string: "https://arbiscan.io/address/\(ws.hlAddress)") : nil
+        default: AddressCheck.isEVM(ws.hlAddress) ? URL(string: "https://basescan.org/address/\(ws.hlAddress)") : nil
         }
     }
 
     @ViewBuilder private var content: some View {
         switch place {
         case "solana":
-            if isSolanaAddress(ws.solanaAddress) { addressRow(ws.solanaAddress) }
+            if AddressCheck.isSolana(ws.solanaAddress) { addressRow(ws.solanaAddress) }
             networkRows(.solana)
         case "hyperliquid":
-            if isEVMAddress(ws.hlAddress) { addressRow(ws.hlAddress) }
+            if AddressCheck.isEVM(ws.hlAddress) { addressRow(ws.hlAddress) }
             row("hype", "Account value", ws.hl.map { Fmt.usd($0.accountValue) } ?? "—", masked("free to withdraw \(ws.hl.map { Fmt.usd($0.withdrawable) } ?? "—")"))
             ForEach(ws.dexBalances.keys.sorted(), id: \.self) { dex in
                 row("hype", "\(dex) exchange (stocks, commodities)", Fmt.usd(ws.dexBalances[dex]?.accountValue ?? 0), masked("free \(Fmt.usd(ws.dexBalances[dex]?.withdrawable ?? 0))"))
@@ -390,7 +390,7 @@ struct PlaceDetailBoard: View {
                   : ws.ledgerActive ? "Trading key off: every order asks for the Ledger's buttons" : "Trading key paused: every order asks for \(Presence.name)",
                   systemImage: ws.agentActive ? "key.horizontal.fill" : "lock").font(.ui(10)).foregroundStyle(.secondary)
         case "robinhood":
-            if isEVMAddress(ws.hlAddress) { addressRow(ws.hlAddress) }
+            if AddressCheck.isEVM(ws.hlAddress) { addressRow(ws.hlAddress) }
             ForEach(ws.robinhood?.stocks ?? []) { s in
                 Button { ws.openToken(s.address) } label: {
                     HStack(spacing: 10) {
@@ -417,7 +417,7 @@ struct PlaceDetailBoard: View {
             Text("The account is yours from the same phrase (m/44'/397'/0'). Selling NEAR back to USDC isn’t in ihatecrypto yet.")
                 .font(.ui(10)).foregroundStyle(.secondary)
         case "morpho":
-            if isEVMAddress(ws.hlAddress) { addressRow(ws.hlAddress) }
+            if AddressCheck.isEVM(ws.hlAddress) { addressRow(ws.hlAddress) }
             row("morpho", "In the vault", "\(ws.base.map { Fmt.num($0.morpho) } ?? "—") USDC",
                 ws.morphoAPY.map { "≈ \(Fmt.num($0))% a year after the vault’s fee" } ?? "earning")
             Text("Your USDC is lent by Gauntlet’s curated Morpho markets; the vault shares are only ever credited to this wallet.")
@@ -434,10 +434,10 @@ struct PlaceDetailBoard: View {
                 Text("USDC rate now ≈ \(Fmt.num(rate.rounded(2, .plain)))% a year.").font(.ui(10)).foregroundStyle(.secondary)
             }
         case "base", "arbitrum":
-            if isEVMAddress(ws.hlAddress) { addressRow(ws.hlAddress) }
+            if AddressCheck.isEVM(ws.hlAddress) { addressRow(ws.hlAddress) }
             if let n = ModuleNetwork(rawValue: place) { networkRows(n) }
         default:
-            if isEVMAddress(ws.hlAddress) { addressRow(ws.hlAddress) }
+            if AddressCheck.isEVM(ws.hlAddress) { addressRow(ws.hlAddress) }
             row("aave", "Supplied", "\(ws.base.map { Fmt.num($0.aave) } ?? "—") USDC", ws.aaveAPY.map { "≈ \(Fmt.num($0.rounded(2, .plain)))% a year" } ?? "")
         }
     }

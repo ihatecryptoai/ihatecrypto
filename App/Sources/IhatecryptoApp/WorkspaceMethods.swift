@@ -98,9 +98,9 @@ extension Workspace {
         live.policy = policy
         live.openRisk = HyperliquidAccount.riskAtStops(positions: positions, orders: orders, spot: shortsCovered)
         live.spot = intent.isHedge ? spotHoldings.map { $0[intent.asset] ?? 0 } : nil
-        live.solanaAddressSet = isSolanaAddress(solanaAddress)
+        live.solanaAddressSet = AddressCheck.isSolana(solanaAddress)
         live.solanaUSDC = solana?.usdc
-        live.hlAddressSet = isEVMAddress(hlAddress)
+        live.hlAddressSet = AddressCheck.isEVM(hlAddress)
         // A HIP-3 market can use what is free on its own exchange as well as the main balance.
         live.hlWithdrawable = hl.map { $0.withdrawable + (market?.dex.flatMap { dexBalances[$0]?.withdrawable } ?? 0) }
         live.marketsLoaded = !markets.isEmpty

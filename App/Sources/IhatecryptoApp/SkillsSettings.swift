@@ -2,6 +2,7 @@ import AppKit
 import IhatecryptoCore
 import SwiftUI
 import UniformTypeIdentifiers
+import WalletCore
 
 /// The skills: the ones ihatecrypto comes with (Skill.builtIn) and those added from a file, each with a switch
 /// (Settings › Skills). Which are loaded on a canvas is the canvas's own (Workspace.activeSkills).
@@ -139,7 +140,7 @@ extension Workspace {
             let asked = l.arg.trimmingCharacters(in: .whitespaces)
             let me = asked.isEmpty || asked.lowercased() == "me"
             let address = me ? hlAddress : asked
-            guard isEVMAddress(address) else { return "trades takes a Hyperliquid account's 0x address, or me: «\(asked)» isn't one." }
+            guard AddressCheck.isEVM(address) else { return "trades takes a Hyperliquid account's 0x address, or me: «\(asked)» isn't one." }
             agentStep = say("Rebuilding the trades on Hyperliquid", "Восстанавливаю сделки на Hyperliquid")
             async let fills = TradeHistory.allFills(user: address)
             async let funding = TradeHistory.allFunding(user: address)

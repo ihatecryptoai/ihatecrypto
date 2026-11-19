@@ -64,18 +64,7 @@ nonisolated enum NodeNetwork: String, CaseIterable, Identifiable {
 nonisolated enum NodeStore {
     static let service = Bundle.main.bundleIdentifier.map { $0 + ".rpc" } ?? "app.ihatecrypto.rpc"
 
-    static func query(_ net: NodeNetwork) -> [String: Any] {
-        [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: net.rawValue]
-    }
-
-    static func load(_ net: NodeNetwork) -> URL? {
-        var q = query(net)
-        q[kSecReturnData as String] = true
-        q[kSecMatchLimit as String] = kSecMatchLimitOne
-        var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
-        return URL(string: String(decoding: data, as: UTF8.self))
-    }
+    static func load(_ net: NodeNetwork) -> URL? { secret(net.rawValue).flatMap(URL.init(string:)) }
 
     /// At launch: each saved node is the one its network asks first, and 1Click's partner key goes on its requests.
     static func activate() {
@@ -138,13 +127,7 @@ nonisolated enum NodeStore {
 
     /// Saves `url` for `net` (nil removes it) and puts it to use at once.
     static func save(_ url: URL?, for net: NodeNetwork) {
-        SecItemDelete(query(net) as CFDictionary)
-        if let url {
-            var q = query(net)
-            q[kSecValueData as String] = Data(url.absoluteString.utf8)
-            q[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-            SecItemAdd(q as CFDictionary, nil)
-        }
+        setSecret(net.rawValue, url?.absoluteString)
         net.use(url)
     }
 }

@@ -84,7 +84,7 @@ final class TopUpPage {
         case ("GET", root + "/onest.ttf"):
             return (200, "font/ttf", Bundle.main.url(forResource: "Onest", withExtension: "ttf").flatMap { try? Data(contentsOf: $0) } ?? Data())
         case ("POST", root + "/solana"):
-            guard order.network.chainId == nil, let from = body?["from"] as? String, isSolanaAddress(from) else { return text(400, "No Solana account") }
+            guard order.network.chainId == nil, let from = body?["from"] as? String, AddressCheck.isSolana(from) else { return text(400, "No Solana account") }
             // The page's amount («Send more» picks a new one); the recipient is always this order's.
             guard let units = (body?["units"] as? String).flatMap(UInt64.init), units > 0 else { return text(400, "No amount to send") }
             do {
@@ -100,7 +100,7 @@ final class TopUpPage {
         case ("POST", root + "/balance"):
             // The order's coin at the sending account and at this wallet, for «Send more»'s now → after.
             guard let from = body?["from"] as? String,
-                  order.network.chainId == nil ? isSolanaAddress(from) : AddressCheck.isEVM(from) else { return text(400, "No account") }
+                  order.network.chainId == nil ? AddressCheck.isSolana(from) : AddressCheck.isEVM(from) else { return text(400, "No account") }
             async let mine = ReceiveBoard.balances(order)
             async let theirs = ReceiveBoard.balances(TopUpOrder(network: order.network, coin: order.coin, amount: nil, recipient: from))
             let out = ["to": await mine[order.symbol], "from": await theirs[order.symbol]].compactMapValues { $0.map { "\($0)" } }

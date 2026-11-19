@@ -47,7 +47,7 @@ extension Workspace {
         // Not waited for: a spammed address takes many pages, and the balances above shouldn't sit behind it.
         if !holdingsLoading { Task { await loadHoldings() } }
         if delegatesReadFor != hlAddress.lowercased(), !foreignDelegates.isEmpty { foreignDelegates = [:] }   // the last wallet's
-        if isEVMAddress(hlAddress), delegatesReadFor != hlAddress.lowercased() || delegatesUnread { Task { await readDelegations() } }
+        if AddressCheck.isEVM(hlAddress), delegatesReadFor != hlAddress.lowercased() || delegatesUnread { Task { await readDelegations() } }
         if let w = previewWallet {
             Task {
                 let open = await executor(w).resolveTransit()
@@ -95,7 +95,7 @@ extension Workspace {
     func loadHoldings() async {
         holdingsLoading = true
         defer { holdingsLoading = false }
-        let me = hlAddress, nearAccount = nearAddress, evm = isEVMAddress(hlAddress)
+        let me = hlAddress, nearAccount = nearAddress, evm = AddressCheck.isEVM(hlAddress)
         // Aave's aUSDC and Morpho's vault shares off Base are read as lending positions, not as tokens.
         async let lending: Void = loadLending()
         async let protocols: Void = loadProtocols()
@@ -133,7 +133,7 @@ extension Workspace {
 
     /// Base balances at our EVM address and Aave's rate; quiet on errors (the rest of the portfolio still shows).
     func loadBase() async {
-        guard isEVMAddress(hlAddress) else { return }
+        guard AddressCheck.isEVM(hlAddress) else { return }
         let rpc = EVMRPC.base, me = hlAddress
         async let usdc = rpc.tokenBalance(EVMRPC.baseUSDC, owner: me)
         async let supplied = rpc.tokenBalance(AaveV3.baseAUSDC, owner: me)
@@ -177,7 +177,7 @@ extension Workspace {
     }
 
     func loadSolana() async {
-        guard isSolanaAddress(solanaAddress) else {
+        guard AddressCheck.isSolana(solanaAddress) else {
             solana = nil
             solanaError = solanaAddress.isEmpty ? nil : "Check the Solana address format."
             return
@@ -257,7 +257,7 @@ extension Workspace {
     }
 
     func loadHL() async {
-        guard isEVMAddress(hlAddress) else {
+        guard AddressCheck.isEVM(hlAddress) else {
             hl = nil
             hlError = hlAddress.isEmpty ? nil : "Check the address format: 0x and 40 hex characters."
             return

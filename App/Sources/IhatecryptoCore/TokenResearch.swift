@@ -193,7 +193,7 @@ public enum TokenResearch {
 
     /// DexScreener: where it trades and its deepest pool, with that pool's last 30 days (the chart on the token's card).
     static func dex(_ address: String) async -> String? {
-        guard let data = try? await get("https://api.dexscreener.com/latest/dex/tokens/\(address)"),
+        guard let data = try? await get(DexScreener.tokens(address).absoluteString),
               let facts = dexFacts(data, address: address) else { return nil }
         guard let top = TokenLookup.parse(data, address: address).first, let m = TokenMarket.parse(data, address: address, chain: top.chain),
               let points = try? await TokenMarket.history(chain: top.chain, pool: m.pool, range: .month),

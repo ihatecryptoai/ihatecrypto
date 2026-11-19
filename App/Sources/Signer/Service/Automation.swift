@@ -15,7 +15,7 @@ enum Automation {
     static let solanaDollars: [String: Int] = [SolanaMint.usdc: 6, SolanaMint.usdt: 6]
     /// Programs a task's Solana move may call without the person: fees, accounts, transfers, Jupiter's swaps and fills.
     static let solanaPrograms: Set<String> = [SolanaProgram.computeBudget, SolanaProgram.system,
-                                              SPL.tokenProgram, SPL.token2022Program, "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",
+                                              SPL.tokenProgram, SPL.token2022Program, SPL.associatedTokenProgram,
                                               SolanaGuard.jupiterSwap, SolanaGuard.jupiterZ]
 
     /// What `request` spends in dollars, already taken from the budget — after the person was asked about whatever the

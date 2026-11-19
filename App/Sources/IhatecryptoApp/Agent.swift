@@ -7,6 +7,7 @@ import JupiterSwap
 import SwiftUI
 import TradeExecution
 import TxGuard
+import WalletCore
 
 /// The ways to go on offered with a reply: cards under it in the chat (`Workspace.offerCards`). A card runs its English
 /// command through the same parsers, checks and confirmations as a typed one; an answer to the model's question (no
@@ -320,7 +321,7 @@ extension Workspace {
         case let tool where AgentReads.tools.contains(tool):
             let host = tool == "fetch" ? URL(string: l.arg.components(separatedBy: " ")[0])?.host() : nil
             agentStep = host.map { say("Reading \($0)", "Читаю \($0)") } ?? say("Reading the chain", "Читаю блокчейн")
-            return await AgentReads.answer(tool, l.arg, me: .init(evm: isEVMAddress(hlAddress) ? hlAddress : nil, solana: solanaAddress.isEmpty ? nil : solanaAddress))
+            return await AgentReads.answer(tool, l.arg, me: .init(evm: AddressCheck.isEVM(hlAddress) ? hlAddress : nil, solana: solanaAddress.isEmpty ? nil : solanaAddress))
         default:
             return "There is no «\(l.tool)» lookup. Lookups: portfolio, market <ASSET>, token <ADDRESS or NAME>, rates <USDC|SOL>, gas [<NETWORK>], movers, services <WORDS>, service <ID>, skill <ID>, trades <ADDRESS|me>, journal, study, call, rpc, hl, fetch."
         }

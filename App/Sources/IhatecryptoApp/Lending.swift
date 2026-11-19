@@ -3,6 +3,7 @@ import Foundation
 import IhatecryptoCore
 import SwiftUI
 import TradeExecution
+import WalletCore
 
 /// USDC in an Aave market or a Morpho vault off Base (Base's own are in `Workspace.base`).
 struct LendingPosition: Equatable, Identifiable {
@@ -22,7 +23,7 @@ extension Workspace {
     /// Aave's aUSDC and Morpho's vault value on Arbitrum, Polygon and Ethereum, read at once. A place that doesn't
     /// answer keeps its last reading instead of dropping out of the total.
     func loadLending() async {
-        guard isEVMAddress(hlAddress) else { return }
+        guard AddressCheck.isEVM(hlAddress) else { return }
         let me = hlAddress
         let read = await withTaskGroup(of: (String, LendingPosition?).self) { group in
             for m in AaveV3.markets where m.chain != "base" {

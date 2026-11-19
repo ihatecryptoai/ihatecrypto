@@ -116,7 +116,7 @@ extension Workspace {
         if !solanaAddress.isEmpty { add("sol", solanaAddress) }
         if let evm = previewWallet?.evm { add("base", evm) }
         for e in addressBook where confirmedAddresses.contains(where: { $0.address == e.address }) {
-            if e.network == .solana { add("sol", e.address) } else if isEVMAddress(e.address) { add("base", e.address) }
+            if e.network == .solana { add("sol", e.address) } else if AddressCheck.isEVM(e.address) { add("base", e.address) }
         }
         return list
     }
@@ -320,7 +320,7 @@ extension Workspace {
             throw ExecutionError("There's no “\(name)” in Addresses.")
         }
         if entry.network == .solana { return (entry.name, entry.label, "sol", entry.address) }
-        if entry.network.rawValue == "base", isEVMAddress(entry.address) { return (entry.name, entry.label, "base", entry.address.lowercased()) }
+        if entry.network.rawValue == "base", AddressCheck.isEVM(entry.address) { return (entry.name, entry.label, "base", entry.address.lowercased()) }
         throw ExecutionError("The agent wallet pays a saved Solana or Base address; “\(entry.name)” is on \(entry.network.title).")
     }
 

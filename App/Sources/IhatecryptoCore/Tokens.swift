@@ -32,7 +32,7 @@ public enum TokenLookup {
 
     public static func lookup(_ address: String) async throws -> [Info] {
         // A card waits on this (Workspace.favoriteCard): a few seconds, not URLSession's minute.
-        let (data, _) = try await URLSession.shared.data(for: URLRequest(url: URL(string: "https://api.dexscreener.com/latest/dex/tokens/\(address)")!, timeoutInterval: 8))
+        let (data, _) = try await URLSession.shared.data(for: URLRequest(url: DexScreener.tokens(address), timeoutInterval: 8))
         return parse(data, address: address)
     }
 
@@ -95,7 +95,7 @@ public enum TokenMarket {
     }
 
     public static func info(_ address: String, chain: String) async throws -> Info? {
-        let (data, _) = try await URLSession.shared.data(from: URL(string: "https://api.dexscreener.com/latest/dex/tokens/\(address)")!)
+        let (data, _) = try await URLSession.shared.data(from: DexScreener.tokens(address))
         return parse(data, address: address, chain: chain)
     }
 
@@ -187,4 +187,10 @@ public enum TokenCommand: Equatable, Sendable {
     public static func addsFavorite(_ command: String) -> Bool {
         if case .favorite? = parse(command) { true } else { false }
     }
+}
+
+/// DexScreener's public API.
+enum DexScreener {
+    /// Every pair DexScreener lists for a token address, on any chain.
+    static func tokens(_ address: String) -> URL { URL(string: "https://api.dexscreener.com/latest/dex/tokens/\(address)")! }
 }

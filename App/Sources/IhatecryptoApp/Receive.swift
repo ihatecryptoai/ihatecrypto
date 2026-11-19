@@ -107,8 +107,8 @@ struct ReceiveBoard: View {
 
     /// Solana, then the EVM networks as a search for money takes them (Ethereum last); a network off in Settings › Modules isn't offered.
     private var networks: [TopUpOrder.Network] {
-        (isSolanaAddress(ws.solanaAddress) && Modules.current.isOn(.solana) ? [.solana] : [])
-            + (isEVMAddress(ws.hlAddress) ? EVMNetwork.searched.map(TopUpOrder.Network.init) : [])
+        (AddressCheck.isSolana(ws.solanaAddress) && Modules.current.isOn(.solana) ? [.solana] : [])
+            + (AddressCheck.isEVM(ws.hlAddress) ? EVMNetwork.searched.map(TopUpOrder.Network.init) : [])
     }
 
     private var order: TopUpOrder {

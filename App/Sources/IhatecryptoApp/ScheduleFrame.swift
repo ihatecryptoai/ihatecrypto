@@ -348,7 +348,7 @@ extension Workspace {
 
     /// USDC (USDG on Robinhood Chain) at the one EVM address, on every network at once.
     private static func evmUSDC(_ address: String?) async -> [String: Decimal] {
-        guard let address, isEVMAddress(address) else { return [:] }
+        guard let address, AddressCheck.isEVM(address) else { return [:] }
         return await withTaskGroup(of: (String, Decimal?).self) { group in
             for n in EVMNetwork.all {
                 group.addTask { (n.key, (try? await n.usdcBalance(address)).map { Decimal($0) / 1_000_000 }) }
@@ -409,7 +409,7 @@ extension Workspace {
     /// fee (≈ 300k gas each: an approve and a swap or a deposit); after that a move buys its own gas with the USDC
     /// (topUpGas). 0 = enough; a network that didn't answer is missing.
     static func evmGasShort(_ address: String?, usdc: [String: Decimal]) async -> [String: Decimal] {
-        guard let address, isEVMAddress(address) else { return [:] }
+        guard let address, AddressCheck.isEVM(address) else { return [:] }
         let read = await withTaskGroup(of: (String, (held: Decimal, target: Decimal)?).self) { group in
             for n in EVMNetwork.all where n.feeToken == nil && (usdc[n.key] ?? 0) >= 1 {
                 group.addTask {

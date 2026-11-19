@@ -781,7 +781,7 @@ private struct BringStep: View {
         case .key: SignerClient.isAvailable && (try? ImportedKey.parse(key)) != nil
         case .ledger: true
         case .address:
-            (solana.isEmpty || isSolanaAddress(solana)) && (evm.isEmpty || isEVMAddress(evm)) && !(solana.isEmpty && evm.isEmpty)
+            (solana.isEmpty || AddressCheck.isSolana(solana)) && (evm.isEmpty || AddressCheck.isEVM(evm)) && !(solana.isEmpty && evm.isEmpty)
         }
     }
 
@@ -1000,9 +1000,9 @@ private struct NetworksStep: View {
     /// Whether the wallet (or a watched address) has an address there.
     private func hasAddress(_ n: ModuleNetwork) -> Bool {
         switch n {
-        case .solana: isSolanaAddress(ws.solanaAddress)
+        case .solana: AddressCheck.isSolana(ws.solanaAddress)
         case .near: ws.nearAddress != nil
-        default: isEVMAddress(ws.hlAddress)
+        default: AddressCheck.isEVM(ws.hlAddress)
         }
     }
 }

@@ -203,7 +203,7 @@ nonisolated struct XPCTradeSigner: TradeSigner {
 extension Workspace {
     /// Balances and previews work with any addresses; signing needs the key in the signing process.
     var previewWallet: TradeWallet? {
-        signerWallet ?? (isSolanaAddress(solanaAddress) && isEVMAddress(hlAddress) ? TradeWallet(solana: solanaAddress, evm: hlAddress) : nil)
+        signerWallet ?? (AddressCheck.isSolana(solanaAddress) && AddressCheck.isEVM(hlAddress) ? TradeWallet(solana: solanaAddress, evm: hlAddress) : nil)
     }
 
     var planIsReady: Bool {

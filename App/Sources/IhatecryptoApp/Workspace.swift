@@ -678,7 +678,7 @@ final class Workspace {
     /// wallet. Until then the screen shows the last full balance, never the sum of what came so far: after a wallet
     /// switch that read $0 for seconds, and the money looked gone.
     var balanceReady: Bool {
-        balancesLoaded && holdingsLoaded && (solana.map { !$0.unpriced } ?? !isSolanaAddress(solanaAddress)) && (hl != nil || !isEVMAddress(hlAddress))
+        balancesLoaded && holdingsLoaded && (solana.map { !$0.unpriced } ?? !AddressCheck.isSolana(solanaAddress)) && (hl != nil || !AddressCheck.isEVM(hlAddress))
             && (automationWallet == nil || automationBudget != nil)
     }
     /// Both wallets, the main one and Automation: the one balance the sidebar, the portfolio and the menu bar show.
@@ -1422,8 +1422,6 @@ final class Workspace {
 
 }
 
-func isSolanaAddress(_ s: String) -> Bool { AddressCheck.isSolana(s) }
-func isEVMAddress(_ s: String) -> Bool { AddressCheck.isEVM(s) }
 
 /// Credentials per provider, as JSON, in the login Keychain of this Mac only.
 nonisolated enum Keychain {

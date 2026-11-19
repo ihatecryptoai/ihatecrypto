@@ -38,7 +38,7 @@ struct CallReview {
 extension Workspace {
     func prepareContractCall(_ command: WalletCommand, note: String? = nil) async {
         guard case .contractCall(let c) = command, let net = EVMNetwork.named(c.network) else { return }
-        guard let me = signerWallet?.evm, isEVMAddress(me) else {
+        guard let me = signerWallet?.evm, AddressCheck.isEVM(me) else {
             reply(say("Contract calls need this wallet's EVM key in secure storage.", "Для вызова контракта нужен EVM-ключ этого кошелька в защищённом хранилище."), note: note)
             return
         }
