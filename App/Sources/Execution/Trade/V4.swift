@@ -81,16 +81,11 @@ extension Executor {
         return ABI.decimal(in: answer, word: 0)
     }
 
-    /// The pair's v4 pools from DexScreener (a v4 pair's address is its pool id), the deepest first; the first whose key
-    /// the PoolManager's Initialize event gives, hashes back to that id and has no hooks. One side is the network's dollar.
-    /// token-pairs lists a token's pools (30 at most); tokens/v1 gave only its one biggest pair, so a v4 pool showed only
-    /// when it was that (AI on Robinhood: 1 of 5 AI/USDG pools; Base's cbBTC/USDC v4 pools: none).
-    static func v4Pool(_ a: String, _ b: String, chainId: UInt64 = 4663) async -> UniswapV4.PoolKey? {
-        await v4Pools(a, b, chainId: chainId).first
-    }
-
-    /// The pair's v4 pools among its five deepest whose hooks may run (none, or vouched for: UniswapV4.allowsHooks), the
-    /// deepest first.
+    /// The pair's v4 pools from DexScreener (a v4 pair's address is its pool id) among its five deepest whose key the
+    /// PoolManager's Initialize event gives, hashes back to that id and whose hooks may run (none, or vouched for:
+    /// UniswapV4.allowsHooks), the deepest first. One side is the network's dollar. token-pairs lists a token's pools (30
+    /// at most); tokens/v1 gave only its one biggest pair, so a v4 pool showed only when it was that (AI on Robinhood: 1
+    /// of 5 AI/USDG pools; Base's cbBTC/USDC v4 pools: none).
     static func v4Pools(_ a: String, _ b: String, chainId: UInt64 = 4663) async -> [UniswapV4.PoolKey] {
         guard let net = EVMNetwork.of(chainId: chainId), UniswapV4.on(chainId) != nil else { return [] }
         let pair = Set([a.lowercased(), b.lowercased()])

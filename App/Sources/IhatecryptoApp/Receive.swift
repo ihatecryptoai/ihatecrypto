@@ -296,7 +296,7 @@ struct ReceiveBoard: View {
                         .padding(6).background(RoundedRectangle(cornerRadius: 12).fill(.white))
                         .overlay(alignment: .center) { TokenLogo(name: Self.logo(net), size: 28, round: true) }
                         .help(way == .exchange ? "Scan with the exchange's app" : "Scan with your phone's wallet")
-                        .accessibilityLabel(link != o.recipient && o.units != nil ? "QR code to top up \(o.amount ?? 0) \(o.symbol)" : "QR code of this wallet on \(net.title)")
+                        .accessibilityLabel(link != o.recipient && o.units != nil ? "QR code to top up \(Fmt.num(o.amount ?? 0, maxFraction: o.decimals)) \(o.symbol)" : "QR code of this wallet on \(net.title)")
                 }
                 VStack(alignment: .leading, spacing: 6) {
                     Text(title).font(.ui(13, .bold))
@@ -307,7 +307,7 @@ struct ReceiveBoard: View {
             switch way {
             case .browser:
                 Button { Task { await openPage(o) } } label: {
-                    Label(opening ? "Opening…" : browserNeeds(o) == nil ? "Top up \(o.amount ?? 0) \(o.symbol) from a browser wallet" : "Top up from a browser wallet",
+                    Label(opening ? "Opening…" : browserNeeds(o) == nil ? "Top up \(Fmt.num(o.amount ?? 0, maxFraction: o.decimals)) \(o.symbol) from a browser wallet" : "Top up from a browser wallet",
                           systemImage: "arrow.up.forward.app")
                         .font(.ui(13, .semibold)).frame(maxWidth: .infinity)
                 }
@@ -442,40 +442,6 @@ extension TopUpOrder.Network {
                   usdcDecimals: n.usdcDecimals, coin: n.feeToken == nil ? n.gasCoin : nil, explorer: n.explorer, rpc: n.rpc.url.absoluteString,
                   // A USDC transfer on Ethereum: ≈ 1¢ at 0.07 gwei (2026-10-15), ≈ 15¢ at 0.74 (2026-09-29); the rest stay under a cent.
                   cost: n.key == "ethereum" ? "fee 1–20¢ · lands in ~15 s" : "fee under 1¢ · lands in seconds")
-    }
-}
-
-struct ReceiveCard: View {
-    let logo: String
-    let network: String
-    let badge: String?
-    let address: String
-    let what: String
-    let tint: Color
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 14) {
-            if let qr = QR.image(address) {
-                Image(nsImage: qr).interpolation(.none).resizable().frame(width: 104, height: 104)
-                    .padding(6).background(RoundedRectangle(cornerRadius: 12).fill(.white))
-                    .overlay(alignment: .center) { TokenLogo(name: logo, size: 26, round: true) }
-                    .help("Scan with the exchange or wallet app")
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 6) {
-                    TokenLogo(name: logo, size: 20)
-                    Text(network).font(.ui(14, .bold))
-                    if let badge {
-                        Text(badge.uppercased()).font(.ui(9, .heavy)).foregroundStyle(Brand.onAccent)
-                            .padding(.horizontal, 6).padding(.vertical, 2).background(Capsule().fill(Brand.accent))
-                    }
-                }
-                Text(what).font(.ui(10)).fixedSize(horizontal: false, vertical: true)
-                AddressLines(address: address)
-            }
-        }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 18).fill(tint))
     }
 }
 

@@ -118,8 +118,6 @@ public struct EVMNetwork: Sendable {
 /// Aave v3 on any network ihatecrypto knows: USDC in and out. USDC missing there comes from Solana over Relay, with a little
 /// of the network's gas coin; a withdrawal goes back to Solana.
 extension Executor {
-    static var baseGasFloorForPlan: UInt64 { EVMNetwork.base.gasFloor }
-
     public func aave(deposit: Bool, usdc requested: Decimal?, market m: AaveV3.Market = AaveV3.base) async throws -> String {
         guard let net = EVMNetwork.named(m.chain) else { throw ExecutionError("ihatecrypto doesn't move money on \(m.chainName). Nothing was signed.") }
         let rpc = m.rpc
@@ -172,8 +170,6 @@ extension Executor {
         }
         return try await evmToSolana(net, usdc: Decimal(got) / 1_000_000)
     }
-
-    func ensureBase(usdc want: UInt64) async throws { try await ensureEVM(.base, usdc: want) }
 
     /// At least `want` USDC and some ETH for gas on the network: what is missing comes from Solana over Relay.
     /// `gas`: a floor and a top-up for calls heavier than a supply (a Morpho vault deposit is ≈ 450k gas);
@@ -393,7 +389,6 @@ extension Executor {
                                          expected: ["sender": me.lowercased(), "recipient": toSolana ? recipient : recipient.lowercased()], subject: "Relay quote")
         guard binding.ok else { throw GuardStop(binding.problems.joined(separator: " ")) }
         let now = UInt64(Date().timeIntervalSince1970), units = "\(net.raw(amount))"
-        func hex(_ s: EVMSignature) -> String { "0x" + s.r.hex + s.s.hex + String(format: "%02x", s.v) }
         let known = Permit3009.tokens["\(net.rpc.chainId):\(net.usdc)"]
         // Relay's v3.2 proxy: the MulticallAuthorization the signer checks and signs with the EIP-3009 item it binds; else v3's
         // single EIP-3009 item. Each is held to what this wallet asked for before anything is signed.
@@ -427,8 +422,8 @@ extension Executor {
             let signatures = try await SignerCap.$current.withValue(cap) { try await signer.signRelayMulticallPermit(v32) }
             try journal.append(.init(chain: "relay", id: quote.requestId, kind: .signed, note: "\(net.name) USDC→\(there) \(show(amount)) by signature (v3.2)"))
             // Relay takes the MulticallAuthorization first; the EIP-3009 one before it is refused.
-            try await Relay.postSignature(endpoint: m.endpoint, body: m.body, signature: hex(signatures[0]))
-            try await Relay.postPermit(m.permit, signature: hex(signatures[1]))
+            try await Relay.postSignature(endpoint: m.endpoint, body: m.body, signature: signatures[0].hex)
+            try await Relay.postPermit(m.permit, signature: signatures[1].hex)
         }
         report("Signed: Relay takes \(show(amount)) USDC on \(net.name) by signature and pays the gas there; ≈ \(Fmt.num(arriving, maxFraction: 6)) \(stable) to \(there).")
         return try await relayArrival(quote.requestId, link: "https://relay.link/transaction/\(quote.requestId)", from: net, to: dest, hyperliquid: hyperliquid,

@@ -3,6 +3,8 @@
 # Wrangler's local cache (Cloudflare account id) and Python bytecode from Tools/
 .wrangler/
 __pycache__/
+# Browser-automation snapshots and console logs (Playwright MCP) from checking the site
+.playwright-mcp/
 .swiftpm/
 DerivedData/
 *.xcodeproj/

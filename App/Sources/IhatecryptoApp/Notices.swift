@@ -102,7 +102,7 @@ enum Notice: String, CaseIterable {
 
     /// Sounds/, drawn by App/Tools/make-sounds.py: a coin when money arrived or moved, a chime when something wants a
     /// look, a low knock when a move failed. A changed sound gets a new name: macOS keeps playing the old one otherwise.
-    func sound(failed: Bool = false) -> UNNotificationSound {
+    nonisolated func sound(failed: Bool = false) -> UNNotificationSound {
         let name = failed ? "knock-1.caf" : [.incoming, .orders, .moves, .hlp].contains(self) ? "coin-1.caf" : "chime-1.caf"
         return UNNotificationSound(named: UNNotificationSoundName(name))
     }

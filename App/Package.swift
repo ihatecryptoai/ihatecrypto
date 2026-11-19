@@ -21,7 +21,7 @@ let package = Package(
         // (verify-release.sh) would follow it (the 2026-11-13 review). Sparkle's binary comes by the checksum in its
         // Package.swift at that revision. A new version: its tag's commit here and in Xcode/project.yml.
         // libsecp256k1 from Bitcoin Core: secp256k1 keys and recoverable ECDSA for EVM and Hyperliquid signatures.
-        .package(url: "https://github.com/21-DOT-DEV/swift-secp256k1", revision: "bcd6dd8e615ce243eab7097f213c8c4b39305a2e"),  // 0.24.0
+        .package(url: "https://github.com/21-DOT-DEV/swift-secp256k1", revision: "ba04e9db3567bf345af7334b8e9be5727a73cc42"),  // 0.25.1
         // Updates for the copy from the site (Updater.swift). Declared here too, so `swift build` and the Xcode
         // project resolve the same packages and stop rewriting Package.resolved over each other.
         .package(url: "https://github.com/sparkle-project/Sparkle", revision: "ab7d71291238df6e0492143b120c9b696a35f603"),  // 2.10.1
@@ -94,8 +94,9 @@ let package = Package(
             dependencies: ["IhatecryptoCore", "LLMCore", "LLMCatalog", "LLMClaudeCode", "LLMNearAI", "AgentAPIKit", "HelperAPI", "WalletCore", "TxGuard", "GuardJev", "SignerAPI", "HyperliquidSigning", "SolanaChain",
                            "TradeExecution", "ExecutionCore", "DeFiJupiterLend", "JupiterSwap", "EVMChain", "DeFiKamino", "DeFiYields", "Ledger",
                            .product(name: "Sparkle", package: "Sparkle")],
-            // Logos, sounds and the stories are bundled by the Xcode project; `swift run` shows lettered circles instead.
-            exclude: ["Logos", "Sounds", "WhatsNew"],
+            // Fonts, logos, sounds and the stories are bundled by the Xcode project; `swift run` shows the system font and lettered
+            // circles instead.
+            exclude: ["Fonts", "Logos", "Sounds", "WhatsNew"],
             // The local debug API (DebugAPI.swift) is in `swift run` and the copies build-app.sh makes, never in a release.
             swiftSettings: [.defaultIsolation(MainActor.self), .define("DEBUG_API")]
         ),

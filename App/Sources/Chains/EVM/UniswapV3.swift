@@ -5,7 +5,6 @@ import WalletCore
 /// Arbitrum are the canonical deployments, checked on-chain 2026-09-29, Ethereum and Polygon 2026-10-01 (router and
 /// quoter report the v3 factory 0x1F98…F984 and their WETH9: WETH on Ethereum, WPOL on Polygon, which prices its gas too).
 public enum UniswapV3 {
-    public static let robinhoodFactory = "0x1f7d7550b1b028f7571e69a784071f0205fd2efa"
     public static let robinhoodQuoter = "0x33e885ed0ec9bf04ecfb19341582aadcb4c8a9e7"
     public static let robinhoodRouter = "0xcaf681a66d020601342297493863e78c959e5cb2"
     /// Pool fees to try, in hundredths of a basis point: 0.05%, 0.3%, 1%, 0.01%.

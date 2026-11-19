@@ -8,7 +8,6 @@ import WalletCore
 /// references/contract-addresses, the same on Ethereum, Arbitrum, Base and Polygon; checked on-chain 2026-10-06).
 public enum CCTP {
     public static let tokenMessenger = "0x28b5a0e9c621a5badaa536219b3a228c8168cf5d"
-    public static let messageTransmitter = "0x81d40f21f12a8f0e3252bccb954d722d4c464b64"
     public static let iris = "https://iris-api.circle.com"
     /// «cctp-forward», version 0, no more data: Circle mints on the destination.
     public static let forwardHook = Data(hex: "636374702d666f72776172640000000000000000000000000000000000000000")!

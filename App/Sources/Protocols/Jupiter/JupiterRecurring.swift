@@ -8,8 +8,6 @@ import WalletCore
 /// in a custodial vault and needs Jupiter's co-signature, which the guard rightly refuses — so it isn't used.
 public enum JupiterRecurring {
     static let base = "https://api.jup.ag/recurring/v1"
-    public static let minTotalUSD: Decimal = 100
-    public static let minOrderUSD: Decimal = 50
 
     public struct Order: Sendable, Equatable {
         public let key: String

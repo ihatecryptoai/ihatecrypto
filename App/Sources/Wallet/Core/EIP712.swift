@@ -82,6 +82,9 @@ public struct EVMSignature: Sendable, Equatable, Codable {
     public let v: Int
 
     public init(r: Data, s: Data, v: Int) { (self.r, self.s, self.v) = (r, s, v) }
+
+    /// «0x» + r + s + v: the 65 bytes as hex, the way wallets and Relay pass a signature.
+    public var hex: String { "0x" + r.hex + s.hex + String(format: "%02x", v) }
 }
 
 public enum EVMSigner {
@@ -90,7 +93,7 @@ public enum EVMSigner {
     public static func sign(digest: Data, privateKey: Data) throws -> EVMSignature {
         guard digest.count == 32 else { throw WalletError("Only a 32-byte hash can be signed.") }
         let key = try P256K.Recovery.PrivateKey(dataRepresentation: privateKey)
-        let compact = key.signature(for: HashDigest(Array(digest))).compactRepresentation
+        let compact = try key.signature(for: HashDigest(Array(digest))).compactRepresentation
         return EVMSignature(r: compact.signature.prefix(32), s: compact.signature.suffix(32), v: Int(compact.recoveryId) + 27)
     }
 
@@ -99,9 +102,9 @@ public enum EVMSigner {
         guard digest.count == 32, signature.r.count == 32, signature.s.count == 32, [27, 28].contains(signature.v) else {
             throw WalletError("Not a signature over a 32-byte hash.")
         }
-        // libsecp256k1 itself, not P256K.Recovery.PublicKey: that one stops the app (fatalError) on a signature that
-        // recovers no key, and these bytes come from a device or a co-signer. Parsing refuses r or s ≥ n, recovery
-        // refuses r or s of 0, an r that is no point's x, and a key at infinity.
+        // libsecp256k1 itself: P256K.Recovery.PublicKey stopped the app (fatalError) on a signature that recovers no key
+        // before 0.25, and these bytes come from a device or a co-signer. Parsing refuses r or s ≥ n, recovery refuses r
+        // or s of 0, an r that is no point's x, and a key at infinity.
         let context = P256K.Context.rawRepresentation
         var recoverable = secp256k1_ecdsa_recoverable_signature()
         var key = secp256k1_pubkey()

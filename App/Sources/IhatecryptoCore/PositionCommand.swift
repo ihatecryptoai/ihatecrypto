@@ -1034,15 +1034,18 @@ extension WalletCommand {
         max(2, min(10, NSDecimalNumber(decimal: (usdc / 50).rounded(0, .down)).intValue))
     }
 
-    /// Jupiter's least DCA, in USDC.
+    /// Jupiter's least DCA, in USDC: in all, and a swap.
     public static let jupiterDCAMinimum: Decimal = 100
+    static let jupiterDCASwapMinimum: Decimal = 50
 
     /// Jupiter's own minimums for its DCA, said before a card: nil when the order can be placed.
     public static func jupiterDCAProblem(usdc: Decimal, orders: Int) -> String? {
-        if usdc < jupiterDCAMinimum { return "Jupiter's DCA takes at least 100 USDC in all, 50 a swap: \(Fmt.num(usdc)) USDC is too little." }
+        let total = Fmt.num(jupiterDCAMinimum), each = Fmt.num(jupiterDCASwapMinimum)
+        if usdc < jupiterDCAMinimum { return "Jupiter's DCA takes at least \(total) USDC in all, \(each) a swap: \(Fmt.num(usdc)) USDC is too little." }
         if orders < 2 { return "Jupiter's DCA needs at least 2 swaps." }
-        if usdc / Decimal(orders) < 50 {
-            return "Jupiter's DCA buys at least 50 USDC a swap: \(Fmt.num(usdc)) USDC makes \(NSDecimalNumber(decimal: (usdc / 50).rounded(0, .down)).intValue) swaps at most."
+        if usdc / Decimal(orders) < jupiterDCASwapMinimum {
+            let most = NSDecimalNumber(decimal: (usdc / jupiterDCASwapMinimum).rounded(0, .down)).intValue
+            return "Jupiter's DCA buys at least \(each) USDC a swap: \(Fmt.num(usdc)) USDC makes \(most) swaps at most."
         }
         return nil
     }

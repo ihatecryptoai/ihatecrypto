@@ -116,19 +116,19 @@ enum OllamaInstaller {
     /// waiting to be dragged into Applications (the sandbox).
     static func install(step: @escaping @MainActor (String) -> Void) async throws -> Bool {
         if viaBrew, let brew, !Helper.sandboxed {
-            await step("Updating Ollama with Homebrew…")
+            step("Updating Ollama with Homebrew…")
             try await run(brew, ["upgrade", "ollama"])
-            await step("Starting Ollama…")
+            step("Starting Ollama…")
             try await run(brew, ["services", "restart", "ollama"])
             return true
         }
-        await step("Downloading Ollama (≈ 200 MB)…")
+        step("Downloading Ollama (≈ 200 MB)…")
         let (zip, _) = try await URLSession.shared.download(from: URL(string: "https://github.com/ollama/ollama/releases/latest/download/Ollama-darwin.zip")!)
         let folder = FileManager.default.temporaryDirectory.appending(path: "ollama-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: folder); try? FileManager.default.removeItem(at: zip) }
         try await run("/usr/bin/ditto", ["-x", "-k", zip.path, folder.path])
         let app = folder.appending(path: "Ollama.app")
-        await step("Checking Ollama's signature…")
+        step("Checking Ollama's signature…")
         try verify(app)
         if Helper.sandboxed {
             let target = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0].resolvingSymlinksInPath().appending(path: "Ollama.app")
@@ -146,7 +146,7 @@ enum OllamaInstaller {
         try? FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
         if FileManager.default.fileExists(atPath: target.path) { _ = try FileManager.default.replaceItemAt(target, withItemAt: app) }
         else { try FileManager.default.moveItem(at: app, to: target) }
-        await step("Starting Ollama…")
+        step("Starting Ollama…")
         _ = try await NSWorkspace.shared.openApplication(at: target, configuration: .init())
         return true
     }

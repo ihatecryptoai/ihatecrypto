@@ -133,10 +133,10 @@ struct MessageRow: View {
             let face = ws.tokenFace(m.ticker)
             let chip = ComposerField.chipImage(face.label ?? m.ticker.uppercased(), picture: ComposerField.picture(m.ticker, icon: face.icon),
                                                appearance: appearance)
-            out = out + Text(padded[at..<m.range.lowerBound]) + Text(Image(nsImage: chip)).baselineOffset(ComposerField.chipDrop)
+            out = Text("\(out)\(Text(padded[at..<m.range.lowerBound]))\(Text(Image(nsImage: chip)).baselineOffset(ComposerField.chipDrop))")
             at = m.range.upperBound
         }
-        return out + Text(padded[at...].dropLast())
+        return Text("\(out)\(Text(padded[at...].dropLast()))")
     }
 }
 

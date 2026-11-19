@@ -650,9 +650,6 @@ final class Workspace {
     /// The position the plan card shows: the plan's asset if open, otherwise the first one.
     var position: HyperliquidAccount.Position? { positions.first { $0.coin == intent.asset } ?? positions.first }
 
-    /// For the «Расписание» tab: regular purchases and positions the guardian watches.
-    var scheduledCount: Int { schedules.count + exitRules.count }
-
     /// «0,369 по 93,417 · стоп 96,033 · тейк 90,801 и 88,186»: size, entry and the exchange's trigger orders.
     func positionSummary(_ p: HyperliquidAccount.Position) -> String {
         let triggers = orders.filter { $0.coin == p.coin && $0.isTrigger }
@@ -1667,12 +1664,13 @@ final class Workspace {
         var check: (@Sendable (String) async -> String?)?
         if jevScreening { check = secondReading }
         let routeMarkets = markets.isEmpty ? nil : Set(markets.keys), checker = check
+        let draft: @Sendable (String) -> Void = { [weak self] words in Task { @MainActor in self?.showDraft(words) } }
         for _ in 0..<2 where reading == nil && !stopRequested {
             do {
                 // Before the markets load a trade can't be checked: the model's command goes through as it is.
                 reading = try await modelCall {
                     try await ChatRouter.route(text, context: context, client: client, model: model, markets: routeMarkets, lookup: lookup, check: checker,
-                                               draft: { [weak self] words in Task { @MainActor in self?.showDraft(words) } })
+                                               draft: draft)
                 }
             } catch {
                 if stopRequested { break }

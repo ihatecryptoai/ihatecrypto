@@ -1,5 +1,5 @@
 {
-  "originHash" : "6b43eda6c6f4e08694b2f4ceeff75641567761a3a83f39cb72be067cdb30b2e3",
+  "originHash" : "9f9904af8aab5b9c88598e94b126bad7fa0cdeac83eb81c87f963a5119cbd054",
   "pins" : [
     {
       "identity" : "sparkle",
@@ -14,7 +14,7 @@
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/21-DOT-DEV/swift-secp256k1",
       "state" : {
-        "revision" : "bcd6dd8e615ce243eab7097f213c8c4b39305a2e"
+        "revision" : "ba04e9db3567bf345af7334b8e9be5727a73cc42"
       }
     }
   ],

@@ -465,7 +465,7 @@ final class DebugAPI {
             "outcome": canvas?.outcome.map { $0.ok ? "executed" : "failed" } ?? NSNull(),
             "pending": ws.pendingText ?? NSNull(),
             // Jev's reading of the plan against the chat, or why there is none.
-            "jev": ws.planReview.map { ["label": $0.label, "concern": $0.concern, "text": $0.text] as [String: Any] } ?? ws.jevNote ?? NSNull(),
+            "jev": ws.planReview.map { ["label": $0.label, "concern": $0.concern, "text": $0.text] as Any } ?? ws.jevNote.map { $0 as Any } ?? NSNull(),
             "checklist": ws.planChecklist,
             // Jev reads the chat (Settings › Second check, with OpenRouter connected): uitest skips what needs it otherwise.
             "secondCheck": ws.jevScreening && ws.jevKey != nil,
@@ -635,7 +635,7 @@ enum DebugAPI {}
 
 extension DebugAPI {
     /// One HTTP/1.1 request, once its headers and body have all arrived; nil while they haven't.
-    struct Request: Sendable {
+    nonisolated struct Request: Sendable {
         let method: String
         let path: String
         let headers: [String: String]

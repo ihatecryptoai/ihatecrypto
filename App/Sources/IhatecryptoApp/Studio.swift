@@ -12,7 +12,7 @@ import WalletCore
 // «Студия» (R4 on the design canvas), ihatecrypto's only layout: the wallet rail on the left, the portfolio and the plan on
 // one canvas, the chat floating on top of it.
 
-extension Color {
+nonisolated extension Color {
     /// One color for light and one for dark appearance.
     init(light: UInt32, dark: UInt32, lightAlpha: CGFloat = 1, darkAlpha: CGFloat = 1) {
         self.init(nsColor: NSColor(name: nil) { appearance in
@@ -53,7 +53,7 @@ enum BrandFonts {
 /// The brand's one color, orange, is for the chrome: the canvas keeps each chain's and protocol's own colors.
 enum Brand {
     /// Fills: the primary button, the send button, the logo coin. Text on it is `onAccent`.
-    static let accent = Color(hex: 0xFF7A2F)
+    nonisolated static let accent = Color(hex: 0xFF7A2F)
     /// The accent as text or an icon on the window's background, dark enough to read in light mode.
     static let accentInk = Color(light: 0xB8480C, dark: 0xFF9A5C)
     /// Text and glyphs on an accent fill.
@@ -72,15 +72,10 @@ enum Brand {
     static let solanaTint = Color(light: 0xF4ECFF, dark: 0x2A2140)
     static let solanaInk = Color(light: 0x5B3AA8, dark: 0xC9B3FF)
     static let relay = Color(hex: 0x4615C8)
-    static let relayInk = Color(hex: 0xDCD0FF)
     static let hl = Color(hex: 0x072723)
     static let hlChip = Color(hex: 0x0D3B35)
     static let hlMint = Color(hex: 0x97FCE4)
     static let hlSoft = Color(hex: 0xB6E8DC)
-    static let jupiterTint = Color(light: 0xEEF8E0, dark: 0x1E2A16)
-    static let jupiterInk = Color(light: 0x3D6B12, dark: 0xC7F284)
-    static let riskTint = Color(light: 0xF3EDFF, dark: 0x241F36)
-    static let riskInk = Color(light: 0x5B3AA8, dark: 0xC9B3FF)
     static let blockedTint = Color(light: 0xFDECEA, dark: 0x3A1D1A)
     static let blockedInk = Color(light: 0xB42318, dark: 0xFF9C8F)
     static let jevTint = Color(light: 0xFFF7E6, dark: 0x33290F)
@@ -88,7 +83,6 @@ enum Brand {
     static let outcome = Color(light: 0x0F1222, dark: 0x2A2E3A)
     static let profit = Color(light: 0x0B7A55, dark: 0x6FF0B4)
     static let loss = Color(light: 0xB42318, dark: 0xFF9C8F)
-    static let secondCursor = Color(hex: 0x7C3AED)
     static let jevCursor = Color(hex: 0xF59E0B)
 }
 
@@ -186,7 +180,7 @@ struct StudioView: View {
     /// Room the canvas keeps for the chat when it fits its boards: the default chat width and its margins.
     static let chatColumn: CGFloat = 350 + 32
     /// Below this window width the wide rail (280) and the chat (350) would leave the canvas too little room.
-    static let crampedWidth: CGFloat = 1140
+    nonisolated static let crampedWidth: CGFloat = 1140
 
     /// Keeps the chat inside the canvas: offsets from the docked corner, never past the left or top edge.
     static func clamp(_ s: CGSize, room: CGSize) -> CGSize {
@@ -2259,152 +2253,6 @@ extension Workspace {
     }
 }
 
-struct StudioNodeView: View {
-    let node: StudioNode
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack(spacing: 6) {
-                if let action { tag(action.icon, action.verb) }
-                Spacer(minLength: 0)
-                if let n = node.signature {
-                    HStack(spacing: 3) { Image(systemName: "signature"); Text("\(n)") }
-                        .font(.ui(10, .bold))
-                        .padding(.horizontal, 6).padding(.vertical, 3)
-                        .background(Capsule().strokeBorder(labelColor.opacity(0.6)))
-                        .foregroundStyle(labelColor)
-                        .help("This step is signed — signature \(n)")
-                }
-                if node.status == .warning || node.status == .needsInput || node.status == .blocked {
-                    Circle().fill(dotColor).frame(width: 7, height: 7)
-                }
-            }
-            if node.kind != .outcome {
-                HStack(spacing: 7) {
-                    header
-                    if node.label != "Source" { Text(node.label).font(.ui(10)).foregroundStyle(labelColor).lineLimit(1) }
-                }
-            }
-            Text(node.title).font(.ui(node.kind == .outcome ? 15 : 15, .bold)).lineLimit(3)
-            ForEach(node.lines.indices, id: \.self) { i in
-                Text(node.lines[i]).font(.ui(10)).foregroundStyle(lineColor).lineLimit(3).monospacedDigit()
-            }
-        }
-        .foregroundStyle(textColor)
-        .padding(.leading, 14).padding(.vertical, 14).padding(.trailing, node.kind == .bridge ? 28 : 14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(shape.fill(background))
-        .overlay(shape.stroke(border, style: StrokeStyle(lineWidth: node.status == .blocked ? 2 : 1, dash: isCheck ? [5, 4] : [])))
-    }
-
-    /// Money that moves is an arrow, checks are soft capsules, the rest are cards.
-    private var shape: AnyShape {
-        switch node.kind {
-        case .bridge: AnyShape(ArrowCard())
-        case .risk, .jev: AnyShape(RoundedRectangle(cornerRadius: 30))
-        default: AnyShape(RoundedRectangle(cornerRadius: 20))
-        }
-    }
-
-    private var isCheck: Bool { node.kind == .risk || node.kind == .jev }
-
-    /// The verb on top of each block: what this step does, readable before the numbers.
-    private var action: (icon: String, verb: String)? {
-        switch node.kind {
-        case .source: ("tray.and.arrow.up.fill", "TAKE FROM")
-        case .bridge: ("arrow.left.arrow.right", "BRIDGE")
-        case .position: (node.long ? "arrow.up.right" : "arrow.down.right", node.long ? "OPEN LONG" : "OPEN SHORT")
-        case .protection: ("shield.fill", "PROTECT")
-        case .risk: ("checklist", "CHECK RULES")
-        case .jev: ("checkmark.shield.fill", "SECOND CHECK")
-        case .outcome: ("equal.circle.fill", "RESULT")
-        case .other: nil
-        }
-    }
-
-    private func tag(_ icon: String, _ verb: String) -> some View {
-        let dark = [.bridge, .position, .outcome].contains(node.kind) && node.status != .blocked
-        return HStack(spacing: 4) {
-            Image(systemName: icon).font(.system(size: 9, weight: .bold))
-            Text(verb).font(.ui(9.5, .heavy)).tracking(0.5)
-        }
-        .padding(.horizontal, 7).padding(.vertical, 4)
-        .foregroundStyle(dark ? .white : labelColor)
-        .background(Capsule().fill(dark ? Color.white.opacity(0.16) : labelColor.opacity(0.13)))
-    }
-
-    @ViewBuilder private var header: some View {
-        switch node.kind {
-        case .source:
-            HStack(spacing: -6) { TokenLogo(name: node.title.contains("Hyperliquid") ? "hype" : "sol", size: 20); TokenLogo(name: "usdc", size: 20) }
-        case .bridge: TokenLogo(name: node.title.contains("1Click") ? "usdc" : "relay", size: 20)
-        case .position: HStack(spacing: 4) { TokenLogo(name: "hype", size: 20); AssetBadge(coin: node.asset, size: 20) }
-        case .jev: Image(systemName: "checkmark.shield").foregroundStyle(Brand.jevInk)
-        case .risk: Image(systemName: "gauge.with.dots.needle.50percent").foregroundStyle(labelColor)
-        case .protection: Image(systemName: "shield.lefthalf.filled").foregroundStyle(.secondary)
-        case .outcome, .other: EmptyView()
-        }
-    }
-
-    private var background: Color {
-        if node.status == .blocked { return Brand.blockedTint }
-        switch node.kind {
-        case .source: return Brand.solanaTint
-        case .bridge: return Brand.relay
-        case .position: return Brand.hl
-        case .risk: return Brand.riskTint
-        case .jev: return Brand.jevTint
-        case .outcome: return Brand.outcome
-        case .protection, .other: return Brand.card
-        }
-    }
-
-    private var border: Color {
-        if node.status == .blocked { return Brand.blockedInk }
-        switch node.kind {
-        case .protection, .other, .source: return Brand.cardBorder
-        default: return .clear
-        }
-    }
-
-    private var textColor: Color {
-        switch node.kind {
-        case .bridge, .position, .outcome: node.status == .blocked ? Brand.blockedInk : .white
-        default: .primary
-        }
-    }
-
-    private var labelColor: Color {
-        if node.status == .blocked { return Brand.blockedInk }
-        switch node.kind {
-        case .source: return Brand.solanaInk
-        case .bridge: return Brand.relayInk
-        case .position: return Brand.hlMint
-        case .risk: return Brand.riskInk
-        case .jev: return Brand.jevInk
-        case .outcome: return Color(hex: 0xB9C1DC)
-        case .protection, .other: return .secondary
-        }
-    }
-
-    private var lineColor: Color {
-        switch node.kind {
-        case .bridge: Brand.relayInk
-        case .position: Brand.hlSoft
-        case .outcome: Color(hex: 0xB9C1DC)
-        default: .secondary
-        }
-    }
-
-    private var dotColor: Color {
-        switch node.status {
-        case .blocked: .red
-        case .warning: .yellow
-        default: .orange
-        }
-    }
-}
-
 // MARK: Floating chat
 
 /// Where the chat is scrolled, for following its end.
@@ -3911,25 +3759,6 @@ extension Workspace {
     func lent(_ coin: String) -> Decimal { lendDeposits.amount(of: coin) }
     /// Jupiter Lend in dollars, each coin at its price, as on the Solana card.
     var lendUSD: Decimal { lendDeposits.usd(coinPrice) }
-}
-
-/// A card whose right side is an arrow: this step moves money on to the next one.
-nonisolated struct ArrowCard: Shape {
-    var radius: CGFloat = 18
-    var tip: CGFloat = 16
-
-    func path(in r: CGRect) -> Path {
-        let body = r.maxX - tip
-        let points = [CGPoint(x: r.minX, y: r.minY), CGPoint(x: body, y: r.minY), CGPoint(x: r.maxX, y: r.midY),
-                      CGPoint(x: body, y: r.maxY), CGPoint(x: r.minX, y: r.maxY)]
-        var p = Path()
-        p.move(to: CGPoint(x: r.minX, y: r.midY))
-        for i in points.indices {
-            p.addArc(tangent1End: points[i], tangent2End: points[(i + 1) % points.count], radius: i == 2 ? 6 : radius)
-        }
-        p.closeSubpath()
-        return p
-    }
 }
 
 /// «Take profit like the best investors»: the three styles as cards with what each pays; a click puts it in the plan.

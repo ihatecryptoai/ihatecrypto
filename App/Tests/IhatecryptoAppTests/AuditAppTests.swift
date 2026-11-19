@@ -38,7 +38,7 @@ import Testing
         let cancel = ["English": "«cancel Jupiter DCA»", "Russian": "«отмени Jupiter DCA»", "Spanish": "«cancela Jupiter DCA»"]
         let show = ["English": "«show Jupiter DCA»", "Russian": "«покажи Jupiter DCA»", "Spanish": "«muestra Jupiter DCA»"]
         for language in ["English", "Russian", "Spanish"] {
-            let running = try? #require(Workspace.jupiterStillBuys(1, in: language))
+            let running = Workspace.jupiterStillBuys(1, in: language)
             #expect(running?.contains("Jupiter DCA") == true && running?.contains(cancel[language]!) == true, "\(language)")
             // Jupiter silent: not «none», and the words that list them.
             #expect(Workspace.jupiterStillBuys(nil, in: language)?.contains(show[language]!) == true, "\(language)")

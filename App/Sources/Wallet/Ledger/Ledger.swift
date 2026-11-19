@@ -16,8 +16,6 @@ public struct LedgerError: LocalizedError, Equatable {
     public var errorDescription: String? { message }
 
     public var declined: Bool { status == 0x6985 || status == 0x5501 }
-    /// Another app, or the dashboard, is open instead of the one the command was for.
-    public var wrongApp: Bool { [0x6d00, 0x6e00, 0x6e01, 0x6511, 0x6a82].contains(status ?? 0) }
 
     /// What a status word means for the person holding the device, in plain words.
     static func from(_ status: UInt16, app: String) -> LedgerError {

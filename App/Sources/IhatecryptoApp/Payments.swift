@@ -196,15 +196,17 @@ extension Workspace {
                           "подписанная оплата \(Fmt.num(fresh.usdc, maxFraction: 6)) USDC ещё может пройти до \(Date(timeIntervalSince1970: TimeInterval(validBefore)).formatted(date: .omitted, time: .shortened)) — проверь USDC в Base, прежде чем спрашивать снова")
         // Written down before it's used: a failure from here on reads «status unknown», not «Failed» with Try again,
         // since the signature may still be settled (a second Confirm would sign a second payment).
-        let journal = try? Journal(url: journalURL), id = Data(nonce).hex
-        try? journal?.append(.init(chain: "x402", id: id, kind: .signed, note: "\(quote.service) · \(Fmt.num(fresh.usdc, maxFraction: 6)) USDC"))
+        let journal = Journal(url: journalURL), id = Data(nonce).hex
+        // Not written, it isn't sent: the signature goes nowhere, so nothing is paid.
+        do { try journal.append(.init(chain: "x402", id: id, kind: .signed, note: "\(quote.service) · \(Fmt.num(fresh.usdc, maxFraction: 6)) USDC")) }
+        catch { throw ExecutionError("The payment couldn't be written down (\(error.localizedDescription)); nothing was paid.") }
         let paidStatus: Int, paidHeaders: [String: String], data: Data
         do { (paidStatus, paidHeaders, data) = try await MPP.call(method, url, body, credential: header) }
         catch { throw ExecutionError("\(quote.service) didn't answer (\(error.localizedDescription)); \(pending).") }
         guard (200..<300).contains(paidStatus) else {
             throw ExecutionError("\(quote.service) answered \(paidStatus): \(MPP.shown(data, limit: 300)); \(pending).")
         }
-        try? journal?.append(.init(chain: "x402", id: id, kind: .settled, note: quote.service))
+        try? journal.append(.init(chain: "x402", id: id, kind: .settled, note: quote.service))
         let proof = X402.settled(paidHeaders["payment-response"]).map { "\(EVMNetwork.base.explorer)/tx/\($0)" }
         return await answered(quote.ask, service: quote.service, data: data, usdc: fresh.usdc, proof: proof)
     }

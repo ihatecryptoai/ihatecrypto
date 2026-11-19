@@ -73,7 +73,7 @@ extension Executor {
 
         guard let id = Data(hex: hl.mappingId) else { throw ExecutionError("Invalid Relay mapping id.") }
         let mapping = try await signer.signRelayMapping(wallet: hl.wallet, depositor: hl.depositor, id: id, nonce: hl.mappingNonce)
-        try await Relay.authorize(body: hl.authorizeBody, signature: "0x" + mapping.r.hex + mapping.s.hex + String(format: "%02x", mapping.v))
+        try await Relay.authorize(body: hl.authorizeBody, signature: mapping.hex)
 
         let action = HLSigner.sendAssetAction(destination: hl.destination, sourceDex: hl.sourceDex, destinationDex: hl.destinationDex,
                                               token: hl.token, amount: hl.amount, nonce: hl.nonce, mainnet: true)

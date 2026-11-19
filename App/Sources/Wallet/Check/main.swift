@@ -714,21 +714,26 @@ func relay(usdc: Decimal) async throws {
     try journal.append(.init(chain: "relay", id: live.requestId, kind: .signed, note: "Solana USDC→Hyperliquid \(usdc), tx \(tx.signature)"))
     let started = Date()
     _ = try await submit(guarded, note: "Relay deposit \(live.requestId)")
-    var last = ""
-    while Date().timeIntervalSince(started) < 300 {
-        let s = try await Relay.status(requestId: live.requestId)
-        if s.status != last { print("[\(stamp())] +\(String(format: "%.1f", Date().timeIntervalSince(started))) s  \(s.status)"); last = s.status }
-        if ["success", "refund", "failure"].contains(s.status) {
-            try journal.append(.init(chain: "relay", id: live.requestId, kind: .settled, note: s.status))
-            print("Result: \(s.status) \(s.destinationTxs.joined(separator: ", "))")
-            break
-        }
-        try await Task.sleep(for: .seconds(1))
-    }
+    try await followRelay(live.requestId, since: started)
     if let before = hlBefore, let after = try? await Hyperliquid.balance(user: a.evm).accountValue {
         print("Hyperliquid perp: \(Fmt.usd(before)) → \(Fmt.usd(after)) (+\(Fmt.num(after - before, maxFraction: 6)))")
     }
     try await printBalances()
+}
+
+/// Prints each new status of a Relay request for up to 5 minutes and writes the final one in the journal.
+func followRelay(_ requestId: String, since started: Date) async throws {
+    var last = ""
+    while Date().timeIntervalSince(started) < 300 {
+        let s = try await Relay.status(requestId: requestId)
+        if s.status != last { print("[\(stamp())] +\(String(format: "%.1f", Date().timeIntervalSince(started))) s  \(s.status)"); last = s.status }
+        if ["success", "refund", "failure"].contains(s.status) {
+            try journal.append(.init(chain: "relay", id: requestId, kind: .settled, note: s.status))
+            print("Result: \(s.status) \(s.destinationTxs.joined(separator: ", "))")
+            return
+        }
+        try await Task.sleep(for: .seconds(1))
+    }
 }
 
 func relayBack(usdc: Decimal) async throws {
@@ -768,7 +773,7 @@ func relayBack(usdc: Decimal) async throws {
                   .init("depositor", "address", .address(hl.depositor)), .init("id", "bytes32", .bytes32(id)),
                   .init("nonce", "uint256", .uint(hl.mappingNonce))])
     let mappingSignature = try EVMSigner.sign(digest: digest, privateKey: keys.evm)
-    try await Relay.authorize(body: hl.authorizeBody, signature: "0x" + mappingSignature.r.hex + mappingSignature.s.hex + String(format: "%02x", mappingSignature.v))
+    try await Relay.authorize(body: hl.authorizeBody, signature: mappingSignature.hex)
     print("[\(stamp())] deposit-to-order mapping signed")
 
     // 2) sendAsset from the perp balance to Relay's depository, through the Hyperliquid guard.
@@ -778,17 +783,7 @@ func relayBack(usdc: Decimal) async throws {
     try journal.append(.init(chain: "relay", id: live.requestId, kind: .signed, note: "Hyperliquid→Solana USDC \(usdc)"))
     let started = Date()
     print("[\(stamp())] sendAsset: \(try await postExchange(action, nonce: hl.nonce, signature: signature, recipients: [Relay.hyperliquidDepository]))")
-    var last = ""
-    while Date().timeIntervalSince(started) < 300 {
-        let s = try await Relay.status(requestId: live.requestId)
-        if s.status != last { print("[\(stamp())] +\(String(format: "%.1f", Date().timeIntervalSince(started))) s  \(s.status)"); last = s.status }
-        if ["success", "refund", "failure"].contains(s.status) {
-            try journal.append(.init(chain: "relay", id: live.requestId, kind: .settled, note: s.status))
-            print("Result: \(s.status) \(s.destinationTxs.joined(separator: ", "))")
-            break
-        }
-        try await Task.sleep(for: .seconds(1))
-    }
+    try await followRelay(live.requestId, since: started)
     let got = try await rpc.tokenBalance(owner: a.solana, mint: Jupiter.usdcMint)
     print("Solana USDC: +\(Fmt.num(Decimal(Int64(got) - Int64(usdcBefore)) / 1_000_000, maxFraction: 6))")
     try await printBalances()

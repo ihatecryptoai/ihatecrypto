@@ -836,7 +836,7 @@ public actor Executor {
         var uncancelled: String?   // why an entry left without its stop may still be on the book
         for attempt in 0..<5 where filled == nil {
             if let entry = (try? await HyperliquidAccount.openOrders(wallet.evm))?.first(where: { $0.coin == market.name && !$0.isTrigger && $0.limitPx == px }) {
-                guard let refused else {
+                guard refused != nil else {
                     report("Limit placed: \(long ? "long" : "short") \(Fmt.num(p.sizing.size, maxFraction: market.szDecimals)) \(market.name) at \(Fmt.price(px)). Stop \(Fmt.price(stop))\(take.map { " and take-profit \(Fmt.price($0))" } ?? ""): active once it fills.")
                     return Opened(asset: market.name, size: p.sizing.size, entry: px, stop: stop, take: take, pending: true)
                 }
@@ -1105,7 +1105,7 @@ public actor Executor {
         let stops = try await HyperliquidAccount.openOrders(wallet.evm)
             .filter { $0.coin == asset && $0.isTrigger && $0.reduceOnly && ($0.orderType ?? "").contains("Stop") && !($0.orderType ?? "").contains("Trailing") }
             .compactMap(\.triggerPx)
-        if let position, stops.isEmpty {
+        if position != nil, stops.isEmpty {
             _ = try await stopTwaps(market)
             return .stopped("The \(asset) TWAP kept buying after its stop: it's stopped. " + (try await close(asset: asset)))
         }

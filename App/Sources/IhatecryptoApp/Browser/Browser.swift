@@ -274,7 +274,6 @@ final class Browser {
         let args = (try? JSONSerialization.jsonObject(with: Data(paramsJSON.utf8))) as? [Any] ?? []
         let chain = evmChain[origin] ?? 42161
         func json(_ value: Any) throws -> String { String(decoding: try JSONSerialization.data(withJSONObject: value, options: .fragmentsAllowed), as: UTF8.self) }
-        func hex(_ s: EVMSignature) -> String { "0x" + s.r.hex + s.s.hex + String(format: "%02x", s.v) }
         switch method {
         case "eth_chainId": return try json("0x" + String(chain, radix: 16))
         case "net_version": return try json("\(chain)")
@@ -298,7 +297,7 @@ final class Browser {
             guard await ask(.message(String(data: message, encoding: .utf8) ?? "\(message.count) bytes"), origin: origin, site: site) else { throw SiteError("4001|The user declined.") }
             let reply = try await SignerClient().send(.signPersonal(message: message))
             guard reply.ok, let s = reply.signature else { throw SiteError("4001|" + XPCTradeSigner.reason(reply)) }
-            return try json(hex(s))
+            return try json(s.hex)
         case "eth_signTypedData_v4":
             guard connectedEVM.contains(origin), args.count >= 2 else { throw SiteError("4100|Connect the site first.") }
             let body: Data = if let s = args[1] as? String { Data(s.utf8) } else { try JSONSerialization.data(withJSONObject: args[1]) }
@@ -313,7 +312,7 @@ final class Browser {
             guard await ask(.typedData(typed), origin: origin, site: site) else { throw SiteError("4001|The user declined.") }
             let reply = try await SignerClient().send(.signTypedData(json: body))
             guard reply.ok, let s = reply.signature else { throw SiteError("4001|" + XPCTradeSigner.reason(reply)) }
-            return try json(hex(s))
+            return try json(s.hex)
         case "eth_sign":
             throw SiteError("4200|eth_sign signs a hash blindly — ihatecrypto doesn't support it.")
         case "eth_signTransaction":
