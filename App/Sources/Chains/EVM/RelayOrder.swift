@@ -54,7 +54,7 @@ public struct RelayOrder: Sendable, Equatable {
     /// The dollar the signer counts on each network, by Relay's name for it, with its decimals (Hyperliquid's is the
     /// perp account's USDC, sixteen zero bytes, in 1e-8).
     static let dollarCoins: [String: (currency: String, decimals: Int)] = [
-        "solana": ("EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", 6), "hyperliquid": ("0x" + String(repeating: "0", count: 32), 8),
+        "solana": (SolanaMint.usdc, 6), "hyperliquid": ("0x" + String(repeating: "0", count: 32), 8),
         "ethereum": (EVMRPC.ethereumUSDC, 6), "base": (EVMRPC.baseUSDC, 6), "arbitrum": (EVMRPC.arbitrumUSDC, 6),
         "optimism": (EVMRPC.optimismUSDC, 6), "polygon": (EVMRPC.polygonUSDC, 6), "bnb": (EVMRPC.bnbUSDC, 18),
         "hyperevm": (EVMRPC.hyperevmUSDC, 6), "robinhood": (EVMRPC.robinhoodUSDG, 6), "tempo": (EVMRPC.tempoUSDC, 6),

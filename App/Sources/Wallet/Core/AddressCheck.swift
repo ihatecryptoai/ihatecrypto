@@ -52,7 +52,7 @@ public enum AddressCheck {
             }
             return nil
         case .hyperliquid, .ethereum, .arbitrum, .base, .robinhood, .tempo, .polygon, .hyperevm, .optimism, .bnb:
-            guard a.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil else { return "Not an \(network.title) address: 0x and 40 hex characters." }
+            guard isEVM(a) else { return "Not an \(network.title) address: 0x and 40 hex characters." }
             let hex = a.dropFirst(2)
             // Mixed case carries an EIP-55 checksum: one wrong character breaks it.
             if hex != hex.lowercased(), hex != hex.uppercased(), EVMAccount.checksum(a) != a {
