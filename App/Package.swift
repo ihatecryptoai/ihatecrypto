@@ -13,8 +13,8 @@ let package = Package(
             "TradeExecution", "ExecutionCore", "DeFiJupiterLend", "JupiterSwap", "EVMChain", "DeFiKamino", "DeFiYields", "Ledger",
             "LLMNearAI", "AgentAPIKit", "HelperAPI", "LLMClaudeCode",
         ]),
-        .library(name: "IhatecryptoSignerKit", targets: ["SignerAPI", "WalletCore", "TxGuard", "HyperliquidSigning", "SolanaChain", "EVMChain"]),
-        .library(name: "IhatecryptoHelperKit", targets: ["HelperAPI", "LLMClaudeCode"]),
+        .library(name: "IhatecryptoSignerKit", targets: ["XPCPeer", "SignerAPI", "WalletCore", "TxGuard", "HyperliquidSigning", "SolanaChain", "EVMChain"]),
+        .library(name: "IhatecryptoHelperKit", targets: ["XPCPeer", "HelperAPI", "LLMClaudeCode"]),
     ],
     dependencies: [
         // Both by revision, the version beside it: a tag can be moved upstream, and the rebuild that checks a release
@@ -70,12 +70,14 @@ let package = Package(
         // Signing process: the XPC protocol shared by the app and Signer, and the service itself
         // (built as an .xpc by project.yml; the SwiftPM target only compile-checks it).
         .target(name: "SignerAPI", dependencies: ["WalletCore", "HyperliquidSigning"], path: "Sources/Signer/API"),
-        .executableTarget(name: "IhatecryptoSigner", dependencies: ["SignerAPI", "WalletCore", "TxGuard", "HyperliquidSigning", "SolanaChain", "EVMChain"],
+        // Who may connect to the signer or the helper: the app they're built into, signed by their own team.
+        .target(name: "XPCPeer", path: "Sources/XPCPeer"),
+        .executableTarget(name: "IhatecryptoSigner", dependencies: ["XPCPeer", "SignerAPI", "WalletCore", "TxGuard", "HyperliquidSigning", "SolanaChain", "EVMChain"],
                           path: "Sources/Signer/Service"),
         // The helper outside the App Sandbox: the XPC protocol and the service itself (built as an .xpc by project.yml;
         // the SwiftPM target only compile-checks it). It runs Claude Code for the sandboxed app.
         .target(name: "HelperAPI", path: "Sources/Helper/API"),
-        .executableTarget(name: "IhatecryptoHelper", dependencies: ["HelperAPI", "LLMClaudeCode"], path: "Sources/Helper/Service"),
+        .executableTarget(name: "IhatecryptoHelper", dependencies: ["XPCPeer", "HelperAPI", "LLMClaudeCode"], path: "Sources/Helper/Service"),
         // A Ledger over USB (or its emulator over TCP): the Ethereum and Solana apps sign what the guard let through.
         .target(name: "Ledger", dependencies: ["WalletCore", "EVMChain", "SolanaChain", "HyperliquidSigning", "TxGuard", "TradeExecution"],
                 path: "Sources/Wallet/Ledger"),
@@ -107,7 +109,7 @@ let package = Package(
                     swiftSettings: [.defaultIsolation(MainActor.self)]),
         .testTarget(name: "DeFiTests", dependencies: ["DeFiYields"]),
         // The signing process's own rules (its limits), on settings kept in memory: a test never touches the Keychain.
-        .testTarget(name: "SignerTests", dependencies: ["IhatecryptoSigner", "SignerAPI"]),
+        .testTarget(name: "SignerTests", dependencies: ["IhatecryptoSigner", "SignerAPI", "XPCPeer"]),
         .testTarget(name: "WalletTests", dependencies: ["WalletCore", "HyperliquidSigning", "SolanaChain", "ExecutionCore", "TxGuard", "EVMChain", "TradeExecution", "SignerAPI", "Ledger", "OneClickKit", "RelayBridge", "IhatecryptoCore", "GuardJev", "JupiterSwap", "DeFiKamino"]),
         .testTarget(
             name: "LLMTests",

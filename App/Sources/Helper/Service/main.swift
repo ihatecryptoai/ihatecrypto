@@ -1,27 +1,18 @@
 import Foundation
 import HelperAPI
 import LLMClaudeCode
+import XPCPeer
 
 /// Helper: XPC service inside ihatecrypto.app, outside the App Sandbox (HelperAPI.swift says what it does and why).
 /// Nothing it runs comes from the app: the program is the `claude` it finds itself, with arguments built here, or a
 /// fixed launchctl call and file of this copy's own.
 final class ServiceDelegate: NSObject, NSXPCListenerDelegate {
-    static let app = Bundle.main.bundleIdentifier.flatMap { $0.hasSuffix(".helper") ? String($0.dropLast(7)) : nil } ?? "app.ihatecrypto.mac"
-
-    /// The Apple team that signed this helper, read from its own signature; nil when it's unsigned or signed ad hoc.
-    static let team: String? = {
-        var me: SecCode?, onDisk: SecStaticCode?, info: CFDictionary?
-        guard SecCodeCopySelf([], &me) == errSecSuccess, let me, SecCodeCopyStaticCode(me, [], &onDisk) == errSecSuccess, let onDisk,
-              SecCodeCopySigningInformation(onDisk, SecCSFlags(rawValue: kSecCSSigningInformation), &info) == errSecSuccess
-        else { return nil }
-        return (info as? [String: Any])?[kSecCodeInfoTeamIdentifier as String] as? String
-    }()
+    static let app = XPCPeer.app(Bundle.main.bundleIdentifier, suffix: ".helper")
 
     func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
         // Only the app this helper is built into, signed by the same team (app.ihatecrypto.mac for ….mac.helper, the
         // development copy for ….dev.helper); a helper without a team takes nobody.
-        guard let team = Self.team else { return false }
-        connection.setCodeSigningRequirement("identifier \"\(Self.app)\" and anchor apple generic and certificate leaf[subject.OU] = \"\(team)\"")
+        guard XPCPeer.admitOnly(Self.app, connection) else { return false }
         connection.remoteObjectInterface = NSXPCInterface(with: HelperOutput.self)
         let service = HelperService(output: connection.remoteObjectProxy as? HelperOutput)
         connection.exportedInterface = NSXPCInterface(with: HelperXPC.self)
