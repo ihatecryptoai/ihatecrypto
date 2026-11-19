@@ -376,6 +376,9 @@ public enum Fmt {
 }
 
 extension Decimal {
+    /// Six-decimal units (USDC's and most dollars'), rounded down: what a move of this many dollars sends.
+    public var sixDecimalUnits: UInt64 { NSDecimalNumber(decimal: (self * 1_000_000).rounded(0, .down)).uint64Value }
+
     public func rounded(_ scale: Int, _ mode: NSDecimalNumber.RoundingMode) -> Decimal {
         var value = self, result = Decimal()
         NSDecimalRound(&result, &value, scale, mode)

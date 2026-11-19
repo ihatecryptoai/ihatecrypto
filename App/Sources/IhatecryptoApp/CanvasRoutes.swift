@@ -827,6 +827,9 @@ extension Workspace {
                          steps: steps)
     }
 
+    /// A token as a route card names it: its symbol, or a contract nobody listed by its ends.
+    func routeTokenName(_ t: String) -> String { t.hasPrefix("0x") ? tokenSymbol(t) ?? "\(t.prefix(6))…\(t.suffix(4))" : t.uppercased() }
+
     /// One token for another on an EVM network, straight on Uniswap: what goes in (approved exactly, or the network's coin
     /// itself), the swap with the version and what comes out once quoted (Executor.pairQuote), paying only this wallet.
     func pairRoute(_ place: String, _ from: String, _ to: String, _ amount: Decimal?) -> MoveRoute {
@@ -884,28 +887,27 @@ extension Workspace {
                                           quoted.map { $0.first.map { "≈ \($0.gets)" } ?? "no liquidity now · asked again every 30 s" } ?? "quoting…", fill,
                                           money: Self.quotedAmount(quoted?.first?.gets).map { tokenMove(to.uppercased() == "PATHUSD" ? "pathUSD" : to.uppercased(), on: place, by: $0) } ?? [])])
         }
-        func label(_ t: String) -> String { t.hasPrefix("0x") ? tokenSymbol(t) ?? "\(t.prefix(6))…\(t.suffix(4))" : t.uppercased() }
         let coin = EVMNetwork.named(place)?.gasCoin ?? "ETH"
         let coinIn = from.uppercased() == coin, coinOut = to.uppercased() == coin
         let quoted = swapQuote.flatMap { q in q.command == .swapOn(place, from: from, to: to, amount: amount) ? q.ways.first : nil }
         // A token amount as written: 0.0001 ETH read «0 ETH» at two places.
         // All of the network's own coin is its balance less the gas the executor keeps back, which the card can't
         // know: «≈», and the line says the fees stay.
-        let held = amountOrAll(amount, label(from), on: place)
+        let held = amountOrAll(amount, routeTokenName(from), on: place)
         let moving = coinIn && amount == nil && !held.hasPrefix("all ") ? "≈ " + held : held
         var steps = [step(logo, "FROM · \(name.uppercased())", moving, (amount == nil ? "all available · " : "") + (coinIn ? "your \(coin) · its fees stay" : "on \(name)"), fill,
-                          money: moneyMove(label(from), on: place, by: amount.map { -$0 }))]
+                          money: moneyMove(routeTokenName(from), on: place, by: amount.map { -$0 }))]
         // The way that leaves the most (Executor.bestPair): Uniswap's until the quote says otherwise.
         let way = quoted?.way ?? "Uniswap"
         if !coinIn { steps.append(approve(moving, for: Self.venueName(way), logo: Self.venueLogo(way), fill)) }
         // The network's logo with the way's badge, as a buy there.
-        steps.append(step(logo, "SWAP · \(Self.venueName(way).uppercased())", label(to),
+        steps.append(step(logo, "SWAP · \(Self.venueName(way).uppercased())", routeTokenName(to),
                           quoted.map { "≈ \($0.gets)" } ?? "the best of Uniswap, Relay and KyberSwap", fill,
-                          money: Self.quotedAmount(quoted?.gets).map { tokenMove(label(to), on: place, by: $0) } ?? []))
+                          money: Self.quotedAmount(quoted?.gets).map { tokenMove(routeTokenName(to), on: place, by: $0) } ?? []))
         let footer = "One swap on \(name), no USDC in the middle: the best of Uniswap, Relay and KyberSwap after gas, paying only this wallet."
             + (coinIn ? " \(coin) goes in as itself into a v4 pool of it, else wrapped into W\(coin) first (one more transaction)." : " An exact approve first.")
             + (coinOut ? " \(coin) comes out as itself, or is unwrapped after." : "") + " Press Confirm."
-        return MoveRoute(title: "Swap \(moving) → \(label(to)) on \(name)", footer: footer, steps: steps,
+        return MoveRoute(title: "Swap \(moving) → \(routeTokenName(to)) on \(name)", footer: footer, steps: steps,
                          warning: to.hasPrefix("0x") ? "A token by its contract is anyone’s coin: its price can halve in a day and nobody vouches for it. Put in only what you can lose." : nil)
     }
 
@@ -916,34 +918,33 @@ extension Workspace {
         let fromName = WalletCommand.placeName(from), toName = WalletCommand.placeName(to)
         func fill(_ p: String) -> RouteFill { RouteFill(rawValue: p) ?? .check }
         func logo(_ p: String) -> String { ModuleNetwork(place: p)?.logo ?? p }
-        func label(_ t: String) -> String { t.hasPrefix("0x") ? tokenSymbol(t) ?? "\(t.prefix(6))…\(t.suffix(4))" : t.uppercased() }
         let coinIn = a.uppercased() == (from == "solana" ? "SOL" : EVMNetwork.named(from)?.gasCoin ?? "ETH")
         let quote = swapQuote.flatMap { $0.command == .crossSwap(from: a, on: from, to: b, at: to, amount: amount) ? $0.ways : nil }
-        let moving = "\(amount.map { Fmt.num($0, maxFraction: 8) } ?? "all") \(label(a))"
+        let moving = "\(amount.map { Fmt.num($0, maxFraction: 8) } ?? "all") \(routeTokenName(a))"
         // What leaves the one side and lands on the other, once quoted.
-        let crossOut = from == "near" && a.uppercased() == "NEAR" ? nearMove(by: -(amount ?? near)) : moneyMove(label(a), on: from, by: amount.map { -$0 })
+        let crossOut = from == "near" && a.uppercased() == "NEAR" ? nearMove(by: -(amount ?? near)) : moneyMove(routeTokenName(a), on: from, by: amount.map { -$0 })
         let lands = Self.quotedAmount(quote?.first?.gets)
-        let crossIn = lands.map { x in to == "near" && b.uppercased() == "NEAR" ? nearMove(by: x, approx: true) : tokenMove(label(b), on: to, by: x) } ?? []
+        let crossIn = lands.map { x in to == "near" && b.uppercased() == "NEAR" ? nearMove(by: x, approx: true) : tokenMove(routeTokenName(b), on: to, by: x) } ?? []
         // NEAR on a side, or a pair only 1Click quotes: one deposit to the address NEAR Intents binds to the quote.
         if from == "near" || to == "near" || quote?.first?.way.hasPrefix("NEAR Intents") == true {
-            return MoveRoute(title: "Swap \(moving) on \(fromName) → \(label(b)) on \(toName)",
-                             footer: "One deposit on \(fromName) to the 1Click address NEAR Intents binds to this quote — checked with 1Click before signing; that address needs \(Presence.name) the first time — and \(label(b)) comes to your own address on \(toName); a refund comes back to \(fromName). Press Confirm.",
+            return MoveRoute(title: "Swap \(moving) on \(fromName) → \(routeTokenName(b)) on \(toName)",
+                             footer: "One deposit on \(fromName) to the 1Click address NEAR Intents binds to this quote — checked with 1Click before signing; that address needs \(Presence.name) the first time — and \(routeTokenName(b)) comes to your own address on \(toName); a refund comes back to \(fromName). Press Confirm.",
                              steps: [step(logo(from), "FROM · \(fromName.uppercased())", moving, "your own address there", fill(from), money: crossOut),
-                                     step("near", "SWAP ACROSS · NEAR INTENTS", label(b),
+                                     step("near", "SWAP ACROSS · NEAR INTENTS", routeTokenName(b),
                                           quote.map { $0.first.map { "≈ \($0.gets) · \($0.way)" } ?? "no quote now · asked again every 30 s" } ?? "quoting…", .near),
-                                     step(logo(to), "TO · \(toName.uppercased())", label(b), "your own address there", fill(to), money: crossIn)])
+                                     step(logo(to), "TO · \(toName.uppercased())", routeTokenName(b), "your own address there", fill(to), money: crossIn)])
         }
-        var steps = [step(logo(from), "FROM · \(fromName.uppercased())", moving, coinIn ? "your \(label(a)) · its fees stay" : "on \(fromName)", fill(from), money: crossOut)]
+        var steps = [step(logo(from), "FROM · \(fromName.uppercased())", moving, coinIn ? "your \(routeTokenName(a)) · its fees stay" : "on \(fromName)", fill(from), money: crossOut)]
         if from != "solana", !coinIn { steps.append(approve(moving, for: "Relay", logo: "relay", fill(from))) }
-        steps.append(step("relay", "SWAP ACROSS · RELAY", label(b),
+        steps.append(step("relay", "SWAP ACROSS · RELAY", routeTokenName(b),
                           quote.map { $0.first.map { "≈ \($0.gets) · \($0.way)" } ?? "no quote now · asked again every 30 s" } ?? "quoting…", .relay))
-        steps.append(step(logo(to), "TO · \(toName.uppercased())", label(b), "your own address there", fill(to), money: crossIn))
-        let footer = "One signature on \(fromName): Relay's solver swaps on the way and pays \(label(b)) to your own address on \(toName), usually within seconds. "
+        steps.append(step(logo(to), "TO · \(toName.uppercased())", routeTokenName(b), "your own address there", fill(to), money: crossIn))
+        let footer = "One signature on \(fromName): Relay's solver swaps on the way and pays \(routeTokenName(b)) to your own address on \(toName), usually within seconds. "
             + "If more than 3% (or 15 cents) of the value would be lost, nothing is signed."
-            + (from != "solana" && coinIn ? " The \(label(a)) goes to Relay's depository: that address needs \(Presence.name) the first time." : "")
+            + (from != "solana" && coinIn ? " The \(routeTokenName(a)) goes to Relay's depository: that address needs \(Presence.name) the first time." : "")
             + (from != "solana" && !coinIn ? " An exact approve to Relay comes first, in the same transaction where the network allows." : "")
             + " Press Confirm."
-        return MoveRoute(title: "Swap \(moving) on \(fromName) → \(label(b)) on \(toName)", footer: footer, steps: steps)
+        return MoveRoute(title: "Swap \(moving) on \(fromName) → \(routeTokenName(b)) on \(toName)", footer: footer, steps: steps)
     }
 
     /// A private swap: one deposit to the 1Click address bound to the quote, refused unless 1Click holds it as
@@ -952,18 +953,17 @@ extension Workspace {
         let fromName = WalletCommand.placeName(from), toName = WalletCommand.placeName(to)
         func fill(_ p: String) -> RouteFill { RouteFill(rawValue: p) ?? .check }
         func logo(_ p: String) -> String { ModuleNetwork(place: p)?.logo ?? p }
-        func label(_ t: String) -> String { t.hasPrefix("0x") ? tokenSymbol(t) ?? "\(t.prefix(6))…\(t.suffix(4))" : t.uppercased() }
         let quote = swapQuote.flatMap { $0.command == command ? $0.ways : nil }
-        let moving = "\(Fmt.num(amount, maxFraction: 8)) \(label(a))"
-        let out = from == "near" && a.uppercased() == "NEAR" ? nearMove(by: -amount) : moneyMove(label(a), on: from, by: -amount)
+        let moving = "\(Fmt.num(amount, maxFraction: 8)) \(routeTokenName(a))"
+        let out = from == "near" && a.uppercased() == "NEAR" ? nearMove(by: -amount) : moneyMove(routeTokenName(a), on: from, by: -amount)
         let lands = Self.quotedAmount(quote?.first?.gets)
-        let into = lands.map { x in to == "near" && b.uppercased() == "NEAR" ? nearMove(by: x, approx: true) : tokenMove(label(b), on: to, by: x) } ?? []
-        return MoveRoute(title: "Swap \(moving) privately → \(label(b))\(from == to ? "" : " on \(toName)")",
-                         footer: "Through NEAR Intents' Confidential Intents: one deposit on \(fromName) to the 1Click address bound to this quote, checked with 1Click before signing and refused unless 1Click holds it as private. That address needs \(Presence.name) the first time. \(label(b)) comes to your own address on \(toName), and on chain the deposit and the payout can't be matched. A refund comes back to \(fromName). Press Confirm.",
+        let into = lands.map { x in to == "near" && b.uppercased() == "NEAR" ? nearMove(by: x, approx: true) : tokenMove(routeTokenName(b), on: to, by: x) } ?? []
+        return MoveRoute(title: "Swap \(moving) privately → \(routeTokenName(b))\(from == to ? "" : " on \(toName)")",
+                         footer: "Through NEAR Intents' Confidential Intents: one deposit on \(fromName) to the 1Click address bound to this quote, checked with 1Click before signing and refused unless 1Click holds it as private. That address needs \(Presence.name) the first time. \(routeTokenName(b)) comes to your own address on \(toName), and on chain the deposit and the payout can't be matched. A refund comes back to \(fromName). Press Confirm.",
                          steps: [step(logo(from), "FROM · \(fromName.uppercased())", moving, "your own address there", fill(from), money: out),
-                                 step("near", "PRIVATE SWAP · CONFIDENTIAL INTENTS", label(b),
+                                 step("near", "PRIVATE SWAP · CONFIDENTIAL INTENTS", routeTokenName(b),
                                       quote.map { $0.first.map { "≈ \($0.gets)" } ?? "no quote now · asked again every 30 s" } ?? "quoting…", .near),
-                                 step(logo(to), "TO · \(toName.uppercased())", label(b), "your own address there", fill(to), money: into)])
+                                 step(logo(to), "TO · \(toName.uppercased())", routeTokenName(b), "your own address there", fill(to), money: into)])
     }
 
     /// A limit order: the deposit from this wallet's own address, the order resting privately with 1Click at its price (the

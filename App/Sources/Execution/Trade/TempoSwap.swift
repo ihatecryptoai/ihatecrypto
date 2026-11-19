@@ -23,7 +23,7 @@ extension Executor {
         }
         let rpc = EVMNetwork.tempo.rpc
         let held = try await rpc.tokenBalance(x.address, owner: wallet.evm)
-        let units = amount.map { NSDecimalNumber(decimal: ($0 * 1_000_000).rounded(0, .down)).uint64Value } ?? (x.symbol == "USDC" ? held - min(held, 10_000) : held)
+        let units = amount.map { $0.sixDecimalUnits } ?? (x.symbol == "USDC" ? held - min(held, 10_000) : held)
         guard units > 0 else { throw ExecutionError("No \(x.symbol) on Tempo to swap.") }
         guard units <= held || quoteOnly && amount != nil else { throw ExecutionError("\(Fmt.num(Decimal(held) / 1_000_000)) \(x.symbol) on Tempo: \(Fmt.num(Decimal(units) / 1_000_000)) is more. Nothing was signed.") }
         let answer: Data
@@ -39,7 +39,7 @@ extension Executor {
     func tempoRelay(from a: String, to b: String, amount: Decimal?, quoteOnly: Bool) async throws -> (units: UInt64, x: (symbol: String, address: String), y: (symbol: String, address: String), out: Decimal, quote: Relay.Quote, call: Relay.EVMStep, proxy: String)? {
         guard let x = Self.tempoStable(a), let y = Self.tempoStable(b), x.address != y.address else { return nil }
         let held = try await EVMNetwork.tempo.rpc.tokenBalance(x.address, owner: wallet.evm)
-        let units = amount.map { NSDecimalNumber(decimal: ($0 * 1_000_000).rounded(0, .down)).uint64Value } ?? (x.symbol == "USDC" ? held - min(held, 10_000) : held)
+        let units = amount.map { $0.sixDecimalUnits } ?? (x.symbol == "USDC" ? held - min(held, 10_000) : held)
         guard units > 0, units <= held || quoteOnly && amount != nil,
               let r = try? await relayPairQuote(.tempo, from: x.address, to: y.address, units: Decimal(units), capped: !quoteOnly) else { return nil }
         return (units, x, y, r.out, r.quote, r.call, r.proxy)

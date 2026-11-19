@@ -744,7 +744,7 @@ actor SolanaMoves {
     // ponytail: 50 a token, as on the EVM networks; what was held before them counts at the price then.
     func moves(owner: String, mint: String, rpc: SolanaRPC = SolanaRPC()) async -> [CostBasis.SolanaMove]? {
         let accounts = mint == CostBasis.wsol ? [owner]
-            : [SPL.tokenProgram, SPL.token2022Program].compactMap { try? SPL.associatedAccount(owner: owner, mint: mint, program: $0) }
+            : SPL.tokenPrograms.compactMap { try? SPL.associatedAccount(owner: owner, mint: mint, program: $0) }
         var signatures: [String] = []
         for account in accounts {
             guard let list = (try? await rpc.call("getSignaturesForAddress", [account, ["limit": 50, "commitment": "finalized"]])) as? [[String: Any]] else { return nil }
@@ -917,16 +917,16 @@ struct TransitDetails: View {
     static func links(_ e: Journal.Entry) -> [(title: String, url: URL)] {
         var out: [(title: String, url: URL)] = []
         switch e.chain {
-        case "1click": if let u = URL(string: "https://explorer.near-intents.org/transactions/\(e.id)") { out.append(("NEAR Intents explorer", u)) }
+        case "1click": if let u = URL(string: Explorer.nearIntents(e.id)) { out.append(("NEAR Intents explorer", u)) }
         case "cctp":
             if let colon = e.id.firstIndex(of: ":"), let source = UInt32(e.id[..<colon]),
                let net = EVMNetwork.all.first(where: { CCTP.domain($0.rpc.chainId) == source }),
                let u = URL(string: "\(net.explorer)/tx/\(e.id[e.id.index(after: colon)...])") { out.append(("Burn on \(net.name)", u)) }
-        case "layerzero": if let u = URL(string: "https://layerzeroscan.com/tx/\(e.id)") { out.append(("LayerZero Scan", u)) }
-        default: if let u = URL(string: "https://relay.link/transaction/\(e.id)") { out.append(("Relay", u)) }
+        case "layerzero": if let u = URL(string: Explorer.layerZero(e.id)) { out.append(("LayerZero Scan", u)) }
+        default: if let u = URL(string: Explorer.relay(e.id)) { out.append(("Relay", u)) }
         }
         if e.chain != "cctp", let tx = transaction(e) {
-            let url = tx.hasPrefix("0x") ? nil : URL(string: "https://solscan.io/tx/\(tx)")
+            let url = tx.hasPrefix("0x") ? nil : URL(string: Explorer.solanaTx(tx))
             if let url { out.append(("Solscan", url)) }
         }
         return out

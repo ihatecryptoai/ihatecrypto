@@ -42,7 +42,7 @@ extension Executor {
         let (token, listing) = try await RobinhoodStocks.resolve(symbolOrContract)
         let scale = Decimal(sign: .plus, exponent: token.decimals, significand: 1)
         if let usdc {
-            var units = NSDecimalNumber(decimal: (usdc * 1_000_000).rounded(0, .down)).uint64Value
+            var units = usdc.sixDecimalUnits
             let there = try await EVMRPC.robinhood.tokenBalance(EVMRPC.robinhoodUSDG, owner: wallet.evm)
             if there < units, there > 0, units - there <= max(1_000_000, units / 50) { units = there }
             let ranked = await stockWays(token, buy: true, units: Decimal(units), listing: listing).ranked

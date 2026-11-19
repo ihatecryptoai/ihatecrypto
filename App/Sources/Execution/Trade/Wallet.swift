@@ -238,7 +238,7 @@ extension Executor {
     public func jupiterDCA(_ asset: SpotAsset, usdc: Decimal, orders: Int, every: Int, dryRun: Bool = false) async throws -> String {
         if let problem = WalletCommand.jupiterDCAProblem(usdc: usdc, orders: orders) { throw ExecutionError(problem) }
         guard asset.resolved, asset.mint != SpotAsset.usdc.mint else { throw ExecutionError("Which coin should the DCA buy?") }
-        let units = NSDecimalNumber(decimal: (usdc * 1_000_000).rounded(0, .down)).uint64Value
+        let units = usdc.sixDecimalUnits
         let have = try await rpc.tokenBalance(owner: wallet.solana, mint: SpotAsset.usdc.mint)
         // A dry run still shows what the guard says of Jupiter's transaction when the wallet is short.
         guard units <= have || dryRun else {
@@ -513,7 +513,7 @@ extension Executor {
         func swaps(mint at: Int, account: Int, _ mint: String) -> Bool {
             if let named = key(at) { return named == mint }
             guard let taker = key(0), let own = key(account) else { return false }
-            return [SPL.tokenProgram, SPL.token2022Program].contains { (try? SPL.associatedAccount(owner: taker, mint: mint, program: $0)) == own }
+            return SPL.isAssociated(own, owner: taker, mint: mint)
         }
         return swaps(mint: 6, account: 2, from) && swaps(mint: 8, account: 4, to)
     }
@@ -605,7 +605,7 @@ extension Executor {
         let found: (outcome: SolanaRPC.Outcome, transaction: String?)
         do { found = try await rpc.waitForCosigned(ours, signer: wallet.solana, blockhash: blockhash, after: slot, timeout: timeout) } catch {
             throw ExecutionError("Jupiter didn't say whether it sent the swap (\(said)), and the chain doesn't show it yet. "
-                                 + "Check https://solscan.io/account/\(wallet.solana) before swapping again.")
+                                 + "Check \(Explorer.solanaAccount(wallet.solana)) before swapping again.")
         }
         switch found.outcome {
         case .confirmed:
@@ -634,9 +634,9 @@ extension Executor {
     /// the user approved; the live one must stay within 1% of it, and 1Click itself must have the deposit address bound
     /// to our recipient, refund address, asset and amount.
     public func buyNear(usdc: Decimal, account: String) async throws -> String {
-        let units = NSDecimalNumber(decimal: (usdc * 1_000_000).rounded(0, .down)).uint64Value
+        let units = usdc.sixDecimalUnits
         guard usdc >= 1 else { throw ExecutionError("Buy NEAR from 1 USDC: below that 1Click's fee eats too much.") }
-        guard account.wholeMatch(of: /[0-9a-f]{64}/) != nil else { throw ExecutionError("That is not a NEAR implicit account.") }
+        guard AddressCheck.isNEARImplicit(account) else { throw ExecutionError("That is not a NEAR implicit account.") }
         let onSolana = Decimal(try await rpc.tokenBalance(owner: wallet.solana, mint: Relay.Currency.solanaUSDC)) / 1_000_000
         let idle = Dictionary(await idleUSDC().map { ($0.net.key, $0.usdc) }, uniquingKeysWith: +)
         let src = Self.nearSource(usdc: usdc, onSolana: onSolana, held: { idle[$0] })
@@ -712,7 +712,7 @@ extension Executor {
     /// our address there as recipient and our NEAR account for refunds; the signer builds the wrap.near transaction itself
     /// from the amount and the deposit address.
     public func sellNear(amount requested: Decimal?, account: String, to net: EVMNetwork? = nil) async throws -> String {
-        guard account.wholeMatch(of: /[0-9a-f]{64}/) != nil else { throw ExecutionError("That is not a NEAR implicit account.") }
+        guard AddressCheck.isNEARImplicit(account) else { throw ExecutionError("That is not a NEAR implicit account.") }
         let destination = try net.map { n in
             guard let asset = OneClick.Asset.usdc(onEVM: n.key) else { throw ExecutionError("1Click pays NEAR's USDC on Solana, Base, Arbitrum and Ethereum, not on \(n.name).") }
             return asset
@@ -735,7 +735,7 @@ extension Executor {
         var envelope = Envelope.approve(input: near, quotedOutput: Decimal(string: shown.amountOutFormatted) ?? 0)
         let quote = try await OneClick.quote(dry: false, origin: OneClick.Asset.near, destination: destination,
                                              amount: units, refundTo: account, recipient: recipient)
-        guard let deposit = quote.depositAddress, deposit.wholeMatch(of: /[0-9a-f]{64}/) != nil else {
+        guard let deposit = quote.depositAddress, AddressCheck.isNEARImplicit(deposit) else {
             throw ExecutionError("1Click gave no NEAR deposit account.")
         }
         envelope.destination = deposit
@@ -757,7 +757,7 @@ extension Executor {
         let started = Date(), estimate = quote.timeEstimate
         let landing: @Sendable () async throws -> String = { [self] in
             let s = try await oneClickSettled(deposit, refund: "wNEAR went back to your NEAR account", estimate: estimate)
-            let line = "Sold \(Fmt.num(near, maxFraction: 6)) NEAR for \(Fmt.num(Decimal(string: s.amountOutFormatted ?? "") ?? 0)) USDC in \(Int(Date().timeIntervalSince(started))) s — on \(place). https://nearblocks.io/txns/\(hash)"
+            let line = "Sold \(Fmt.num(near, maxFraction: 6)) NEAR for \(Fmt.num(Decimal(string: s.amountOutFormatted ?? "") ?? 0)) USDC in \(Int(Date().timeIntervalSince(started))) s — on \(place). \(Explorer.nearTx(hash))"
             report(line)
             return line
         }
@@ -794,7 +794,7 @@ extension Executor {
             }
             amount = min(requested ?? equity.withdrawable, equity.withdrawable)
         }
-        let units = NSDecimalNumber(decimal: (amount * 1_000_000).rounded(0, .down)).uint64Value
+        let units = amount.sixDecimalUnits
         let action = MsgPack.map([("type", .string("vaultTransfer")), ("vaultAddress", .string(HLGuard.hlpVault)),
                                   ("isDeposit", .bool(deposit)), ("usd", .uint(units))])
         let reply = try await post(action, label: deposit ? "HLP deposit" : "HLP withdraw")

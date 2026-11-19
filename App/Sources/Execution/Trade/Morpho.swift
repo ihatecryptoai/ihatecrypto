@@ -36,7 +36,7 @@ extension Executor {
         let rpc = v.rpc, vault = v.address, usdc = v.usdc, me = wallet.evm
         // The vault's asset is re-read from its own network before anything is signed.
         try await MorphoVault.verify(v)
-        func units(_ d: Decimal) -> UInt64 { NSDecimalNumber(decimal: (d * 1_000_000).rounded(0, .down)).uint64Value }
+        func units(_ d: Decimal) -> UInt64 { d.sixDecimalUnits }
 
         guard deposit else {
             let inside = try await MorphoVault.value(me, v)

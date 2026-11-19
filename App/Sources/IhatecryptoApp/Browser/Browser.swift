@@ -422,7 +422,7 @@ final class Browser {
                 let name = String(data: d.dropFirst(64).prefix(length), encoding: .utf8).map { Holding.plain($0, max: 12) }
                 return name?.isEmpty == false ? name : nil
             } ?? "token \(to.prefix(8))…"
-            return (to, symbol, ABI.decimals(try? await rpc.read(to, Data([0x31, 0x3c, 0xe5, 0x67]))))
+            return (to, symbol, ABI.decimals(try? await rpc.read(to, ABI.decimalsCall)))
         }
         // A token that doesn't answer decimals() (a revert, a node down, past 36) has no amount to show: 18 was guessed,
         // and 5,000,000 USDC read «0.000005 USDC». ihatecrypto doesn't sign an amount it can't show.
@@ -724,7 +724,7 @@ final class Browser {
     private func tokenAccounts(_ owner: String) async throws
         -> (accounts: [String: (mint: String, amount: UInt64, decimals: Int, lamports: UInt64)], rights: [String: SolanaAccountRights]) {
         var items: [[String: Any]] = []
-        for program in [SPL.tokenProgram, SPL.token2022Program] {
+        for program in SPL.tokenPrograms {
             let r = try await rpc.call("getTokenAccountsByOwner", [owner, ["programId": program], ["encoding": "jsonParsed", "commitment": "finalized"]]) as? [String: Any]
             items += r?["value"] as? [[String: Any]] ?? []
         }

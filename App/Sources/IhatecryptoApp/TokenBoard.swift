@@ -606,10 +606,10 @@ struct AssetActions: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Flow(spacing: 6) {
-                pill("Ask in chat", "bubble.left", sell: false,
+                pill("Ask in chat", "bubble.left",
                      help: "Your next message in the chat is about \(symbol): its network, price and what you hold go along", action: ask)
                 ForEach(trades, id: \.phrase) { p in
-                    pill(p.title, p.icon, sell: p.title == "Sell", help: "Puts “\(p.phrase)” into the chat") { ws.suggest(p.phrase) }
+                    pill(p.title, p.icon, help: "Puts “\(p.phrase)” into the chat") { ws.suggest(p.phrase) }
                 }
             }
             if let source { Text(source).font(.ui(10)).foregroundStyle(.tertiary).lineLimit(1) }
@@ -617,11 +617,11 @@ struct AssetActions: View {
     }
 
     /// Grey with the text's own colour: the accent is kept for a card's one main action (Confirm) and for what's selected.
-    private func pill(_ title: String, _ icon: String, sell: Bool, help: String, action: @escaping () -> Void) -> some View {
+    private func pill(_ title: String, _ icon: String, help: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: icon).font(.ui(12, .semibold)).foregroundStyle(sell ? AnyShapeStyle(Brand.loss) : AnyShapeStyle(.primary))
+            Label(title, systemImage: icon).font(.ui(12, .semibold)).foregroundStyle(.primary)
                 .padding(.horizontal, 12).padding(.vertical, 6)
-                .background(Capsule().fill(sell ? Brand.loss.opacity(0.1) : Color.primary.opacity(0.07)))
+                .background(Capsule().fill(Color.primary.opacity(0.07)))
         }
         .buttonStyle(.plain).pointerStyle(.link).help(help)
     }

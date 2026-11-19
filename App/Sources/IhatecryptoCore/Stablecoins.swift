@@ -40,11 +40,11 @@ public enum Stablecoins {
                      Coin(symbol: "USDS", address: "0x6491c05a82219b8d1479057361ff1654749b876b", decimals: 18),
                      Coin(symbol: "USDe", address: usde, decimals: 18),
                      Coin(symbol: "DAI", address: "0xda10009cbd5d07dd0cecc66161fc93d7c9000da1", decimals: 18)],
-        "optimism": [Coin(symbol: "USDC", address: "0x0b2c639c533813f4aa9d7837caf62653d097ff85", decimals: 6),
+        "optimism": [Coin(symbol: "USDC", address: EVMUSDC.optimism, decimals: 6),
                      Coin(symbol: "USDT", address: "0x94b008aa00579c1307b0ef2c499ad98a8ce58e58", decimals: 6),
                      Coin(symbol: "USDT0", address: "0x01bff41798a0bcf287b996046ca68b395dbc1071", decimals: 6, also: ["USD₮0"]),
                      Coin(symbol: "DAI", address: "0xda10009cbd5d07dd0cecc66161fc93d7c9000da1", decimals: 18)],
-        "polygon": [Coin(symbol: "USDC", address: "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359", decimals: 6),
+        "polygon": [Coin(symbol: "USDC", address: EVMUSDC.polygon, decimals: 6),
                     Coin(symbol: "USDT", address: "0xc2132d05d31c914a87c6611c10748aeb04b58e8f", decimals: 6, also: usdt0),
                     Coin(symbol: "DAI", address: "0x8f3cf7ad23cd3cadbd9735aff958023239c6a063", decimals: 18)],
         // Binance-Peg: 18 decimals, USDC too.

@@ -80,7 +80,7 @@ extension Executor {
     /// Borrows `usdc` on Aave (variable rate) to this wallet, refused when the health factor would fall under
     /// `minimumHealth` or past what Aave lets it borrow.
     public func aaveBorrow(_ m: AaveV3.Market, usdc: Decimal) async throws -> String {
-        let units = NSDecimalNumber(decimal: (usdc * 1_000_000).rounded(0, .down)).uint64Value
+        let units = usdc.sixDecimalUnits
         guard units > 0 else { throw ExecutionError("Say how many USDC to borrow.") }
         let p = try await aaveBorrowPreview(m, usdc: usdc)
         guard p.now.collateral > 0 else {

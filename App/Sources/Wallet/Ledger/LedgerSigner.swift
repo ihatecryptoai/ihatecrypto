@@ -77,7 +77,7 @@ public struct LedgerSigner: TradeSigner {
     /// The first SPL token transfer in the message and whose account it pays, when the payee is one of `owners` (our
     /// own or an approved address): its associated account for the mint must be exactly the destination.
     static func tokenTransfer(_ m: SolanaMessage, accounts: [String], owners: [String]) -> (account: String, owner: String, mint: String)? {
-        let programs: Set<String> = [SPL.tokenProgram, SPL.token2022Program]
+        let programs = Set(SPL.tokenPrograms)
         for ix in m.instructions where ix.programIndex < accounts.count && programs.contains(accounts[ix.programIndex]) {
             // TransferChecked: source, mint, destination, owner.
             guard ix.data.first == 12, ix.accounts.count >= 4, ix.accounts[1] < accounts.count, ix.accounts[2] < accounts.count else { continue }

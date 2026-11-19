@@ -129,7 +129,7 @@ struct IntentsJourney {
         }
     }
 
-    var explorer: URL? { deposit.flatMap { URL(string: "https://explorer.near-intents.org/transactions/\($0)") } }
+    var explorer: URL? { deposit.flatMap { URL(string: Explorer.nearIntents($0)) } }
 
     static func duration(_ t: TimeInterval) -> String {
         let s = max(0, Int(t.rounded()))

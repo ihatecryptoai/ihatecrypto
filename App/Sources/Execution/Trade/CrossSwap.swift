@@ -145,7 +145,7 @@ extension Executor {
         let started = Date()
         let link: String
         if from == "solana" {
-            link = "https://solscan.io/tx/" + (try await crossFromSolana(quote, origin, to: destination.chain, units: units, what: what))
+            link = Explorer.solanaTx(try await crossFromSolana(quote, origin, to: destination.chain, units: units, what: what))
         } else {
             guard let net = EVMNetwork.named(from) else { throw ExecutionError("ihatecrypto doesn't move money on \(from).") }
             let hash = try await crossFromEVM(quote, origin, net, units: units, sent: sent)

@@ -521,7 +521,7 @@ enum Signer {
 
         case .signNearIntentDeposit(let amount, let depositAddress, let nonce, let blockHash):
             guard let yocto = UInt128(amount), yocto > 0 else { throw WalletError("Not a NEAR amount: \(amount).") }
-            guard depositAddress.wholeMatch(of: /[0-9a-f]{64}/) != nil else { throw WalletError("Not a 1Click deposit account: \(depositAddress).") }
+            guard AddressCheck.isNEARImplicit(depositAddress) else { throw WalletError("Not a 1Click deposit account: \(depositAddress).") }
             guard blockHash.count == 32 else { throw WalletError("A NEAR block hash is 32 bytes.") }
             let doing = "sell \(NearTransaction.near(yocto)) NEAR: wrapped and sent to the 1Click deposit \(depositAddress.prefix(8))…\(depositAddress.suffix(6))"
             try approve([depositAddress], doing: doing)
@@ -1355,9 +1355,7 @@ enum Signer {
     /// one of the transaction's own accounts as the mint. A made-up "this is your account" is dropped.
     static func verifiedOwners(_ claimed: [String: String], mints: [String]) -> [String: String] {
         claimed.filter { account, owner in
-            mints.contains { mint in
-                [SPL.tokenProgram, SPL.token2022Program].contains { (try? SPL.associatedAccount(owner: owner, mint: mint, program: $0)) == account }
-            }
+            mints.contains { SPL.isAssociated(account, owner: owner, mint: $0) }
         }
     }
 }

@@ -32,10 +32,10 @@ public struct Permit3009: Codable, Sendable, Equatable {
     public static let tokens: [String: (name: String, version: String, symbol: String)] = [
         "8453:\(EVMUSDC.base)": ("USD Coin", "2", "USDC"),
         "42161:\(EVMUSDC.arbitrum)": ("USD Coin", "2", "USDC"),
-        "10:0x0b2c639c533813f4aa9d7837caf62653d097ff85": ("USD Coin", "2", "USDC"),
-        "137:0x3c499c542cef5e3811e1192ce70d8cc03d5c3359": ("USD Coin", "2", "USDC"),
+        "10:\(EVMUSDC.optimism)": ("USD Coin", "2", "USDC"),
+        "137:\(EVMUSDC.polygon)": ("USD Coin", "2", "USDC"),
         "1:\(EVMUSDC.ethereum)": ("USD Coin", "2", "USDC"),
-        "4663:0x5fc5360d0400a0fd4f2af552add042d716f1d168": ("Global Dollar", "1", "USDG"),
+        "4663:\(EVMDollar.robinhoodUSDG)": ("Global Dollar", "1", "USDG"),
     ]
     /// Relay's approval proxies, at one address on every network: v3, and v3.2 from 2026-10-26 (both stay live a while).
     public static let relayProxies: Set<String> = ["0xccc88a9d1b4ed6b0eaba998850414b24f1c315be", "0x5567954cd026cebfe486062cb75848e0f1c12e58"]

@@ -39,7 +39,7 @@ extension Executor {
     /// This wallet's own address on `place`: Solana's, the EVM one, or its NEAR account (`near`, from the signer).
     func intentAddress(_ place: String, near: String?) throws -> String {
         if place == "near" {
-            guard let near, near.wholeMatch(of: /[0-9a-f]{64}/) != nil else { throw ExecutionError("The signer has no NEAR account for this wallet.") }
+            guard let near, AddressCheck.isNEARImplicit(near) else { throw ExecutionError("The signer has no NEAR account for this wallet.") }
             return near
         }
         return place == "solana" ? wallet.solana : wallet.evm

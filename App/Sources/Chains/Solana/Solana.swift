@@ -76,7 +76,7 @@ public struct SolanaRPC: Sendable {
 
     private func amount(owner: String, mint: String, commitment: String) async throws -> Decimal? {
         let info = try await call("getAccountInfo", [mint, ["encoding": "base64", "commitment": "finalized"]]) as? [String: Any]
-        guard let program = (info?["value"] as? [String: Any])?["owner"] as? String, [SPL.tokenProgram, SPL.token2022Program].contains(program) else {
+        guard let program = (info?["value"] as? [String: Any])?["owner"] as? String, SPL.isTokenProgram(program) else {
             throw WalletError("\(mint) isn't a token mint on Solana.")
         }
         let account = try SPL.associatedAccount(owner: owner, mint: mint, program: program)

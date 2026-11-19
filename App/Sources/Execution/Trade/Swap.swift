@@ -89,22 +89,14 @@ extension Executor {
                 }
                 throw ExecutionError("\(ref.uppercased()) isn't on \(rpc.chainId == 999 ? "ihatecrypto's HyperEVM list (UBTC, UETH, USOL, kHYPE, USDT0)" : "Uniswap's token list") for \(net.name). To buy it anyway, name it by its contract: “buy token 0x… on \(net.key) for 5 USDC”.")
             }
-            guard ABI.uint(in: try await rpc.read(t.address, Data([0x31, 0x3c, 0xe5, 0x67])), word: 0) == UInt64(t.decimals) else {
+            guard ABI.uint(in: try await rpc.read(t.address, ABI.decimalsCall), word: 0) == UInt64(t.decimals) else {
                 throw ExecutionError("The \(t.symbol) contract on \(net.name) doesn't match Uniswap's list. Nothing was signed.")
             }
             return t
         }
-        guard let info = try await TokenLookup.lookup(ref).first(where: { $0.chain == net.key }) else {
-            throw ExecutionError("This contract doesn't trade on \(net.name).")
-        }
-        guard let liquidity = info.liquidityUSD, liquidity >= 50_000 else {
-            throw ExecutionError("\(info.symbol) has only \(Fmt.usd(info.liquidityUSD ?? 0)) of liquidity on \(net.name): too thin to trade safely.")
-        }
-        guard let decimals = ABI.uint(in: try await rpc.read(ref, Data([0x31, 0x3c, 0xe5, 0x67])), word: 0), decimals <= 36 else {
-            throw ExecutionError("The contract doesn't answer decimals(): not a token ihatecrypto can trade.")
-        }
-        let symbol = ABI.string(try await rpc.read(ref, Data([0x95, 0xd8, 0x9b, 0x41]))) ?? info.symbol
-        return EVMTokens.Token(symbol: symbol, name: info.name, address: ref.lowercased(), decimals: Int(decimals))
+        let (info, decimals, symbol) = try await TokenLookup.listedToken(ref, chain: net.key, rpc: rpc,
+                                                                        notListed: "This contract doesn't trade on \(net.name).", place: net.name)
+        return EVMTokens.Token(symbol: symbol, name: info.name, address: ref.lowercased(), decimals: decimals)
     }
 
     /// The Uniswap v3 route with the most output: one pool, or two through WETH.
@@ -245,7 +237,7 @@ extension Executor {
         let token = try await evmToken(ref, on: net)
         let scale = Decimal(sign: .plus, exponent: token.decimals, significand: 1)
         if let usdc {
-            let units = NSDecimalNumber(decimal: (usdc * 1_000_000).rounded(0, .down)).uint64Value
+            let units = usdc.sixDecimalUnits
             if let here = try await buyHere(net, token, units: units, from: from, uni, quoteOnly: true) {
                 return [("here:" + here.pair.title, "\(Fmt.num(here.pair.out / scale, maxFraction: 6)) \(token.symbol)\(here.pair.impactText)", usdc)]
             }
@@ -295,7 +287,7 @@ extension Executor {
     public func buyOn(_ net: EVMNetwork, _ ref: String, usdc: Decimal, prefer: String? = nil, from: String? = nil, shown: String? = nil) async throws -> String {
         guard let uni = UniswapV3.on(net.rpc.chainId) else { throw ExecutionError("ihatecrypto swaps on Solana, Base, Arbitrum, Polygon, Ethereum, Optimism, BNB Chain and HyperEVM.") }
         let token = try await evmToken(ref, on: net), me = wallet.evm
-        let units = NSDecimalNumber(decimal: (usdc * 1_000_000).rounded(0, .down)).uint64Value
+        let units = usdc.sixDecimalUnits
         guard units > 0 else { throw ExecutionError("No USDC to buy with. Nothing was signed.") }
         let scale = Decimal(sign: .plus, exponent: token.decimals, significand: 1)
         func amount(_ raw: Decimal) -> String { "\(Fmt.num(raw / scale, maxFraction: 6)) \(token.symbol)" }
@@ -551,7 +543,7 @@ extension Executor {
     /// of «what a task bought» is capped at. nil: not an EVM network ihatecrypto knows, or decimals() not answered.
     public func heldTokens(_ contract: String, on network: String) async throws -> Decimal? {
         guard let net = EVMNetwork.named(network),
-              let decimals = ABI.uint(in: try await net.rpc.read(contract, Data([0x31, 0x3c, 0xe5, 0x67])), word: 0), decimals <= 36 else { return nil }
+              let decimals = ABI.decimals(try await net.rpc.read(contract, ABI.decimalsCall)) else { return nil }
         return try await balance(contract, on: net.rpc) / pow(Decimal(10), Int(decimals))
     }
 
@@ -850,6 +842,9 @@ extension Executor {
         return ("\(Fmt.num(p.out / scale, maxFraction: 6)) \(p.tokenOut.symbol)\(p.impactText)", p.title)
     }
 
+    /// `raw` units of `t` as the card says them: «0.5 WETH».
+    func tokenAmount(_ raw: Decimal, _ t: EVMTokens.Token) -> String { "\(Fmt.num(raw / Decimal(sign: .plus, exponent: t.decimals, significand: 1), maxFraction: 8)) \(t.symbol)" }
+
     /// «swap 0.01 ETH for AERO on Base», «swap all DEGEN for AERO on base»: one token for another on the network, straight —
     /// the best of Uniswap v2, v3 and v4 for the pair (pairSwap), no USDC in the middle, paying only this wallet. The
     /// network's own coin goes into a v4 pool of it as the call's value, or is wrapped first (its WETH, one transaction);
@@ -860,10 +855,9 @@ extension Executor {
         guard let uni = UniswapV3.on(net.rpc.chainId) else { throw ExecutionError("No Uniswap on \(net.name).") }
         let rpc = net.rpc, me = wallet.evm
         try await holdsPairImpact(net, p)
-        func show(_ raw: Decimal, _ t: EVMTokens.Token) -> String { "\(Fmt.num(raw / Decimal(sign: .plus, exponent: t.decimals, significand: 1), maxFraction: 8)) \(t.symbol)" }
         let coinOut = p.coinOut, tokenOut = p.tokenOut.address
         @Sendable func held() async throws -> Decimal { coinOut ? Decimal(try await rpc.balance(me)) : try await self.balance(tokenOut, on: rpc) }
-        let what = show(p.units, p.tokenIn)
+        let what = tokenAmount(p.units, p.tokenIn)
         guard p.units <= Decimal(UInt64.max) || !p.coinIn else { throw ExecutionError("At most 18 \(net.gasCoin) at once. Nothing was signed.") }
         try await ensureEVM(net, usdc: 0)
         // The coin wrapped first leaves the approve and the swap to pay their fees after it: room for them is checked
@@ -883,12 +877,12 @@ extension Executor {
         let via = p.route != nil || p.kyber != nil || p.relayOut != nil ? ", on \(p.title)" : ""
         // ponytail: a token-for-token swap has no dollar cost to record; the P/L by token counts only buys and sales for USDC.
         guard let got = received ?? after.map({ $0 - before }) else {
-            return "Swapped \(what) for ≈ \(show(p.out, p.tokenOut)) on \(net.name)\(via): the swap went through, and the node hasn't shown the "
+            return "Swapped \(what) for ≈ \(tokenAmount(p.out, p.tokenOut)) on \(net.name)\(via): the swap went through, and the node hasn't shown the "
                 + "\(p.tokenOut.symbol) yet. \(net.explorer)/tx/\(last)"
         }
         let approx = p.direct && p.coinOut ? "≈ " : ""
-        let holds = after.map { " You hold \(show($0, p.tokenOut)) there." } ?? ""
-        return "Swapped \(what) for \(approx)\(show(got, p.tokenOut)) on \(net.name)\(via).\(holds) \(net.explorer)/tx/\(last)"
+        let holds = after.map { " You hold \(tokenAmount($0, p.tokenOut)) there." } ?? ""
+        return "Swapped \(what) for \(approx)\(tokenAmount(got, p.tokenOut)) on \(net.name)\(via).\(holds) \(net.explorer)/tx/\(last)"
     }
 
     /// The coin a wrap may take when the transactions after it pay their fees from the same balance: nil when `value`
@@ -908,7 +902,6 @@ extension Executor {
         guard let weth = UniswapV2.on(net.rpc.chainId)?.weth else { throw ExecutionError("No wrapped \(net.gasCoin) known on \(net.name).") }
         let rpc = net.rpc, wrappedName = "W" + net.gasCoin
         let wei = p.coinIn ? NSDecimalNumber(decimal: p.units).uint64Value : 0
-        func show(_ raw: Decimal, _ t: EVMTokens.Token) -> String { "\(Fmt.num(raw / Decimal(sign: .plus, exponent: t.decimals, significand: 1), maxFraction: 8)) \(t.symbol)" }
         // The card the swap's own signatures are held to at the signer: what goes in, at most this much, back to this wallet.
         let card = "\(what) → \(p.tokenOut.symbol)"
         // The coin wrapped into its WETH, then what spends it; a failure after the wrap says where the money is now. One
@@ -927,7 +920,7 @@ extension Executor {
             // refusal or a loss past the cap then leaves nothing wrapped. It quotes the wrapped token the wallet doesn't hold
             // yet (bestPair's quote does the same). Then the wrap, the exact approve and the call to its proxy.
             let q = try await relayPairQuote(net, from: p.tokenIn.address, to: p.coinOut ? UniswapV4.native : p.tokenOut.address, units: p.units)
-            report("\(what) → \(p.tokenOut.symbol) on \(net.name) through Relay's swap: ≈ \(show(q.out, p.tokenOut)).")
+            report("\(what) → \(p.tokenOut.symbol) on \(net.name) through Relay's swap: ≈ \(tokenAmount(q.out, p.tokenOut)).")
             let last = try await wrapThen {
                 try await approveAndSend(rpc, token: p.tokenIn.address, spender: q.proxy, units: p.units,
                                          approveNote: "Approve exactly \(p.coinIn ? "\(Fmt.num(p.units / 1e18, maxFraction: 8)) \(wrappedName)" : what) to Relay",
@@ -938,11 +931,11 @@ extension Executor {
             return (last, nil)
         }
         if let k = p.kyber {
-            report("\(what) → \(p.tokenOut.symbol) on \(net.name) through KyberSwap: ≈ \(show(k.out, p.tokenOut))\(p.impactText).")
+            report("\(what) → \(p.tokenOut.symbol) on \(net.name) through KyberSwap: ≈ \(tokenAmount(k.out, p.tokenOut))\(p.impactText).")
             return (try await kyberSwap(net, k, tokenIn: p.tokenIn, tokenOut: p.tokenOut, units: p.units, what: what, card: card), nil)
         }
         if let route = p.route {
-            report("\(what) → \(p.tokenOut.symbol) on \(net.name), on \(route.title)\(p.direct ? " (\(net.gasCoin) itself, no wrap)" : ""): ≈ \(show(route.out, p.tokenOut))\(route.impactText).")
+            report("\(what) → \(p.tokenOut.symbol) on \(net.name), on \(route.title)\(p.direct ? " (\(net.gasCoin) itself, no wrap)" : ""): ≈ \(tokenAmount(route.out, p.tokenOut))\(route.impactText).")
             if p.direct {
                 let last = try await swapUniswap(route, on: net, uni, tokenIn: p.coinIn ? UniswapV4.native : p.tokenIn.address, units: p.units, what: what, note: note,
                                                  card: card)

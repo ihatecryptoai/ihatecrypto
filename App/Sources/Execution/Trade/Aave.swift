@@ -127,7 +127,7 @@ extension Executor {
         // Pool and aToken are re-read from the market's own network before anything is signed.
         let apy = try await AaveV3.verify(m)
         let usdc = m.usdc, pool = m.pool, me = wallet.evm
-        func units(_ d: Decimal) -> UInt64 { NSDecimalNumber(decimal: (d * 1_000_000).rounded(0, .down)).uint64Value }
+        func units(_ d: Decimal) -> UInt64 { d.sixDecimalUnits }
 
         guard deposit else {
             let supplied = try await rpc.tokenBalance(m.aUSDC, owner: me)
@@ -227,7 +227,7 @@ extension Executor {
     /// USDC from Solana to our own address on Base, Arbitrum or Robinhood Chain (USDG there) over Relay, with a little
     /// ETH for gas when there is none. `usdc` is what arrives.
     public func solanaToEVM(_ net: EVMNetwork, usdc: Decimal) async throws -> String {
-        let units = NSDecimalNumber(decimal: (usdc * 1_000_000).rounded(0, .down)).uint64Value
+        let units = usdc.sixDecimalUnits
         guard units >= 500_000 else { throw ExecutionError("At least 0.5 USDC: less isn't worth the bridge.") }
         let stable = net.key == "robinhood" ? "USDG" : "USDC"
         let before = try await net.usdcBalance(wallet.evm)
@@ -262,7 +262,7 @@ extension Executor {
         let have = try await net.usdcBalance(me)
         // On Tempo the fees come out of this USDC: a cent of it stays.
         let spendable = have > net.feeReserve ? have - net.feeReserve : 0
-        let amount = requested.map { min(NSDecimalNumber(decimal: ($0 * 1_000_000).rounded(0, .down)).uint64Value, spendable) } ?? spendable
+        let amount = requested.map { min($0.sixDecimalUnits, spendable) } ?? spendable
         guard amount >= 500_000 else { throw ExecutionError("\(show(have)) USDC on \(net.name) — below the half-dollar a bridge is worth.") }
         // Gas for what comes next there (a buy on Robinhood Chain), when the destination has a gas coin and too little of it.
         var topup: Decimal?
@@ -425,7 +425,7 @@ extension Executor {
             try await Relay.postPermit(m.permit, signature: signatures[1].hex)
         }
         report("Signed: Relay takes \(show(amount)) USDC on \(net.name) by signature and pays the gas there; ≈ \(Fmt.num(arriving, maxFraction: 6)) \(stable) to \(there).")
-        return try await relayArrival(quote.requestId, link: "https://relay.link/transaction/\(quote.requestId)", from: net, to: dest, hyperliquid: hyperliquid,
+        return try await relayArrival(quote.requestId, link: Explorer.relay(quote.requestId), from: net, to: dest, hyperliquid: hyperliquid,
                                       before: before, arriving: arriving, sent: show(amount), stable: stable, there: there, gas: topup != nil, sol: sol)
     }
 

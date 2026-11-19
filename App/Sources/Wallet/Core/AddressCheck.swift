@@ -10,6 +10,8 @@ public enum AddressCheck {
     public static func isSolana(_ s: String) -> Bool { s.wholeMatch(of: solanaShape) != nil }
     /// Whether a text has an EVM or a Solana address anywhere in it.
     public static func containsAddress(_ text: String) -> Bool { text.contains(anyShape) }
+    /// 64 lowercase hex characters: a NEAR implicit account (an ed25519 key's own account), as 1Click's deposits are.
+    public static func isNEARImplicit(_ s: String) -> Bool { s.wholeMatch(of: /[0-9a-f]{64}/) != nil }
 
     /// The two shapes as patterns, for a bigger expression built around them (the injection guard's), and compiled.
     public static let evmPattern = #"0x[0-9a-fA-F]{40}"#
@@ -72,7 +74,7 @@ public enum AddressCheck {
             return traps[a.lowercased()]
         case .near:
             // An implicit account (64 hex, lower case) or a named one: lower-case parts joined by dots, ending in .near.
-            guard a.wholeMatch(of: /[0-9a-f]{64}/) != nil || (a.count <= 64 && a.wholeMatch(of: /[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.near/) != nil) else {
+            guard isNEARImplicit(a) || (a.count <= 64 && a.wholeMatch(of: /[a-z0-9_-]+(?:\.[a-z0-9_-]+)*\.near/) != nil) else {
                 return "Not a NEAR account: 64 hex characters, or a name ending in .near (lower case)."
             }
             return nil

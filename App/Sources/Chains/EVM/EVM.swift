@@ -275,6 +275,9 @@ public enum ABI {
         return data.subdata(in: (i * 32 + 24)..<((i + 1) * 32)).reduce(0) { $0 << 8 | UInt64($1) }
     }
 
+    /// ERC-20's decimals(), symbol() and name() calls, as eth_call data.
+    public static let decimalsCall = Data([0x31, 0x3c, 0xe5, 0x67]), symbolCall = Data([0x95, 0xd8, 0x9b, 0x41]), nameCall = Data([0x06, 0xfd, 0xde, 0x03])
+
     /// decimals()'s answer as a token can have it; nil when it didn't answer (a revert, a node down, an EOA's «0x») or
     /// answered past 36 (no real token; 10^37 units overflow the amounts' Decimal). Never guessed.
     public static func decimals(_ answer: Data?) -> Int? {
@@ -350,7 +353,7 @@ public struct EVMRPC: Sendable {
     public static let robinhood = EVMRPC(url: URL(string: "https://rpc.mainnet.chain.robinhood.com")!, chainId: 4663,
                                          fallbacks: [URL(string: "https://robinhood.drpc.org")!], followsSettings: true)
     /// USDG (Global Dollar), Robinhood Chain's dollar, 6 decimals — docs.robinhood.com/chain/contracts.
-    public static let robinhoodUSDG = "0x5fc5360d0400a0fd4f2af552add042d716f1d168"
+    public static let robinhoodUSDG = EVMDollar.robinhoodUSDG
     /// Coinbase's own node first: base.drpc.org answers 429 «Public endpoint rate limit» to every call after a short
     /// burst, so each read lost a second's retry on it. mainnet.base.org served calls, receipts, eth_simulateV1 and
     /// estimates with an override and 120 calls in bursts of 30 without an error — it queues a burst instead (30 at once:
@@ -364,7 +367,7 @@ public struct EVMRPC: Sendable {
     public static let polygon = EVMRPC(url: URL(string: "https://polygon.drpc.org")!, chainId: 137, fallbacks: [URL(string: "https://polygon.gateway.tenderly.co")!],
                                        followsSettings: true)
     /// Circle's native USDC on Polygon, not the bridged USDC.e.
-    public static let polygonUSDC = "0x3c499c542cef5e3811e1192ce70d8cc03d5c3359"
+    public static let polygonUSDC = EVMUSDC.polygon
     /// Ethereum mainnet: a supply costs dollars of gas here, so the planners weigh it before choosing it.
     /// Its transactions go through MEV Blocker (rpc.mevblocker.io): out of the public mempool, so a swap can't be
     /// front-run or sandwiched; it simulates each first and refuses one that would revert, unpaid; it takes type-4
@@ -393,7 +396,7 @@ public struct EVMRPC: Sendable {
     public static let optimism = EVMRPC(url: URL(string: "https://mainnet.optimism.io")!, chainId: 10,
                                         fallbacks: [URL(string: "https://optimism.drpc.org")!], followsSettings: true)
     /// Circle's native USDC on Optimism, the one Relay delivers.
-    public static let optimismUSDC = "0x0b2c639c533813f4aa9d7837caf62653d097ff85"
+    public static let optimismUSDC = EVMUSDC.optimism
 
     /// BNB Chain (BSC), gas in BNB at 0.05 gwei: BNB Chain's own seed node, then publicnode, then drpc, which answered 429
     /// to every call on 2026-11-05 (the other two served calls, receipts, eth_simulateV1, estimates with an override and

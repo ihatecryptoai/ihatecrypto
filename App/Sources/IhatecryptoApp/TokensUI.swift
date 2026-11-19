@@ -62,8 +62,8 @@ extension Workspace {
             // Names as the token's maker wrote them, made plain for the screen and the chat (research E-9).
             var token = FavoriteToken(chain: info.chain, address: info.address, name: Holding.plain(info.name, max: 32), symbol: Holding.plain(info.symbol), image: info.imageURL)
             // What the contract says about itself wins over any listing.
-            if let rpc = token.rpc, let s = ABI.string((try? await rpc.read(address, Data([0x95, 0xd8, 0x9b, 0x41]))) ?? Data()),
-               let n = ABI.string((try? await rpc.read(address, Data([0x06, 0xfd, 0xde, 0x03]))) ?? Data()) {
+            if let rpc = token.rpc, let s = ABI.string((try? await rpc.read(address, ABI.symbolCall)) ?? Data()),
+               let n = ABI.string((try? await rpc.read(address, ABI.nameCall)) ?? Data()) {
                 token = FavoriteToken(chain: info.chain, address: info.address, name: Holding.plain(n, max: 32), symbol: Holding.plain(s), image: info.imageURL)
             }
             if !favoriteTokens.contains(where: { $0.id == token.id }) { favoriteTokens.append(token) }
@@ -160,7 +160,7 @@ extension Workspace {
         var held: [String: Decimal] = [:]
         for t in favoriteTokens {
             guard let rpc = t.rpc, let raw = try? await rpc.read(t.address, try ERC20.balanceOf(hlAddress)), let units = ABI.decimal(in: raw, word: 0),
-                  let d = ABI.decimals(try? await rpc.read(t.address, Data([0x31, 0x3c, 0xe5, 0x67]))) else { continue }
+                  let d = ABI.decimals(try? await rpc.read(t.address, ABI.decimalsCall)) else { continue }
             held[t.id] = units / Decimal(sign: .plus, exponent: d, significand: 1)
         }
         tokenBalances.merge(held) { $1 }

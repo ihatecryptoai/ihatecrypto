@@ -71,7 +71,7 @@ extension Executor {
     /// The mint's token program, SPL Token or Token-2022: its owner on chain.
     func tokenProgram(_ mint: String) async throws -> String {
         let info = try await rpc.call("getAccountInfo", [mint, ["encoding": "base64", "commitment": "finalized"]]) as? [String: Any]
-        guard let program = (info?["value"] as? [String: Any])?["owner"] as? String, [SPL.tokenProgram, SPL.token2022Program].contains(program) else {
+        guard let program = (info?["value"] as? [String: Any])?["owner"] as? String, SPL.isTokenProgram(program) else {
             throw ExecutionError("\(mint) isn't a token mint on Solana.")
         }
         return program
@@ -172,7 +172,7 @@ extension Executor {
     /// the first one on the market pays the position's rent). Refused when the health factor would fall under
     /// `minimumHealth` or past Kamino's borrow limit.
     public func kaminoBorrow(usdc: Decimal, against stock: String?, adding: Decimal?) async throws -> String {
-        let units = NSDecimalNumber(decimal: (usdc * 1_000_000).rounded(0, .down)).uint64Value
+        let units = usdc.sixDecimalUnits
         guard units > 0 else { throw ExecutionError("Say how many USDC to borrow.") }
         let p = try await kaminoBorrowPreview(usdc: usdc, against: stock, adding: adding)
         let place = Self.kaminoMarketName(p.market)

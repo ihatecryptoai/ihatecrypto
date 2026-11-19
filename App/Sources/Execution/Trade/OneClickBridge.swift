@@ -61,7 +61,7 @@ extension Executor {
     /// «solana» or an EVM network 1Click pays USDC on. nil `usdc` = all of it on `from`.
     /// What `usdc` from `from` lands on `to` through 1Click now, for the card; nil when it doesn't quote. Nothing is issued.
     public func intentsQuote(from: String, to: String, usdc: Decimal) async -> (out: Decimal, seconds: Int?)? {
-        let units = NSDecimalNumber(decimal: (usdc * 1_000_000).rounded(0, .down)).uint64Value
+        let units = usdc.sixDecimalUnits
         guard units > 0, let q = await oneClickQuote(from: from == "solana" ? nil : from, to: to == "solana" ? nil : to, units: units),
               let out = Decimal(string: q.amountOutFormatted) else { return nil }
         return (out, q.timeEstimate)
@@ -76,7 +76,7 @@ extension Executor {
         }
         let held = if let src, let net = EVMNetwork.named(src) { try await net.usdcBalance(wallet.evm) }
                    else { try await rpc.tokenBalance(owner: wallet.solana, mint: Relay.Currency.solanaUSDC) }
-        let units = usdc.map { NSDecimalNumber(decimal: ($0 * 1_000_000).rounded(0, .down)).uint64Value } ?? held
+        let units = usdc.map { $0.sixDecimalUnits } ?? held
         guard units > 0, units <= held else { throw ExecutionError("\(Fmt.num(Decimal(held) / 1_000_000)) USDC on \(a). Nothing was signed.") }
         guard let q = await oneClickQuote(from: src, to: dst, units: units), let out = Decimal(string: q.amountOutFormatted) else {
             throw ExecutionError("NEAR Intents didn't quote USDC from \(a) to \(b) now. Nothing was signed.")
@@ -217,7 +217,7 @@ extension Executor {
         guard let asset = OneClick.Asset.across[network]?.first(where: { $0.symbol == symbol.uppercased() }) else {
             throw ExecutionError("NEAR Intents doesn't take \(symbol.uppercased()) on \(AddressCheck.Network(rawValue: network)?.title ?? network).")
         }
-        guard nearAccount.wholeMatch(of: /[0-9a-f]{64}/) != nil else { throw ExecutionError("A refund needs the wallet's NEAR account, and it has none.") }
+        guard AddressCheck.isNEARImplicit(nearAccount) else { throw ExecutionError("A refund needs the wallet's NEAR account, and it has none.") }
         let units = (amount * Decimal(sign: .plus, exponent: asset.decimals, significand: 1)).whole
         guard units > 0 else { throw ExecutionError("\(Fmt.num(amount)) \(asset.symbol) is less than its smallest unit.") }
         let quote = try await OneClick.quote(dry: false, origin: asset.id, destination: OneClick.Asset.solanaUSDC, amount: "\(units)",

@@ -111,7 +111,7 @@ public enum Jupiter {
         let tables = (j["addressesByLookupTableAddress"] as? [String: [String]] ?? [:]).sorted { $0.key < $1.key }.map { (address: $0.key, entries: $0.value) }
         // The wallet's own token accounts for both coins, and both mints, stay in the message itself: the signer lets the
         // swap pay only an account the message names, and names the coins on its prompt from the message's own keys.
-        let own = Set([quote.input, quote.output].flatMap { mint in [SPL.tokenProgram, SPL.token2022Program].compactMap { try? SPL.associatedAccount(owner: user, mint: mint, program: $0) } }
+        let own = Set([quote.input, quote.output].flatMap { mint in SPL.tokenPrograms.compactMap { try? SPL.associatedAccount(owner: user, mint: mint, program: $0) } }
                       + [quote.input, quote.output])
         let dexes = (j["routePlan"] as? [[String: Any]] ?? []).compactMap { ($0["swapInfo"] as? [String: Any])?["label"] as? String }
         let message: Data

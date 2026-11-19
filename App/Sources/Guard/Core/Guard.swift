@@ -214,7 +214,7 @@ public enum SolanaGuard {
     /// `account` is `owner`'s associated token account for `mint`, under SPL Token or Token-2022.
     static func ownTokenAccount(_ account: String?, owner: String, mint: String?) -> Bool {
         guard let account, let mint else { return false }
-        return [SPL.tokenProgram, SPL.token2022Program].contains { (try? SPL.associatedAccount(owner: owner, mint: mint, program: $0)) == account }
+        return SPL.isAssociated(account, owner: owner, mint: mint)
     }
 
     public static func kaminoObligation(owner: String, market: String = kaminoMainMarket) -> String? {
@@ -547,7 +547,7 @@ public enum SolanaGuard {
                 }
                 if let instead = layout.instead.flatMap(account), instead != jupiterSwap { to = instead }
                 // This wallet's own token account for the mint, by the claim the signer proved or derived here.
-                let ours = mine(to) || [SPL.tokenProgram, SPL.token2022Program].contains { (try? SPL.associatedAccount(owner: policy.owner, mint: mint, program: $0)) == to }
+                let ours = mine(to) || SPL.isAssociated(to, owner: policy.owner, mint: mint)
                 guard ours, policy.trustLookupTables || staticKeys.contains(to) else {
                     v.problems.append("The Jupiter swap pays \(to), not your wallet.")
                     continue

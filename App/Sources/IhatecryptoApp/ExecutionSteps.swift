@@ -82,13 +82,13 @@ extension Workspace {
         switch e.chain {
         // A swap with no gas of ours, still «signed», is journaled by our signature, the second: an explorer finds it only by
         // the first, the sponsor's, so the wallet's page. Once through, its entry carries the sponsor's (Journal.wentThrough).
-        case "solana": e.kind == .signed && e.note.contains("; Jupiter order ") ? "https://solscan.io/account/\(solana)" : "https://solscan.io/tx/\(e.id)"
-        case "near": "https://nearblocks.io/txns/\(e.id)"
+        case "solana": e.kind == .signed && e.note.contains("; Jupiter order ") ? Explorer.solanaAccount(solana) : Explorer.solanaTx(e.id)
+        case "near": Explorer.nearTx(e.id)
         case "relay": "Relay order \(e.id)"
         case "1click": "1Click deposit \(e.id)"
         case "1click-order": "1Click limit order \(e.id) (say «show limit orders»)"
         case "x402": "x402 payment to \(e.note), signed and maybe still settling (authorization \(e.id.prefix(10))…)"
-        case "layerzero": "https://layerzeroscan.com/tx/\(e.id)"
+        case "layerzero": Explorer.layerZero(e.id)
         case "cctp": TransitDetails.links(e).first?.url.absoluteString ?? "CCTP \(e.id)"
         case "hyperliquid": "Hyperliquid «\(e.note)»"
         default: EVMNetwork.named(e.chain).map { "\($0.explorer)/tx/\(e.id)" } ?? "\(e.chain) \(e.id)"

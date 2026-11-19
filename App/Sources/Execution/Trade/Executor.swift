@@ -1462,7 +1462,7 @@ public actor Executor {
         let usdcMint = Relay.Currency.solanaUSDC
         let (units, exactOutput): (UInt64, Bool) = switch amount {
         case .arrive(let v): (NSDecimalNumber(decimal: (v * Decimal(sign: .plus, exponent: decimals, significand: 1)).rounded(0, .up)).uint64Value, true)
-        case .send(let v): (NSDecimalNumber(decimal: (v * 1_000_000).rounded(0, .down)).uint64Value, false)
+        case .send(let v): (v.sixDecimalUnits, false)
         }
         let quote = try await relayQuote(user: wallet.solana, recipient: wallet.evm, originChain: Relay.Chain.solana,
                                           destinationChain: chain, originCurrency: usdcMint,
@@ -1567,7 +1567,7 @@ public actor Executor {
         let target = hlBefore + b.arriving * Decimal(string: "0.99")!
         while Date().timeIntervalSince(started) < 240 {
             if try await Hyperliquid.balance(user: wallet.evm).withdrawable >= target {
-                report("Bridge done in \(Int(Date().timeIntervalSince(started))) s: \(Fmt.num(b.arriving)) USDC on Hyperliquid. https://solscan.io/tx/\(signature)")
+                report("Bridge done in \(Int(Date().timeIntervalSince(started))) s: \(Fmt.num(b.arriving)) USDC on Hyperliquid. \(Explorer.solanaTx(signature))")
                 return signature
             }
             try await Task.sleep(for: .seconds(1))

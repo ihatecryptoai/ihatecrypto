@@ -92,7 +92,7 @@ public struct ContractReputation: Sendable, Equatable {
         async let listed = ScamList.shared.check(contract, chainId: net.rpc.chainId)
         async let price = prices([contract], on: net)[contract.lowercased()]
         async let supply = try? await net.rpc.read(contract, Data([0x18, 0x16, 0x0d, 0xdd]))   // totalSupply()
-        async let decimals = try? await net.rpc.read(contract, Data([0x31, 0x3c, 0xe5, 0x67]))   // decimals()
+        async let decimals = try? await net.rpc.read(contract, ABI.decimalsCall)   // decimals()
         async let token = blockscout(net, "tokens/\(contract)")
         async let sent = blockscout(net, "addresses/\(me)/transactions?filter=from")
         if let p = await price, let s = (await supply).flatMap({ ABI.decimal(in: $0, word: 0) }),

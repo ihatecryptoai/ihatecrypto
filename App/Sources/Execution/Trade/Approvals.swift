@@ -116,8 +116,8 @@ extension Executor {
             let expired = permit2 && (ABI.uint(in: answer, word: 1) ?? 0) <= UInt64(Date().timeIntervalSince1970)
             guard !expired, let amount = ABI.decimal(in: answer, word: 0), amount > 0 else { continue }
             if tokenInfo[token] == nil {
-                let symbol = (try? await net.rpc.read(token, Data([0x95, 0xd8, 0x9b, 0x41]))).flatMap { ABI.string($0) } ?? "\(token.prefix(6))…\(token.suffix(4))"
-                let decimals = ABI.decimals(try? await net.rpc.read(token, Data([0x31, 0x3c, 0xe5, 0x67])))
+                let symbol = (try? await net.rpc.read(token, ABI.symbolCall)).flatMap { ABI.string($0) } ?? "\(token.prefix(6))…\(token.suffix(4))"
+                let decimals = ABI.decimals(try? await net.rpc.read(token, ABI.decimalsCall))
                 tokenInfo[token] = (Holdings.bridgedUSDC[chain] == token ? "USDC.e" : symbol, decimals)
             }
             let info = tokenInfo[token]!

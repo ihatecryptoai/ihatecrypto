@@ -541,7 +541,7 @@ extension Workspace {
         let hash = try await e.payIntentsCharge(from: origin == "solana" ? nil : origin, units: c.amount, deposit: c.payee, recipient: n.destinationRecipient,
                                                 refundTo: n.refundTo, amountOut: n.amountOut, destination: quote.receives?.asset, service: quote.service)
         payment = nil
-        let proof = "https://explorer.near-intents.org/transactions/\(c.payee)"
+        let proof = Explorer.nearIntents(c.payee)
         answerStep(say("loading the answer…", "загружаю ответ…"), say("\(quote.service) waits for NEAR Intents · a minute or two", "\(quote.service) ждёт NEAR Intents · минуту-две"))
         runningAction?.lines.append(say("Waiting for \(quote.service)'s answer", "Жду ответ \(quote.service)"))
         let data = try await MPP.paid(method, url, body, credential: (c.field, MPP.credential(c, hash: hash, payer: payer)), usdc: c.usdc,

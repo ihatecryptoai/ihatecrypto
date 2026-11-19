@@ -211,7 +211,7 @@ func submit(_ tx: GuardedTransaction, note: String) async throws -> TimeInterval
     try journal.append(.init(chain: "solana", id: signature, kind: .signed, note: "\(note); valid until block \(lastValidBlockHeight)"))
     let started = Date()
     _ = try await rpc.send(wire)
-    print("[\(stamp())] sent: https://solscan.io/tx/\(signature)")
+    print("[\(stamp())] sent: \(Explorer.solanaTx(signature))")
     switch try await rpc.waitForConfirmation(signature, lastValidBlockHeight: lastValidBlockHeight) {
     case .confirmed: try journal.append(.init(chain: "solana", id: signature, kind: .confirmed))
     case .failed(let e):

@@ -31,7 +31,7 @@ extension Executor {
     }
 
     public func sendUSDC(_ amount: Decimal, to destination: Destination, label: String) async throws -> String {
-        let units = NSDecimalNumber(decimal: (amount * 1_000_000).rounded(0, .down)).uint64Value
+        let units = amount.sixDecimalUnits
         guard units > 0 else { throw ExecutionError("Nothing to send.") }
         switch destination {
         case .solana(let owner): return try await sendSolanaUSDC(units, to: owner, label: label)
@@ -189,7 +189,7 @@ extension Executor {
         switch try await broadcastSolana(signed, signature: signature, lastValid: lastValid) {
         case .confirmed:
             try journal.append(.init(chain: "solana", id: signature, kind: .confirmed))
-            return "Sent \(f(units)) \(symbol) to \(label) on Solana. https://solscan.io/tx/\(signature)"
+            return "Sent \(f(units)) \(symbol) to \(label) on Solana. \(Explorer.solanaTx(signature))"
         case .failed(let e):
             try journal.append(.init(chain: "solana", id: signature, kind: .failed, note: e))
             throw ExecutionError("The transfer failed: \(e). The money stayed.")
@@ -208,7 +208,7 @@ extension Executor {
     public func sendNear(_ requested: Decimal?, to receiver: String, account: String, label: String) async throws -> String {
         guard receiver != account else { throw ExecutionError("That is this wallet's own NEAR account.") }
         // A named account can't be created by a transfer: sending to one that doesn't exist would only fail.
-        if receiver.wholeMatch(of: /[0-9a-f]{64}/) == nil, (try? await Near.balance(account: receiver))?.near ?? 0 == 0 {
+        if !AddressCheck.isNEARImplicit(receiver), (try? await Near.balance(account: receiver))?.near ?? 0 == 0 {
             throw ExecutionError("\(receiver) doesn't exist on NEAR: check the name in Addresses.")
         }
         let context = try await Near.txContext(account: account)
@@ -222,7 +222,7 @@ extension Executor {
         }
         let signed = try await signer.signNearTransfer(amount: yocto, receiver: receiver, recipients: [receiver], nonce: context.nonce, blockHash: context.blockHash)
         let hash = try await sendNearSigned(signed, note: "send \(NearTransaction.near(yocto)) NEAR to \(label)")
-        return "Sent \(NearTransaction.near(yocto)) NEAR to \(label). https://nearblocks.io/txns/\(hash)"
+        return "Sent \(NearTransaction.near(yocto)) NEAR to \(label). \(Explorer.nearTx(hash))"
     }
 
     /// A signed NEAR transaction's hash, the id an explorer knows it by: sha256 of the transaction itself, the signed
@@ -305,7 +305,7 @@ extension Executor {
         let context = try await Near.txContext(account: account)
         let signed = try await signer.signNearDeleteAccount(beneficiary: beneficiary, recipients: [beneficiary], nonce: context.nonce, blockHash: context.blockHash)
         let hash = try await sendNearSigned(signed, note: "NEAR account closed into \(label)")
-        return "Closed your NEAR account: its \(NearTransaction.near(UInt128(context.balance) ?? 0)) NEAR went to \(label). https://nearblocks.io/txns/\(hash)"
+        return "Closed your NEAR account: its \(NearTransaction.near(UInt128(context.balance) ?? 0)) NEAR went to \(label). \(Explorer.nearTx(hash))"
     }
 
     /// SOL to a saved Solana address: only that recipient (the guard and the signer check), and the simulation must
@@ -370,7 +370,7 @@ extension Executor {
         case .confirmed:
             try journal.append(.init(chain: "solana", id: signature, kind: .confirmed))
             let closed = empties.isEmpty ? "" : " \(empties.count) empty token account\(empties.count == 1 ? "" : "s") closed, their rent went with it."
-            return "Sent \(shown) SOL to \(label) on Solana.\(closed) https://solscan.io/tx/\(signature)"
+            return "Sent \(shown) SOL to \(label) on Solana.\(closed) \(Explorer.solanaTx(signature))"
         case .failed(let e):
             try journal.append(.init(chain: "solana", id: signature, kind: .failed, note: e))
             throw ExecutionError("The transfer failed: \(e). The SOL stayed.")
@@ -395,7 +395,7 @@ extension Executor {
         guard recipient.lowercased() != wallet.evm.lowercased() else { throw ExecutionError("That is this wallet's own address.") }
         let (contract, symbol) = try await heldEVM(query, on: net)
         if contract == "native" { return try await sendNative(amount, on: net, to: recipient, label: label) }
-        guard let decimals = ABI.uint(in: try await net.rpc.read(contract, Data([0x31, 0x3c, 0xe5, 0x67])), word: 0), decimals <= 36 else {
+        guard let decimals = ABI.decimals(try await net.rpc.read(contract, ABI.decimalsCall)) else {
             throw ExecutionError("\(symbol) on \(net.name) doesn't answer decimals(): not a token ihatecrypto can send.")
         }
         let scale = pow(Decimal(10), Int(decimals))
@@ -424,7 +424,7 @@ extension Executor {
         if q == net.gasCoin, net.feeToken == nil { return ("native", net.gasCoin) }
         if (q == "USDC" && net.key != "robinhood") || (q == "USDG" && net.key == "robinhood") { return (net.usdc, q) }
         if AddressCheck.isEVM(query) {
-            return (query, ABI.string(try await net.rpc.read(query, Data([0x95, 0xd8, 0x9b, 0x41]))) ?? String(query.prefix(10)) + "…")
+            return (query, ABI.string(try await net.rpc.read(query, ABI.symbolCall)) ?? String(query.prefix(10)) + "…")
         }
         // A dollar coin by its ticker is the real one, read from the node: Blockscout's list of a wallet's tokens came back
         // empty on Polygon and stale on Base while the USDT sat there (2026-10-13).
@@ -511,7 +511,7 @@ extension Executor {
         }
         // The mint's owner is its token program: SPL Token or Token-2022, and the accounts derive from it.
         let info = try await rpc.call("getAccountInfo", [mint, ["encoding": "base64", "commitment": "finalized"]]) as? [String: Any]
-        guard let program = (info?["value"] as? [String: Any])?["owner"] as? String, [SPL.tokenProgram, SPL.token2022Program].contains(program) else {
+        guard let program = (info?["value"] as? [String: Any])?["owner"] as? String, SPL.isTokenProgram(program) else {
             throw ExecutionError("\(mint) isn't a token mint on Solana.")
         }
         let mine = try SPL.associatedAccount(owner: wallet.solana, mint: mint, program: program)

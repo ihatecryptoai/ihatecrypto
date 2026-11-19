@@ -85,7 +85,7 @@ nonisolated struct AgentWalletRecord: Codable, Equatable, Sendable {
 extension Workspace {
     static let agentUSDC = (solana: OneClick.Asset.solanaUSDC, base: OneClick.Asset.usdc(onEVM: "base")!)
     /// USDC in its 6-decimal units, rounded down.
-    static func agentUnits(_ usdc: Decimal) -> UInt64 { NSDecimalNumber(decimal: (usdc * 1_000_000).rounded(0, .down)).uint64Value }
+    static func agentUnits(_ usdc: Decimal) -> UInt64 { usdc.sixDecimalUnits }
 
     /// The owner: this wallet's NEAR implicit account and its key, as the Agent API names them.
     func agentOwner() async throws -> (account: String, publicKey: String) {

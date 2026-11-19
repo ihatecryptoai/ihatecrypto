@@ -78,7 +78,7 @@ extension Executor {
     /// «move 500 USDC from base to arbitrum via CCTP»: CCTP whatever Relay would land.
     public func cctpBridge(from: EVMNetwork, to: EVMNetwork, usdc: Decimal?) async throws -> String {
         let held = try await from.usdcBalance(wallet.evm)
-        let units = usdc.map { NSDecimalNumber(decimal: ($0 * 1_000_000).rounded(0, .down)).uint64Value } ?? held
+        let units = usdc.map { $0.sixDecimalUnits } ?? held
         guard units > 0, units <= held else { throw ExecutionError("\(Fmt.num(Decimal(held) / 1_000_000)) USDC on \(from.name). Nothing was signed.") }
         guard let q = await cctpQuote(from: from, to: to, units: units) else { throw ExecutionError("Circle didn't quote CCTP from \(from.name) to \(to.name) now. Nothing was signed.") }
         report("Circle's CCTP: \(Fmt.num(Decimal(units) / 1_000_000)) USDC from \(from.name) → ≈ \(Fmt.num(q.arrives, maxFraction: 4)) on \(to.name), minted by Circle.")

@@ -354,7 +354,7 @@ struct PlaceDetailBoard: View {
     }
     private var link: URL? {
         switch place {
-        case "solana": AddressCheck.isSolana(ws.solanaAddress) ? URL(string: "https://solscan.io/account/\(ws.solanaAddress)") : nil
+        case "solana": AddressCheck.isSolana(ws.solanaAddress) ? URL(string: Explorer.solanaAccount(ws.solanaAddress)) : nil
         case "hyperliquid": AddressCheck.isEVM(ws.hlAddress) ? URL(string: "https://app.hyperliquid.xyz/explorer/address/\(ws.hlAddress)") : nil
         case "jupiter": URL(string: "https://jup.ag/lend/earn")
         case "kamino": URL(string: "https://app.kamino.finance")

@@ -8,6 +8,15 @@ public enum SPL {
     public static let associatedTokenProgram = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
     public static let token2022Program = SolanaProgram.token2022
 
+    /// SPL Token and Token-2022: a mint lives under one of them.
+    public static let tokenPrograms = [tokenProgram, token2022Program]
+    public static func isTokenProgram(_ program: String) -> Bool { tokenPrograms.contains(program) }
+
+    /// Whether `account` is `owner`'s associated token account for `mint`, under SPL Token or Token-2022.
+    public static func isAssociated(_ account: String, owner: String, mint: String) -> Bool {
+        tokenPrograms.contains { (try? associatedAccount(owner: owner, mint: mint, program: $0)) == account }
+    }
+
     /// The associated token account of `owner` for `mint`: a program-derived address, off the ed25519 curve. A Token-2022
     /// mint's accounts derive from that program.
     public static func associatedAccount(owner: String, mint: String, program: String = tokenProgram) throws -> String {

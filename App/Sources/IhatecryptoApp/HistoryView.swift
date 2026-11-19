@@ -4,6 +4,7 @@ import HelperAPI
 import IhatecryptoCore
 import SwiftUI
 import TradeExecution
+import WalletCore
 
 /// Everything ihatecrypto did and everything that happened to the money, on the canvas:
 /// «Agent» — each activity with the bubbles it had; «Positions» — each position from open to close, from the exchange;
@@ -154,7 +155,7 @@ struct HistoryView: View {
             // Where an explorer finds it, as the chat says it (whereToLook: a sponsored swap still «signed» is found by the
             // wallet's page, not its own signature); a Relay order by its page there.
             let look = Workspace.whereToLook(e, solana: ws.solanaAddress)
-            let link: URL? = e.chain == "relay" ? URL(string: "https://relay.link/transaction/\(e.id)") : look.hasPrefix("https://") ? URL(string: look) : nil
+            let link: URL? = e.chain == "relay" ? URL(string: Explorer.relay(e.id)) : look.hasPrefix("https://") ? URL(string: look) : nil
             rows.append(Row(id: "j\(e.at.timeIntervalSince1970)\(e.id)\(e.kind.rawValue)", at: e.at, icon: e.kind == .failed ? "xmark.octagon" : "signature",
                             tint: e.kind == .failed ? Brand.loss : .secondary,
                             text: "\(e.kind == .settled ? "Settled" : e.kind == .failed ? "Failed" : "Signed") · \(e.chain.capitalized): \(Self.english(e.note))",

@@ -42,7 +42,7 @@ extension Executor {
     /// USDT held on a USDT0 network, the amount a move takes of it (all of it when none is said), in millionths.
     private func usdt0Amount(_ a: USDT0.Deployment, on net: EVMNetwork, _ asked: Decimal?) async throws -> (units: UInt64, held: UInt64) {
         let held = try await net.rpc.tokenBalance(a.token, owner: wallet.evm)
-        return (asked.map { NSDecimalNumber(decimal: ($0 * 1_000_000).rounded(0, .down)).uint64Value } ?? held, held)
+        return (asked.map { $0.sixDecimalUnits } ?? held, held)
     }
 
     /// The bridges that can move this USDT now, for the card — Relay's swap of the same token and Tether's USDT0 — each
@@ -134,7 +134,7 @@ extension Executor {
             try await Task.sleep(for: .seconds(5))
         }
         return "Sent \(show(units)) USDT from \(from.name) to \(to.name) over USDT0: \(show(q.arrives)) USDT lands there in \(USDT0.wait(a.minutes)), "
-            + "in transit on the portfolio until then. https://layerzeroscan.com/tx/\(hash)"
+            + "in transit on the portfolio until then. \(Explorer.layerZero(hash))"
     }
 
     /// The bridges that can move this USDC between two EVM networks now, for the card, the one `bridge` would take first:
@@ -142,7 +142,7 @@ extension Executor {
     /// same rule, asked again before signing. A destination short of gas has Relay only: it brings the gas along.
     public func bridgeWays(from net: EVMNetwork, to dest: EVMNetwork, usdc requested: Decimal?) async throws -> [BridgeWay] {
         let me = wallet.evm, have = try await net.usdcBalance(me), spendable = have > net.feeReserve ? have - net.feeReserve : 0
-        let units = requested.map { min(NSDecimalNumber(decimal: ($0 * 1_000_000).rounded(0, .down)).uint64Value, spendable) } ?? spendable
+        let units = requested.map { min($0.sixDecimalUnits, spendable) } ?? spendable
         guard units >= 500_000 else { return [] }
         let sent = Decimal(units) / 1_000_000, stable = dest.key == "robinhood" ? "USDG" : "USDC"
         var topup: Decimal?

@@ -61,8 +61,8 @@ public enum RobinhoodStocks {
         guard let token = try await registry().first(where: { $0.symbol.uppercased() == symbol.uppercased() }) else {
             throw ExecutionError("\(symbol) isn't an active Robinhood Stock Token.")
         }
-        let onChainSymbol = ABI.string(try await rpc.read(token.address, Data([0x95, 0xd8, 0x9b, 0x41])))
-        let onChainDecimals = ABI.uint(in: try await rpc.read(token.address, Data([0x31, 0x3c, 0xe5, 0x67])), word: 0)
+        let onChainSymbol = ABI.string(try await rpc.read(token.address, ABI.symbolCall))
+        let onChainDecimals = ABI.uint(in: try await rpc.read(token.address, ABI.decimalsCall), word: 0)
         guard onChainSymbol == token.symbol, onChainDecimals == UInt64(token.decimals) else {
             throw ExecutionError("The \(symbol) contract on Robinhood Chain doesn't match Robinhood's registry. Nothing was signed.")
         }
@@ -74,18 +74,10 @@ public enum RobinhoodStocks {
     public static func resolve(_ symbolOrContract: String, rpc: EVMRPC = .robinhood) async throws -> (token: Token, listing: TokenLookup.Info?) {
         guard symbolOrContract.hasPrefix("0x") else { return (try await verified(symbolOrContract, rpc: rpc), nil) }
         let address = symbolOrContract
-        guard let info = try await TokenLookup.lookup(address).first(where: { $0.chain == "robinhood" }) else {
-            throw ExecutionError("This contract doesn't trade on Robinhood Chain, and by contract ihatecrypto buys only there for now.")
-        }
-        guard let liquidity = info.liquidityUSD, liquidity >= 50_000 else {
-            throw ExecutionError("\(info.symbol) has only \(Fmt.usd(info.liquidityUSD ?? 0)) of liquidity: too thin to trade safely.")
-        }
-        guard let decimals = ABI.uint(in: try await rpc.read(address, Data([0x31, 0x3c, 0xe5, 0x67])), word: 0), decimals <= 36 else {
-            throw ExecutionError("The contract doesn't answer decimals(): not a token ihatecrypto can trade.")
-        }
-        let symbol = ABI.string(try await rpc.read(address, Data([0x95, 0xd8, 0x9b, 0x41]))) ?? info.symbol
-        let name = ABI.string(try await rpc.read(address, Data([0x06, 0xfd, 0xde, 0x03]))) ?? info.name
-        return (Token(symbol: symbol, name: name, address: address, decimals: Int(decimals), logo: info.imageURL), info)
+        let (info, decimals, symbol) = try await TokenLookup.listedToken(address, chain: "robinhood", rpc: rpc,
+            notListed: "This contract doesn't trade on Robinhood Chain, and by contract ihatecrypto buys only there for now.", place: nil)
+        let name = ABI.string(try await rpc.read(address, ABI.nameCall)) ?? info.name
+        return (Token(symbol: symbol, name: name, address: address, decimals: decimals, logo: info.imageURL), info)
     }
 }
 
@@ -114,7 +106,7 @@ extension Executor {
         let rpc = EVMRPC.robinhood, usdg = EVMRPC.robinhoodUSDG, me = wallet.evm
         let (token, listing) = try await RobinhoodStocks.resolve(symbolOrContract)
         let symbol = token.symbol
-        var units = NSDecimalNumber(decimal: (usdc * 1_000_000).rounded(0, .down)).uint64Value
+        var units = usdc.sixDecimalUnits
         guard units >= 500_000 else { throw ExecutionError("At least 0.5 USDC: less isn't worth the bridge.") }
         // A few cents short on Robinhood Chain (300 asked, 299.86 USDG there after a bridge's fee): the buy spends what's
         // there, never a bridge from Solana for the cents. Up to $1 or 2% short.
@@ -376,3 +368,21 @@ extension Executor {
         return "Sold \(Fmt.num(wanted / scale, maxFraction: 6)) \(symbol) for \(sold) Say “move USDG from Robinhood to Solana” to bring it back. \(EVMNetwork.robinhood.explorer)/tx/\(hash)"
     }
 }
+
+extension TokenLookup {
+    /// A token known only by its contract, on `chain` (DexScreener's key): it must trade there with at least $50k of
+    /// liquidity, and its decimals and symbol are read from the contract itself. `notListed`: what to say when DexScreener
+    /// doesn't list it there; `place`: the network named in the liquidity refusal.
+    static func listedToken(_ address: String, chain: String, rpc: EVMRPC, notListed: String, place: String?) async throws
+        -> (info: Info, decimals: Int, symbol: String) {
+        guard let info = try await lookup(address).first(where: { $0.chain == chain }) else { throw ExecutionError(notListed) }
+        guard let liquidity = info.liquidityUSD, liquidity >= 50_000 else {
+            throw ExecutionError("\(info.symbol) has only \(Fmt.usd(info.liquidityUSD ?? 0)) of liquidity\(place.map { " on \($0)" } ?? ""): too thin to trade safely.")
+        }
+        guard let decimals = ABI.decimals(try await rpc.read(address, ABI.decimalsCall)) else {
+            throw ExecutionError("The contract doesn't answer decimals(): not a token ihatecrypto can trade.")
+        }
+        return (info, decimals, ABI.string(try await rpc.read(address, ABI.symbolCall)) ?? info.symbol)
+    }
+}
+

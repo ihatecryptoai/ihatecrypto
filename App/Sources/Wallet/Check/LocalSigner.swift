@@ -93,7 +93,7 @@ struct LocalSigner: TradeSigner {
 
     /// The same fixed wrap.near transaction the signing process builds.
     func signNearIntentDeposit(amount: UInt128, depositAddress: String, nonce: UInt64, blockHash: Data) async throws -> Data {
-        guard amount > 0, depositAddress.wholeMatch(of: /[0-9a-f]{64}/) != nil, blockHash.count == 32 else { throw ExecutionError("Not a 1Click NEAR deposit.") }
+        guard amount > 0, AddressCheck.isNEARImplicit(depositAddress), blockHash.count == 32 else { throw ExecutionError("Not a 1Click NEAR deposit.") }
         let key = try TestWallet.nearKey()
         return try NearTransaction.sign(receiver: NearTransaction.wrapContract, nonce: nonce, blockHash: blockHash,
                                         actions: NearTransaction.intentDeposit(account: try NearAccount.implicit(privateKey: key), depositAddress: depositAddress, amount: amount),
@@ -514,7 +514,7 @@ func sweepSolana(to destination: String) async throws {
     let wire = SolanaTransaction.unsigned(try transfer(lamports - fee, hash))
     let signed = try await signer.signSolana(wire, accounts: try SolanaMessage.parse(transaction: wire).staticKeys, recipients: [destination], tokenOwners: [:])
     let signature = try await rpc.send(signed)
-    print("Sent \(Fmt.num(Decimal(lamports - fee) / 1_000_000_000, maxFraction: 9)) SOL (fee \(fee) lamports): \(try await rpc.waitForConfirmation(signature, lastValidBlockHeight: lastValid)) https://solscan.io/tx/\(signature)")
+    print("Sent \(Fmt.num(Decimal(lamports - fee) / 1_000_000_000, maxFraction: 9)) SOL (fee \(fee) lamports): \(try await rpc.waitForConfirmation(signature, lastValidBlockHeight: lastValid)) \(Explorer.solanaTx(signature))")
     print("Left on \(me): \(try await rpc.balance(me)) lamports, \(try await rpc.tokenBalance(owner: me, mint: SolanaMint.usdc)) USDC units.")
 }
 
@@ -523,7 +523,7 @@ func sweepSolana(to destination: String) async throws {
 func sweepNear(to destination: String) async throws {
     let key = try TestWallet.nearKey()
     let me = try TestWallet.nearAccount()
-    guard destination.wholeMatch(of: /[0-9a-f]{64}/) != nil, destination != me else { throw WalletError("Not a NEAR implicit account to move to: \(destination)") }
+    guard AddressCheck.isNEARImplicit(destination), destination != me else { throw WalletError("Not a NEAR implicit account to move to: \(destination)") }
     let context = try await Near.txContext(account: me)
     let balance = UInt128(context.balance) ?? 0
     // Storage, and 0.01 NEAR: a transfer that creates the new implicit account prepays ≈ 0.0076 NEAR of gas at the
@@ -535,7 +535,7 @@ func sweepNear(to destination: String) async throws {
     let signed = try NearTransaction.sign(receiver: destination, nonce: context.nonce, blockHash: context.blockHash,
                                           actions: [.transfer(deposit: amount)], privateKey: key).signed
     let hash = try await Near.send(signed)
-    print("Sent \(NearTransaction.near(amount)) NEAR to \(destination.prefix(8))…: https://nearblocks.io/txns/\(hash)")
+    print("Sent \(NearTransaction.near(amount)) NEAR to \(destination.prefix(8))…: \(Explorer.nearTx(hash))")
 }
 
 /// `sweep-hyperliquid <new EVM address> --yes`: the old test wallet's HLP (once its 4-day lock is over) back to its
@@ -566,7 +566,7 @@ func sweepHyperliquid(to destination: String) async throws {
 func closeNear(to beneficiary: String) async throws {
     let key = try TestWallet.nearKey()
     let me = try TestWallet.nearAccount()
-    guard beneficiary.wholeMatch(of: /[0-9a-f]{64}/) != nil, beneficiary != me else { throw WalletError("Not a NEAR implicit account: \(beneficiary)") }
+    guard AddressCheck.isNEARImplicit(beneficiary), beneficiary != me else { throw WalletError("Not a NEAR implicit account: \(beneficiary)") }
     guard let there = try? await Near.balance(account: beneficiary), there.near > 0 else {
         throw WalletError("\(beneficiary.prefix(8))… doesn't exist on NEAR yet: deleting into it would burn the balance.")
     }
@@ -575,7 +575,7 @@ func closeNear(to beneficiary: String) async throws {
     let signed = try NearTransaction.sign(receiver: me, nonce: context.nonce, blockHash: context.blockHash,
                                           actions: [.deleteAccount(beneficiary: beneficiary)], privateKey: key).signed
     let hash = try await Near.send(signed)
-    print("Deleted the old NEAR account; its NEAR went to \(beneficiary.prefix(8))…: https://nearblocks.io/txns/\(hash)")
+    print("Deleted the old NEAR account; its NEAR went to \(beneficiary.prefix(8))…: \(Explorer.nearTx(hash))")
 }
 
 /// `sweep-evm <new EVM address> --yes`: the old test wallet's leftovers on Base, Robinhood Chain and Arbitrum — its
