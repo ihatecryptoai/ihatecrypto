@@ -476,14 +476,7 @@ extension Executor {
             try await signer.signEVMTransfer(chainId: rpc.chainId, nonce: nonce, maxPriorityFee: tip, maxFee: maxFee,
                                              gasLimit: gasLimit, to: recipient, value: wei, recipients: [recipient])
         }
-        let hash = "0x" + Keccak.hash256(raw).hex
-        try journal.append(.init(chain: net.key, id: hash, kind: .signed, note: note))
-        _ = try await rpc.send(raw)
-        guard try await rpc.waitForReceipt(hash) else {
-            try journal.append(.init(chain: net.key, id: hash, kind: .failed, note: note))
-            throw ExecutionError("\(note) failed on \(net.name): \(net.explorer)/tx/\(hash)")
-        }
-        try journal.append(.init(chain: net.key, id: hash, kind: .confirmed))
+        let hash = try await land(raw, on: net, rpc: rpc, note: note) { _ = try await rpc.send(raw) }
         confirmed(nonce + 1, rpc)
         return "Sent \(f(wei)) \(net.gasCoin) to \(label) on \(net.name). \(net.explorer)/tx/\(hash)"
     }

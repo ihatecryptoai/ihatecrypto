@@ -477,14 +477,10 @@ extension Executor {
         }
         let before = sol ? try await rpc.balance(wallet.solana) : try await relayLanded(dest, hyperliquid: hyperliquid)
         let raw = try await signer.signSponsoredTransfer(transfer, recipients: [deposit])
-        let hash = "0x" + Keccak.hash256(raw).hex, note = "\(net.name) USDC→\(there) \(show(amount)), BNB Chain paying the gas"
-        try journal.append(.init(chain: net.key, id: hash, kind: .signed, note: note))
-        _ = try await MegaFuel.send(raw, nonce: transfer.nonce, from: me)
-        guard try await net.rpc.waitForReceipt(hash) else {
-            try journal.append(.init(chain: net.key, id: hash, kind: .failed, note: note))
-            throw ExecutionError("The transfer to Relay failed on \(net.name): \(net.explorer)/tx/\(hash)")
+        let note = "\(net.name) USDC→\(there) \(show(amount)), BNB Chain paying the gas"
+        let hash = try await land(raw, on: net, rpc: net.rpc, note: note, failure: "The transfer to Relay") {
+            _ = try await MegaFuel.send(raw, nonce: transfer.nonce, from: me)
         }
-        try journal.append(.init(chain: net.key, id: hash, kind: .confirmed))
         try journal.append(.init(chain: "relay", id: quote.requestId, kind: .signed, note: "\(note), tx \(hash)"))
         report("Sent \(show(amount)) USDC on \(net.name) to Relay's deposit address, BNB Chain paying the gas; ≈ \(Fmt.num(arriving, maxFraction: 6)) \(stable) to \(there).")
         return try await relayArrival(quote.requestId, link: "\(net.explorer)/tx/\(hash)", from: net, to: dest, hyperliquid: hyperliquid, before: before,
@@ -580,6 +576,22 @@ extension Executor {
         return try await sendEVM(rpc, to: to, data: data, note: note, recipients: recipients, value: value, cap: capCall ? cap : nil)
     }
 
+    /// A signed EVM transaction: written down as signed, sent by `send`, then its receipt waited for. One that failed is
+    /// written down and thrown as «<failure> failed on <network>: <link>» (`failure`: the note by default); one that landed
+    /// is written down as confirmed. Its hash.
+    func land(_ raw: Data, on net: EVMNetwork, rpc: EVMRPC, note: String, failure: String? = nil,
+              send: () async throws -> Void) async throws -> String {
+        let hash = "0x" + Keccak.hash256(raw).hex
+        try journal.append(.init(chain: net.key, id: hash, kind: .signed, note: note))
+        try await send()
+        guard try await rpc.waitForReceipt(hash) else {
+            try journal.append(.init(chain: net.key, id: hash, kind: .failed, note: note))
+            throw ExecutionError("\(failure ?? note) failed on \(net.name): \(net.explorer)/tx/\(hash)")
+        }
+        try journal.append(.init(chain: net.key, id: hash, kind: .confirmed))
+        return hash
+    }
+
     /// One EVM transaction: dry run by eth_estimateGas (a call that would revert stops here), the fee within the ETH
     /// there, the journal written before sending.
     /// `batch`: these calls instead, as one EIP-7702 transaction from and to the wallet (`to` and `data` unused); the dry
@@ -635,14 +647,7 @@ extension Executor {
             try await signer.signEVM(chainId: rpc.chainId, nonce: nonce, maxPriorityFee: tip, maxFee: maxFee, gasLimit: gasLimit, to: to, data: data,
                                      recipients: recipients)
         } }
-        let hash = "0x" + Keccak.hash256(raw).hex
-        try journal.append(.init(chain: net.key, id: hash, kind: .signed, note: note))
-        _ = try await rpc.send(raw)
-        guard try await rpc.waitForReceipt(hash) else {
-            try journal.append(.init(chain: net.key, id: hash, kind: .failed, note: note))
-            throw ExecutionError("\(note) failed on \(net.name): \(net.explorer)/tx/\(hash)")
-        }
-        try journal.append(.init(chain: net.key, id: hash, kind: .confirmed))
+        let hash = try await land(raw, on: net, rpc: rpc, note: note) { _ = try await rpc.send(raw) }
         // A batch's own authorization takes the next nonce too (Batch7702.sign).
         confirmed(nonce + (batch == nil ? 1 : 2), rpc)
         report("\(note): done. \(net.explorer)/tx/\(hash)")
