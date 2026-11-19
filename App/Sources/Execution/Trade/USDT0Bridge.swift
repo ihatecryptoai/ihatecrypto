@@ -114,7 +114,7 @@ extension Executor {
                 _ = try await sendEVM(rpc, to: a.token, data: try ERC20.approve(spender: a.oft, amount: 0), note: "Clear the USDT0 bridge's old allowance")
                 var waited = 0
                 while try await allowance() > 0, waited < 15 {
-                    try await Task.sleep(for: .seconds(1))
+                    try await networkPause(.seconds(1))
                     waited += 1
                 }
             }
@@ -131,7 +131,7 @@ extension Executor {
                 try journal.append(.init(chain: "layerzero", id: hash, kind: .settled, note: "landed"))
                 return "Moved \(show(units)) USDT from \(from.name) to \(to.name) over USDT0 in \(Int(Date().timeIntervalSince(started))) s: \(show(q.arrives)) USDT arrived."
             }
-            try await Task.sleep(for: .seconds(5))
+            try await networkPause(.seconds(5))
         }
         return "Sent \(show(units)) USDT from \(from.name) to \(to.name) over USDT0: \(show(q.arrives)) USDT lands there in \(USDT0.wait(a.minutes)), "
             + "in transit on the portfolio until then. \(Explorer.layerZero(hash))"

@@ -136,7 +136,7 @@ extension Executor {
     func kaminoLoan(_ market: String, until done: (Kamino.Loan?) -> Bool) async throws -> Kamino.Loan? {
         var now = try await Kamino.loan(wallet: wallet.solana, market: market)
         for _ in 0..<30 where !done(now) {
-            try await Task.sleep(for: .seconds(1))
+            try await networkPause(.seconds(1))
             now = try await Kamino.loan(wallet: wallet.solana, market: market)
         }
         return now
@@ -202,7 +202,7 @@ extension Executor {
             var wire: Data?
             for attempt in 0..<10 {
                 do { wire = try await Kamino.borrowTransaction(wallet: wallet.solana, reserve: usdcReserve.address, amount: usdc, market: p.market); break }
-                catch where attempt < 9 && "\(error)".contains("NOT_FOUND") { try await Task.sleep(for: .seconds(2)) }
+                catch where attempt < 9 && "\(error)".contains("NOT_FOUND") { try await networkPause(.seconds(2)) }
             }
             guard let wire else { throw ExecutionError("Kamino didn't build the borrow.") }
             let myUSDC = try SPL.associatedAccount(owner: wallet.solana, mint: usdcReserve.mint)

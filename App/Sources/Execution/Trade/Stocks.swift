@@ -248,13 +248,13 @@ extension Executor {
                                          + "Nothing was swapped\(batched ? "" : "; the exact approve stays for the next try"). Try again in a minute, or with less.")
                 }
                 report("Relay's route for \(token.symbol) moved before the swap: asking it again.")
-                try await Task.sleep(for: .seconds(2))
+                try await networkPause(.seconds(2))
             }
         }
         try journal.append(.init(chain: "relay", id: q.quote.requestId, kind: .signed, note: "Robinhood \(inSymbol)→\(outSymbol), tx \(hash)"))
         var after = try await held()
         for _ in 0..<30 where after <= before {
-            try await Task.sleep(for: .seconds(1))
+            try await networkPause(.seconds(1))
             after = try await held()
         }
         guard after > before else { throw ExecutionError("Relay took the \(inSymbol) but no \(outSymbol) arrived yet. Order \(q.quote.requestId) is in the journal. \(EVMNetwork.robinhood.explorer)/tx/\(hash)") }

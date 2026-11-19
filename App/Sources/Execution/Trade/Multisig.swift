@@ -18,7 +18,7 @@ extension Executor {
         // The receipt can come from a node a few seconds ahead of the one asked next (Base's public nodes, 2026-10-09).
         for _ in 0..<20 {
             if try await Self.deployed(address, on: net) { return address }
-            try await Task.sleep(for: .seconds(1))
+            try await networkPause(.seconds(1))
         }
         throw ExecutionError("The multisig isn't at \(address) on \(net.name) 20 s after its transaction went through: check \(net.explorer)/address/\(address).")
     }

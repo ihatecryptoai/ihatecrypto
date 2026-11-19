@@ -50,7 +50,7 @@ extension Executor {
     func aaveAccount(_ m: AaveV3.Market, changedFrom before: AaveAccount) async throws -> AaveAccount {
         var now = try await aaveAccount(m)
         for _ in 0..<10 where now.debt == before.debt {
-            try await Task.sleep(for: .seconds(1))
+            try await networkPause(.seconds(1))
             now = try await aaveAccount(m)
         }
         return now

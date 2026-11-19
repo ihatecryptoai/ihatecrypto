@@ -3,6 +3,7 @@ import Foundation
 import IhatecryptoCore
 import RelayBridge
 import SignerAPI
+import WalletCore
 
 /// Uniswap v4 on Robinhood Chain, for the stock and token buys and sales (Stocks.swift): the pool without hooks for a
 /// pair, its quote, and the swap — the input to Permit2 (exact), Permit2 to the Universal Router (exact, for half an hour),
@@ -139,7 +140,7 @@ extension Executor {
         for attempt in 0..<3 {
             guard let (data, response) = try? await URLSession.shared.data(for: request) else { return nil }
             if (response as? HTTPURLResponse)?.statusCode != 429 { answer = data; break }
-            if attempt < 2 { try? await Task.sleep(for: .seconds(2)) }
+            if attempt < 2 { try? await networkPause(.seconds(2)) }
         }
         guard let data = answer,
               let log = (((try? JSONSerialization.jsonObject(with: data)) as? [String: Any])?["result"] as? [[String: Any]])?.first,
@@ -195,7 +196,7 @@ extension Executor {
             for _ in 0..<15 where !seen {
                 let a = try await allowed()
                 seen = a.amount >= units && a.until >= now + 120
-                if !seen { try await Task.sleep(for: .seconds(1)) }
+                if !seen { try await networkPause(.seconds(1)) }
             }
             guard seen else { throw ExecutionError("Permit2's approval went through but the network doesn't show it yet. Try again in a minute, nothing was swapped.") }
         }

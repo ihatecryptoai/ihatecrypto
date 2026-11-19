@@ -57,7 +57,7 @@ extension Executor {
             try journal.append(.init(chain: "relay", id: r.quote.requestId, kind: .signed, note: "Tempo \(r.x.symbol)→\(r.y.symbol), tx \(hash)"))
             var after = before
             for _ in 0..<20 where after <= before {
-                try await Task.sleep(for: .seconds(1))
+                try await networkPause(.seconds(1))
                 after = try await net.rpc.tokenBalance(r.y.address, owner: wallet.evm)
             }
             return "Swapped \(what) for \(Fmt.num(Decimal(after > before ? after - before : 0) / 1_000_000, maxFraction: 6)) \(r.y.symbol) on Tempo through Relay's swap. \(net.explorer)/tx/\(hash)"

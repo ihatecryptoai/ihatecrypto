@@ -147,7 +147,7 @@ public struct SolanaRPC: Sendable {
                 pastSlot = slot
                 continue   // the status once more, now: it may have landed between the two reads
             }
-            try await Task.sleep(for: .seconds(2))
+            try await networkPause(.seconds(2))
         }
         throw WalletError("Transaction status still unknown after \(Int(timeout)) s: \(signature)")
     }
@@ -189,7 +189,7 @@ public struct SolanaRPC: Sendable {
             } catch {
                 // A node that fails or is behind proves nothing either way: asked again in a moment, until the deadline.
             }
-            try await Task.sleep(for: .seconds(2))
+            try await networkPause(.seconds(2))
         }
         throw WalletError("Transaction status still unknown after \(Int(timeout)) s: signed \(signature)")
     }

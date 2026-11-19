@@ -31,7 +31,7 @@ extension Executor {
             // A node can answer from a block before the receipt's for a moment: give it up to ten seconds.
             var after = try await balances(net.rpc, here, owner: me)
             for _ in 0..<10 where zip(before, after).contains(where: { $0 >= $1 }) {
-                try await Task.sleep(for: .seconds(1))
+                try await networkPause(.seconds(1))
                 after = try await balances(net.rpc, here, owner: me)
             }
             guard zip(before, after).allSatisfy({ $0 < $1 }) else {

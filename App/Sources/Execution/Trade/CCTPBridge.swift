@@ -57,7 +57,7 @@ extension Executor {
         var mint: String?
         while mint == nil, Date().timeIntervalSince(started) < 900 {
             mint = await Self.cctpForward(source: source, burn: burn)
-            if mint == nil { try await Task.sleep(for: .seconds(3)) }
+            if mint == nil { try await networkPause(.seconds(3)) }
         }
         guard let mint else {
             throw ExecutionError("Circle hasn't minted on \(to.name) within 15 minutes. The burn is \(from.explorer)/tx/\(burn), in transit on the portfolio.")

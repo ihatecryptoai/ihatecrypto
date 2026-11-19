@@ -30,7 +30,7 @@ public enum RPCRetry {
                 failure = e
             }
             guard attempt < delays.count else { throw failure }
-            try await Task.sleep(for: delays[attempt])
+            try await networkPause(delays[attempt])
             attempt += 1
         }
     }

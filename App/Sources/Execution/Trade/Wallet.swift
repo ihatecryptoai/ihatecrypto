@@ -111,7 +111,7 @@ extension Executor {
                 try journal.append(.init(chain: "relay", id: quote.requestId, kind: .settled, note: status))
                 return "Gas from Hyperliquid on \(net.name) in \(Int(Date().timeIntervalSince(started))) s."
             }
-            try await Task.sleep(for: .seconds(2))
+            try await networkPause(.seconds(2))
         }
         throw ExecutionError("Relay didn't bring the gas within 3 minutes. Order \(quote.requestId) is in the journal.")
     }
@@ -131,7 +131,7 @@ extension Executor {
                 try journal.append(.init(chain: "relay", id: requestId, kind: .failed, note: status))
                 throw ExecutionError("Relay returned \(status): the money should come back to Hyperliquid.")
             }
-            try await Task.sleep(for: .seconds(1))
+            try await networkPause(.seconds(1))
         }
         throw ExecutionError("Relay didn't finish the withdrawal within 3 minutes. Order \(requestId) is in the journal.")
     }
@@ -700,7 +700,7 @@ extension Executor {
                 guard s.status == "SUCCESS" else { throw ExecutionError("1Click \(s.status.lowercased()): \(s.refundedFormatted.map { "\($0) \(refund)" } ?? "see the journal").") }
                 return s
             }
-            try await Task.sleep(for: .seconds(3))
+            try await networkPause(.seconds(3))
         }
         throw ExecutionError("1Click hasn't finished within 10 minutes. The deposit \(deposit) is in the journal. It settles or refunds on its own.")
     }

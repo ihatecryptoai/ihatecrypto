@@ -132,7 +132,7 @@ extension Executor {
         let started = Date()
         // Nothing after the deposit may throw: it went, and a second try would fund a second order.
         while Date().timeIntervalSince(started) < 180, status == "AWAITING_DEPOSIT", !Task.isCancelled {
-            try? await Task.sleep(for: .seconds(5))
+            try? await networkPause(.seconds(5))
             if let o = try? await OneClick.order(order.id), let s = o["fillStatus"] {
                 if s != status { report("1Click · \(Self.orderWords[s] ?? s.lowercased()) · \(Int(Date().timeIntervalSince(started))) s") }
                 status = s

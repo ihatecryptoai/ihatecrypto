@@ -86,7 +86,7 @@ extension Executor {
         // recipient got 1 less than the chat said. Asked again a second later first (a blip; userRole weighs 60 of 1200 a minute).
         let isNew: Bool
         do { isNew = try await Hyperliquid.isNewAccount(to) } catch {
-            try await Task.sleep(for: .seconds(1))
+            try await networkPause(.seconds(1))
             do { isNew = try await Hyperliquid.isNewAccount(to) } catch {
                 throw ExecutionError("Hyperliquid didn't say whether \(label)'s account is new (\(error.localizedDescription)), so nothing was sent: "
                                      + "a first transfer to a new account loses 1 USDC on the way. Try again in a minute.")
@@ -282,7 +282,7 @@ extension Executor {
     static func nearTokens(_ account: String, within seconds: Double = 25) async -> [Holding]? {
         await withTaskGroup(of: [Holding]?.self) { group in
             group.addTask { await Holdings.near(account: account, whole: true) }
-            group.addTask { try? await Task.sleep(for: .seconds(seconds)); return nil }
+            group.addTask { try? await Task.sleep(for: .seconds(seconds)); return nil }   // a deadline, not a wait between reads
             let first = await group.next() ?? nil
             group.cancelAll()
             return first

@@ -158,7 +158,7 @@ extension Executor {
                     try journal.append(.init(chain: "relay", id: quote.requestId, kind: .failed, note: status))
                     throw ExecutionError("Relay returned \(status): the \(origin.symbol) comes back on \(fromName). \(link)")
                 }
-                try await Task.sleep(for: .seconds(2))
+                try await networkPause(.seconds(2))
             }
         }
         let landed = try await Relay.status(requestId: quote.requestId).status == "success"

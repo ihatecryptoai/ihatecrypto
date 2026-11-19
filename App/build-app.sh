@@ -18,10 +18,13 @@ id=app.ihatecrypto.mac.${copy:l}
 # Only the app takes it (project.yml reads PROFILE_ENTITLEMENTS for that target): set on the command line as the build
 # setting itself, it reached the signer and the helper too, over the signer's own NO (the 2026-11-13 review).
 EXTRA=${IHATECRYPTO_PROFILE:+PROFILE_ENTITLEMENTS=YES}
+# A copy compiles file by file, still optimized (-O): a change to one window file rebuilds in ≈ 16 s, not 169 s with the
+# whole module at once (measured 2026-11-20). The release (release.sh, an archive) keeps whole-module optimization.
 xcodegen generate --quiet
 log=$(mktemp -t ihatecrypto-build)
 if ! xcodebuild -project ihatecrypto.xcodeproj -scheme ihatecrypto -configuration "${1:-Release}" -derivedDataPath ../.build/xcode \
      -allowProvisioningUpdates APP_NAME="$name" APP_ID=$id DEBUG_API_CONDITION=DEBUG_API ${TEAM:+DEVELOPMENT_TEAM=$TEAM} $EXTRA \
+     SWIFT_COMPILATION_MODE=incremental \
      build > "$log" 2>&1; then
   grep -E "error:|DESERIALIZATION|Command .* failed|BUILD FAILED" "$log" | cut -c1-300 | head -20
   echo "full log: $log"

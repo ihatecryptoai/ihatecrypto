@@ -497,8 +497,12 @@ private let sampled: [FormCase] = {
     return ProcessInfo.processInfo.environment["FORMS_MATRIX"] == "full" ? all : all.enumerated().filter { $0.offset % 25 == 0 }.map(\.element)
 }()
 
-@Test func everyFormReadsAsItSays() {
-    let cases = sampled
+/// The sample in ten slices that run side by side: one loop over all of it took ≈ 25 s on one core.
+private let slices = 10
+private func slice(_ i: Int) -> [FormCase] { sampled.enumerated().filter { $0.offset % slices == i }.map(\.element) }
+
+@Test(arguments: 0..<slices) func everyFormReadsAsItSays(slice part: Int) {
+    let cases = slice(part)
     var failed: [String: [String]] = [:]
     for c in cases {
         let got = read(c.command, plan: c.plan, positionOpen: c.positionOpen)
@@ -514,8 +518,8 @@ private let sampled: [FormCase] = {
 }
 
 /// Every form ChatRouter.parses accepts, so the router never sends one back to the model as «can't run».
-@Test func everyFormParsesForTheRouter() {
-    let rejected = sampled.filter { $0.family != "take choice" && !ChatRouter.parses($0.command, markets: markets) }.map(\.command)
+@Test(arguments: 0..<slices) func everyFormParsesForTheRouter(slice part: Int) {
+    let rejected = slice(part).filter { $0.family != "take choice" && !ChatRouter.parses($0.command, markets: markets) }.map(\.command)
     if !rejected.isEmpty { print("parses() rejects \(rejected.count): \(rejected.prefix(20))") }
     #expect(rejected.isEmpty)
 }
@@ -550,7 +554,8 @@ extension Seeded: RandomNumberGenerator {}
                    "don't", "but", "только", "половину", "ещё 300", "another 300", "to kamino", "a bit less", "хм", "maybe", "может", "двадцать",
                    "twice", "в aave", "сначала", "first", "tomorrow", "завтра", "x3", "50%", "or", "или", "not yet", "ещё нет", "right"]
     var wrong: [String] = []
-    for _ in 0..<5_000 {
+    // 1 000 mixes a run (≈ 1.5 s); FORMS_MATRIX=full tries 5 000, as the forms matrix reads all its forms.
+    for _ in 0..<(ProcessInfo.processInfo.environment["FORMS_MATRIX"] == "full" ? 5_000 : 1_000) {
         var words = (0..<Int(rng.next() % 3 + 1)).map { _ in rng.pick(yes) } + (0..<Int(rng.next() % 3)).map { _ in rng.pick(filler) }
         words.shuffle(using: &rng)
         let text = words.joined(separator: rng.pick([" ", ", ", " "])) + rng.pick(["", "!", ".", " 👍"])

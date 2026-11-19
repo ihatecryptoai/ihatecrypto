@@ -2,6 +2,7 @@ import ExecutionCore
 import Foundation
 import HyperliquidSigning
 import IhatecryptoCore
+import WalletCore
 
 /// Hyperliquid's spot book: HYPE and the other spot tokens bought with, and sold for, USDC on HyperCore. A spot order is
 /// an order like a perp's, on asset 10000 + the pair's index (spotMeta), paid from the spot USDC balance — which the perp
@@ -89,7 +90,7 @@ extension Executor {
         for _ in 0..<20 {
             got = (try await spotFree("USDC") - before).rounded(2, .down)
             if got > 0 { break }
-            try await Task.sleep(for: .milliseconds(500))
+            try await networkPause(.milliseconds(500))
         }
         guard got >= Self.spotMinimum else {
             return sold + " The \(Fmt.num(got)) USDC it fetched stays on spot: the book takes orders from 10 USDC, so no \(to.uppercased()) was bought."
@@ -121,7 +122,7 @@ extension Executor {
         guard !reply.isError else { throw ExecutionError("Hyperliquid turned the move to spot away: \(reply). Nothing was bought.") }
         for _ in 0..<20 {
             if try await spotFree("USDC") >= before + usdc * Decimal(string: "0.999")! { report("Spot balance: +\(Fmt.num(usdc)) USDC from perp."); return }
-            try await Task.sleep(for: .milliseconds(500))
+            try await networkPause(.milliseconds(500))
         }
         throw ExecutionError("The USDC didn't show on the spot balance within 10 s. Nothing was bought.")
     }

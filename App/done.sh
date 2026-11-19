@@ -88,7 +88,17 @@ if (( $#words )) && devstale; then
 fi
 
 stage tests
-swift test --skip-build > $OUT/test.log 2>&1; rc=$?
+# Only the test targets the change can reach (Tools/affected-tests.py): a window change runs the window's 118 tests, not
+# all 934. The package's files, an unclaimed file or no stamp run them all.
+filter=$( (( $#changed )) && print -l $changed | python3 Tools/affected-tests.py || echo all )
+# The executor's and the RPC clients' waits between reads (for real exchanges) at 2 %: the tests' stubs answer at once
+# (networkPause, Debug only). 62 s → 9 s for WalletTests.
+export IHATECRYPTO_TEST_PAUSE=0.02
+case $filter in
+all)  echo "all test targets"; swift test --skip-build > $OUT/test.log 2>&1; rc=$?;;
+none) echo "no test target reaches what changed"; : > $OUT/test.log; rc=0;;
+*)    echo "the test targets the change reaches: $(print -r -- $filter | tr -d '^()\\' | sed 's/\.$//')"; swift test --skip-build --filter $filter > $OUT/test.log 2>&1; rc=$?;;
+esac
 # Swift Testing: a «✘ Test … failed after» line per failed test, and a «Test run with N tests» line per run (several).
 failed=$(grep -E '^[^ ]+ Test .* failed after' $OUT/test.log | grep -vc ' Test run with ')
 total=$(awk '/ Test run with [0-9]+ tests? /{for (i = 1; i < NF; i++) if ($i == "with") { s += $(i + 1); break }} END {print s + 0}' $OUT/test.log)
@@ -167,7 +177,7 @@ for line in sys.stdin:
   for f in $shots; do
     sips -Z 1600 $f --out $OUT/small/${f:t} > /dev/null
     review $OUT/small/${f:t} &
-    (( ++n % 4 )) || wait   # four reviewers at a time: each is a node process of ~200 MB
+    (( ++n % 8 )) || wait   # all of a smoke run at once (7 pictures): each reviewer is a node process of ~200 MB
   done
   wait
   bad=0

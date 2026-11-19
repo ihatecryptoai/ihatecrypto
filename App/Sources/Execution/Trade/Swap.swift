@@ -340,7 +340,7 @@ extension Executor {
         var after = try await balance(token.address, on: net.rpc)
         let started = Date()
         while after <= before, Date().timeIntervalSince(started) < 240 {
-            try await Task.sleep(for: .seconds(2))
+            try await networkPause(.seconds(2))
             after = try await balance(token.address, on: net.rpc)
         }
         guard after > before else { throw ExecutionError("\(token.symbol) didn't arrive on \(net.name) within 4 minutes. The order is in the journal.") }
@@ -533,7 +533,7 @@ extension Executor {
     static func seen<T: Comparable & Sendable>(above before: T, tries: Int = 10, every: Duration = .seconds(1),
                                                _ read: @Sendable () async throws -> T) async -> T? {
         for i in 0...tries {
-            if i > 0 { try? await Task.sleep(for: every) }
+            if i > 0 { try? await networkPause(every) }
             if let now = try? await read(), now > before { return now }
         }
         return nil
@@ -1026,7 +1026,7 @@ extension Executor {
                 try journal.append(.init(chain: "relay", id: quote.requestId, kind: .settled, note: status))
                 return "Sold \(Fmt.num(units / scale, maxFraction: 6)) \(token.symbol) on \(net.name) via Relay: \(Fmt.num(Decimal(now - solBefore) / 1_000_000)) USDC arrived on Solana in \(Int(Date().timeIntervalSince(started))) s. \(net.explorer)/tx/\(hash)"
             }
-            try await Task.sleep(for: .seconds(2))
+            try await networkPause(.seconds(2))
         }
         throw ExecutionError("Relay didn't credit Solana within 4 minutes. Order \(quote.requestId) is in the journal. \(net.explorer)/tx/\(hash)")
     }

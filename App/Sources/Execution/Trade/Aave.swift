@@ -151,7 +151,7 @@ extension Executor {
         // A node can answer from a block before the receipt's for a moment: give it up to ten seconds.
         var after = try await rpc.tokenBalance(m.aUSDC, owner: me)
         for _ in 0..<10 where after <= before {
-            try await Task.sleep(for: .seconds(1))
+            try await networkPause(.seconds(1))
             after = try await rpc.tokenBalance(m.aUSDC, owner: me)
         }
         guard after > before else { throw ExecutionError("The supply went through but aUSDC didn't grow. \(net.explorer)/tx/\(hash)") }
@@ -163,7 +163,7 @@ extension Executor {
     func bridgeBack(_ net: EVMNetwork, since before: UInt64, expected: UInt64) async throws -> String {
         var there = try await net.usdcBalance(wallet.evm)
         for _ in 0..<10 where there <= before {
-            try await Task.sleep(for: .seconds(1))
+            try await networkPause(.seconds(1))
             there = try await net.usdcBalance(wallet.evm)
         }
         let got = there > before ? there - before : expected
@@ -212,7 +212,7 @@ extension Executor {
             guard Date().timeIntervalSince(started) < 240 else {
                 throw ExecutionError("The USDC didn't reach \(net.name) within 4 minutes. Relay order \(step.requestId) is in the journal. Nothing else was signed.")
             }
-            try await Task.sleep(for: .seconds(2))
+            try await networkPause(.seconds(2))
             there = try await net.usdcBalance(me)
             gas = try await gasThere()
         }
@@ -358,7 +358,7 @@ extension Executor {
                 try journal.append(.init(chain: "relay", id: requestId, kind: .failed, note: status))
                 throw ExecutionError("Relay returned \(status). Check USDC on \(net.name). \(link)")
             }
-            try await Task.sleep(for: .seconds(2))
+            try await networkPause(.seconds(2))
         }
         let target = before + NSDecimalNumber(decimal: arriving * 990_000).uint64Value
         while Date().timeIntervalSince(started) < 240 {
@@ -367,7 +367,7 @@ extension Executor {
                 return "Moved \(sent) USDC from \(net.name) to \(there) in \(Int(Date().timeIntervalSince(started))) s: \(Fmt.num(arriving)) \(stable) arrived, "
                     + "\(Fmt.num(Decimal(now) / 1_000_000, maxFraction: 6)) \(stable) on \(there) now." + (gas ? " A little gas came along." : "")
             }
-            try await Task.sleep(for: .seconds(2))
+            try await networkPause(.seconds(2))
         }
         throw ExecutionError("Relay didn't credit \(there) within 4 minutes. Order \(requestId) is in the journal. \(link)")
     }
@@ -506,7 +506,7 @@ extension Executor {
                     try journal.append(.init(chain: "relay", id: requestId, kind: .settled, note: status))
                     return "Moved \(sent) USDC from \(net.name) to Solana as SOL in \(Int(Date().timeIntervalSince(started))) s: +\(Fmt.num(Decimal(now - before) / 1_000_000_000, maxFraction: 6)) SOL."
                 }
-                try await Task.sleep(for: .seconds(2))
+                try await networkPause(.seconds(2))
             }
             throw ExecutionError("Relay didn't credit Solana within 3 minutes. Order \(requestId) is in the journal. \(link)")
         }
@@ -533,7 +533,7 @@ extension Executor {
         _ = try await sendEVM(rpc, to: token, data: try ERC20.approve(spender: spender, units: amount), note: note, recipients: recipients, cap: cap)
         for _ in 0..<15 {
             if try await allowance() >= amount { return }
-            try await Task.sleep(for: .seconds(1))
+            try await networkPause(.seconds(1))
         }
         throw ExecutionError("The approve went through but the network doesn't show it yet. Try again in a minute. Nothing else was signed.")
     }
@@ -769,10 +769,10 @@ extension Executor {
                                              to: call.to, data: call.data, note: "Relay: \(Fmt.usd(usd)) of USDC into \(net.gasCoin) on \(net.name)")
                 break
             } catch where attempt == 0 && "\(error.localizedDescription)".contains("eth_estimateGas") {
-                try await Task.sleep(for: .seconds(2))
+                try await networkPause(.seconds(2))
             }
         }
-        for _ in 0..<30 where try await rpc.balance(me) <= before { try await Task.sleep(for: .seconds(1)) }
+        for _ in 0..<30 where try await rpc.balance(me) <= before { try await networkPause(.seconds(1)) }
     }
 
     /// Tempo: the wallet's fee token set to `token` once, before a call that isn't a plain transfer of it.

@@ -42,8 +42,12 @@ active() {
   # The scripts themselves, not a command line that only names them (another session's wait loop did, and so does an
   # agent whose prompt says « done.sh »): the script first, or right after its zsh or Python and their flags.
   # DEV_FOR_DONE=<its pid>: done.sh asks for the rebuild itself; only that one run is not «someone using Dev».
-  pgrep -f '^([^ ]*(zsh|[Pp]ython[0-9.]*) +(-[^ ]+ +)*)?([^ ]*/)?(uitest\.py|done\.sh)( |$)' | grep -vx "${DEV_FOR_DONE:-none}" | grep -q . \
-    && { echo "uitest.py or done.sh runs"; return 0 }
+  # Its own subshells too: the background job that runs this shares done.sh's command line.
+  local p
+  for p in $(pgrep -f '^([^ ]*(zsh|[Pp]ython[0-9.]*) +(-[^ ]+ +)*)?([^ ]*/)?(uitest\.py|done\.sh)( |$)'); do
+    [[ $p == $DEV_FOR_DONE || $(ps -o ppid= -p $p | tr -d ' ') == $DEV_FOR_DONE ]] && continue
+    echo "uitest.py or done.sh runs"; return 0
+  done
   pgrep -f '(^|[ /])build-app\.sh( |$)' >/dev/null && { echo "a Dev build runs (build-app.sh)"; return 0 }
   local s; s=$(TIMEOUT=5 api GET /state) || return 1
   echo $s | py "b=d['boards']; why=[k for k in ('busy','executing') if d.get(k)] + (['a card waits for Confirm'] if b.get('pending') else []) + (['a move runs'] if b.get('running') else []); print(', '.join(why)); sys.exit(0 if why else 1)"

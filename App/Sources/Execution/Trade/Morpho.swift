@@ -2,6 +2,7 @@ import EVMChain
 import ExecutionCore
 import Foundation
 import IhatecryptoCore
+import WalletCore
 
 /// The vault's net rate (after its fee) from Morpho's public API (api.morpho.org, no key); nil when it doesn't answer.
 public enum MorphoRates {
@@ -65,7 +66,7 @@ extension Executor {
         // A node can answer from a block before the receipt's for a moment: give it up to ten seconds.
         var after = try await MorphoVault.value(me, v)
         for _ in 0..<10 where after <= before {
-            try await Task.sleep(for: .seconds(1))
+            try await networkPause(.seconds(1))
             after = try await MorphoVault.value(me, v)
         }
         guard after > before else { throw ExecutionError("The deposit went through but the vault doesn't show it. \(net.explorer)/tx/\(hash)") }

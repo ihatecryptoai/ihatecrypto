@@ -612,7 +612,7 @@ public actor Executor {
                 last = .some(open)
                 if seen(open) { break }
             }
-            if attempt < 4 { try? await Task.sleep(for: .milliseconds(600)) }
+            if attempt < 4 { try? await networkPause(.milliseconds(600)) }
         }
         return last
     }
@@ -637,7 +637,7 @@ public actor Executor {
             var found: UInt64?
             for attempt in 0..<5 where found == nil {
                 found = (try? await HyperliquidAccount.runningTwaps(wallet.evm, coin: market.name))?.first?.id
-                if found == nil, attempt < 4 { try? await Task.sleep(for: .seconds(2)) }
+                if found == nil, attempt < 4 { try? await networkPause(.seconds(2)) }
             }
             guard let found else {
                 throw ExecutionError("The TWAP's reply didn't come (\(lost.localizedDescription)) and Hyperliquid doesn't list it. It may still run with no stop: "
@@ -660,7 +660,7 @@ public actor Executor {
         for attempt in 0..<45 {
             first = await open() ?? nil
             if first != nil || attempt == 44 { break }
-            try? await Task.sleep(for: .seconds(2))
+            try? await networkPause(.seconds(2))
         }
         guard let first else {
             let stopped = await stopTwap()
@@ -863,7 +863,7 @@ public actor Executor {
                 read = true
                 if let open = positions.first(where: { $0.coin == market.name && $0.size != 0 }) { filled = (abs(open.size), open.entry) }
             }
-            if filled == nil, !cancelled, uncancelled == nil, attempt < 4 { try await Task.sleep(for: .milliseconds(600)) } else { break }
+            if filled == nil, !cancelled, uncancelled == nil, attempt < 4 { try await networkPause(.milliseconds(600)) } else { break }
         }
         // A cancel was tried and no fill shows: one read isn't «none». The entry may have filled just before the cancel
         // (which then answers «already filled»), with /info a moment late: read several times before saying it waits
@@ -1035,7 +1035,7 @@ public actor Executor {
                 report("Margin on \(name(dex)): +\(Fmt.num(usdc)) USDC from \(name(source)).")
                 return
             }
-            try await Task.sleep(for: .milliseconds(500))
+            try await networkPause(.milliseconds(500))
         }
         throw ExecutionError("Transfer to \(name(dex)) wasn't credited within 10 s.")
     }
@@ -1394,7 +1394,7 @@ public actor Executor {
             let triggers = try await HyperliquidAccount.openOrders(wallet.evm).filter { $0.coin == coin && $0.isTrigger }
             let prices = Set(triggers.compactMap(\.triggerPx))
             if prices.contains(stop), take.map(prices.contains) ?? true { return }
-            if attempt < 4 { try await Task.sleep(for: .milliseconds(600)) }
+            if attempt < 4 { try await networkPause(.milliseconds(600)) }
         }
         throw ExecutionError("the stop isn't among open orders")
     }
@@ -1559,7 +1559,7 @@ public actor Executor {
                 try journal.append(.init(chain: "relay", id: b.requestId, kind: .failed, note: status))
                 throw ExecutionError("Relay returned \(status). Check your Solana balance.")
             }
-            try await Task.sleep(for: .seconds(1))
+            try await networkPause(.seconds(1))
         }
         // An EVM destination: the caller waits for the tokens on its own chain.
         guard toHyperliquid else { return signature }
@@ -1570,7 +1570,7 @@ public actor Executor {
                 report("Bridge done in \(Int(Date().timeIntervalSince(started))) s: \(Fmt.num(b.arriving)) USDC on Hyperliquid. \(Explorer.solanaTx(signature))")
                 return signature
             }
-            try await Task.sleep(for: .seconds(1))
+            try await networkPause(.seconds(1))
         }
         throw ExecutionError("Relay didn't credit the USDC within 4 minutes. Order \(b.requestId) is in the journal, the trade wasn't opened.")
     }

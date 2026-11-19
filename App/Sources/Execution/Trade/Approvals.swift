@@ -79,7 +79,7 @@ extension Executor {
             for attempt in 0..<4 {
                 guard let (data, response) = try? await URLSession.shared.data(for: r) else { break }
                 let code = (response as? HTTPURLResponse)?.statusCode ?? 0
-                if code == 429 || code >= 500, attempt < 3 { try? await Task.sleep(for: .seconds(2 << attempt)); continue }
+                if code == 429 || code >= 500, attempt < 3 { try? await networkPause(.seconds(2 << attempt)); continue }
                 list = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
                 break
             }
