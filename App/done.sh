@@ -1,14 +1,22 @@
 #!/bin/zsh
 # The definition of done: every agent runs it before it says «done». It stops at the first failure and says what failed.
 #   1. swift build, the tests' build and swift test (passed/failed counts), then ./lint.sh
-#   2. the uitest scenarios the words name, on the Dev copy's debug API (port 51790; never the installed app on 51789),
-#      with a picture of the window after each scenario
+#   2. uitest scenarios on the Dev copy's debug API (port 51790; never the installed app on 51789), with a picture of
+#      the window after each; a Dev built before the newest source is rebuilt here, while the tests run
 #   3. a separate Claude reviews each picture against the design rules below: a fresh eye, not the author's
+# What runs follows what changed since the last green (the owner, 2026-11-19: a UI change needs no chat model, and the
+# model made every run slow and different):
+#   only Tests or code under the window        build, tests, lint
+#   the window's code (Sources/IhatecryptoApp)  + the "smoke" scenarios without a model (the local parsers draw the
+#                                                 cards: seconds, the same card every run) and their review
+#   what the model reads or writes (CHAT below)  + the same scenarios through the chat model
 # Green = everything passed: .build/done/summary.json (what ran, counts, verdicts, pictures), then .build/done/stamp
 # with the time this run started, so an edit made while it ran stays unchecked.
-#   ./done.sh [scenario words…]   no words = no UI step (it says so); logs, pictures and reviews in .build/done/
-#   ./done.sh --skip "why"        the change didn't touch what this checks: only record that
-#   ./done.sh --stale             the project's Stop hook: exit 2 while Sources or Tests changed after the last stamp
+#   ./done.sh                          the checks what changed needs; logs, pictures and reviews in .build/done/
+#   ./done.sh [scenario words…]        those scenarios, through the chat model (a change in what the chat answers)
+#   ./done.sh --no-model [words…]      those scenarios without the model
+#   ./done.sh --skip "why"             the change didn't touch what this checks: only record that
+#   ./done.sh --stale                  the project's Stop hook: exit 2 while Sources or Tests changed after the last stamp
 cd "${0:A:h}"
 OUT=.build/done STAMP=.build/done/stamp
 mkdir -p $OUT
@@ -16,15 +24,31 @@ case $1 in
 --stale)
   grep -qE '"stop_hook_active": ?true' && exit 0   # stdin is the hook's JSON; remind once, never loop
   [[ -f $STAMP && -z $(find Sources Tests -type f -newer $STAMP -print -quit) ]] && exit 0
-  echo 'App/Sources or App/Tests changed after the last App/done.sh. Run App/done.sh <uitest scenario words> until it is green (the change needs none of it: App/done.sh --skip "why"), then say done.' >&2
+  echo 'App/Sources or App/Tests changed after the last App/done.sh. Run App/done.sh (it picks the checks from what changed; words run those scenarios through the model) until it is green (the change needs none of it: App/done.sh --skip "why"), then say done.' >&2
   exit 2;;
 --skip)
   [[ -n $2 ]] || { echo 'Say why: ./done.sh --skip "why"' >&2; exit 1 }
   echo "$(date '+%F %R')  skip: $2" >> $OUT/history; touch $STAMP; exit 0;;
 esac
 
+model=1 nomodel=0
+[[ $1 == --no-model ]] && { model=0 nomodel=1; shift }
 words=("$@")
-fail() { echo "\nNOT DONE: $1" >&2; echo "$(date '+%F %R')  ${words[*]}  failed: ${1%%:*}" >> $OUT/history; exit 1 }
+# What changed since the last green picks the UI step: the window's code → the smoke scenarios; what the model reads or
+# writes (the forms, its prompts, the model clients, Jev) → through the model. No stamp yet: everything counts as changed.
+# The window and the local parsers that draw its cards → the smoke scenarios; the model's own code → through the model;
+# the build's own files (the package, lint, the Xcode project, this script) → build, tests, lint.
+CHAT='^Sources/(IhatecryptoCore/(Normalize|ModelEdit|ModelExam|ChatLanguage)\.swift|IhatecryptoApp/(Agent|ChatReplies|Workspace)\.swift|LLM/.*\.swift|Guard/Jev/.*\.swift)$'
+changed=(${(f)"$(if [[ -f $STAMP ]]; then find Sources Tests Tools/uitest.py Tools/uitest-scenarios.json Package.swift Package.resolved lint.sh done.sh Xcode/project.yml -type f -newer $STAMP 2>/dev/null; else find Sources -type f; fi)"})
+ui_changed=${#${(M)changed:#(Sources/IhatecryptoApp/*|Sources/IhatecryptoCore/*|Tools/uitest*)}}
+chat_changed=$(print -l $changed | grep -cE $CHAT)
+if (( ! $#words )); then
+  (( nomodel )) || (( model = chat_changed ))
+  (( ui_changed || chat_changed )) && words=(smoke)
+fi
+# Nothing changed since the last green and nothing asked for: nothing to check.
+if (( ! $#words && ! $#changed )); then echo "nothing in Sources, Tests or the UI tests changed since the last green: nothing to check"; exit 0; fi
+fail() { [[ -n $devpid ]] && wait $devpid 2>/dev/null; echo "\nNOT DONE: $1" >&2; echo "$(date '+%F %R')  ${words[*]}  failed: ${1%%:*}" >> $OUT/history; exit 1 }
 # One run at a time per checkout: a second one would wipe this one's pictures and drive the same Dev window at once.
 zmodload zsh/system
 : >> $OUT/lock   # flock doesn't create it
@@ -36,6 +60,20 @@ touch $OUT/started   # after the lock: a run waiting for it mustn't move this on
 echo "── build"
 { swift build && swift build --build-tests } > $OUT/build.log 2>&1 \
   || { grep -m 20 'error:' $OUT/build.log || tail -20 $OUT/build.log; fail "swift build: $PWD/$OUT/build.log" }
+
+# The UI step needs a Dev built after the newest source: rebuilt now, beside the tests (two minutes saved).
+devstale() {
+  local pid=$(lsof -nP -iTCP:51790 -sTCP:LISTEN -t | head -1) newest=(Sources/**/*(.om[1]))
+  [[ -z $pid ]] && return 0
+  local bin=$(ps -o comm= -p $pid) started=$(date -j -f '%a %b %d %T %Y' "$(LC_ALL=C ps -o lstart= -p $pid)" +%s 2>/dev/null)
+  ! (( $(stat -f %m "$bin") >= $(stat -f %m $newest) && ${started:-0} >= $(stat -f %m "$bin") ))
+}
+devpid=
+if (( $#words )) && devstale; then
+  echo "── Dev: rebuilding beside the tests ($OUT/dev.log)"
+  DEV_FOR_DONE=$$ Tools/dev.sh relaunch --build > $OUT/dev.log 2>&1 &
+  devpid=$!
+fi
 
 echo "── tests"
 swift test --skip-build > $OUT/test.log 2>&1; rc=$?
@@ -53,20 +91,20 @@ echo "── lint"
 echo "── UI"
 # The token is in the sandbox's container; a Dev from before the sandbox kept it outside.
 api() { curl -sf -m 3 -o /dev/null -H "Authorization: Bearer $(cat ~/Library/Containers/app.ihatecrypto.mac.dev/Data/Library/Application\ Support/ihatecrypto-dev/debug-token 2>/dev/null || cat ~/Library/Application\ Support/ihatecrypto-dev/debug-token 2>/dev/null)" http://127.0.0.1:51790/state }
-if ! api; then
-  [[ -n $(git status --porcelain -- Sources/IhatecryptoApp) || ! -f $STAMP || -n $(find Sources/IhatecryptoApp -type f -newer $STAMP -print -quit) ]] \
-    && fail "the window's code (Sources/IhatecryptoApp) changed and the Dev copy's debug API doesn't answer on 51790. Start the Dev copy: TEAM=<team id> ./build-app.sh (or open ~/Applications/'ihatecrypto Dev.app'), turn on Settings › Debugging › Local debug API, run again."
-  ui="skipped: the Dev copy's debug API doesn't answer and Sources/IhatecryptoApp didn't change"
-elif (( ! $#words )); then
-  ui="skipped: no scenario words (./done.sh <words> runs the uitest scenarios whose names contain them)"
+if [[ -n $devpid ]]; then
+  wait $devpid || fail "the Dev rebuild: $PWD/$OUT/dev.log ($(tail -1 $OUT/dev.log))"
+fi
+if (( ! $#words )); then
+  ui="skipped: nothing the window shows changed since the last green (./done.sh <words> runs those scenarios)"
+elif ! api; then
+  fail "the UI step needs the Dev copy's debug API on 51790 and it doesn't answer: open ~/Applications/'ihatecrypto Dev.app', turn on Settings › Debugging › Local debug API, run again."
 else
-  # The Dev copy must run a binary built after the newest source file, and have started after that build.
-  pid=$(lsof -nP -iTCP:51790 -sTCP:LISTEN -t | head -1) newest=(Sources/**/*(.om[1]))
-  bin=$(ps -o comm= -p $pid) started=$(date -j -f '%a %b %d %T %Y' "$(LC_ALL=C ps -o lstart= -p $pid)" +%s 2>/dev/null)
-  (( $(stat -f %m "$bin") >= $(stat -f %m $newest) && ${started:-0} >= $(stat -f %m "$bin") )) \
-    || fail "the Dev copy runs a build older than Sources ($newest changed after it). Rebuild with TEAM=<team id> ./build-app.sh, quit Dev when /state shows nothing busy, open it again, run again."
+  devstale && fail "the Dev copy runs a build older than Sources: Tools/dev.sh relaunch --build (Dev was busy when this run tried), run again."
   mkdir -p $OUT/shots
-  env -u IHATECRYPTO_APP UITEST_SHOTS=$PWD/$OUT/shots python3 Tools/uitest.py $words | tee $OUT/uitest.log
+  # «smoke» is the set, not a word in a name: uitest.py runs the smoke scenarios when it gets no words.
+  [[ $words == smoke ]] && set -- || set -- $words
+  (( model )) && echo "through the chat model" || echo "without a model: the local parsers draw the cards"
+  env -u IHATECRYPTO_APP UITEST_SHOTS=$PWD/$OUT/shots UITEST_NO_MODEL=$(( !model )) UITEST_SMOKE=1 python3 Tools/uitest.py "$@" | tee $OUT/uitest.log
   (( pipestatus[1] == 0 )) || fail "uitest: $PWD/$OUT/uitest.log"
   ui=$(tail -1 $OUT/uitest.log)
 fi
@@ -90,7 +128,7 @@ Check the window against these rules:
 8. No card repeats what its neighbour already shows; no empty, placeholder or broken element; the newest board is on top.
 9. Readable: enough contrast, labels no smaller than about 11 pt, section headers in one style (capitals, grey).
 
-Intended, not errors: a canvas card partly under the open floating chat panel (the chat floats over the canvas, which pans: the owner kept it on 2026-11-19); the DEV and Test tags and the orange «Debug API» badge by the zoom; a canvas's name in the rail's list is one line, and a long one ends with «…» there and runs past like a ticker under the pointer (the owner kept it on 2026-11-10, the one exception to rule 1); the portfolio is a board on the canvas that runs past the window's bottom edge, and the floating zoom bar (100 %, Fit) sits on top of whatever is under it, so rows it covers there are not an error; a route card's picture is a coin scene whose shapes may be cut by the picture's own frame; the canvas is bigger than the window, so a board cut by the window's edge is normal; a card may wait with Confirm and Cancel inside the chat field, summed up there as a receipt (what it is, how much goes where, «you pay» / «blockchain fees» / «arrives» cells): the owner's pick of 2026-11-05, not a duplicate of the canvas; the chat's messages scroll, so a card cut by the chat panel's top edge is scrolled, not broken; the chat panel floats over the canvas, so a board, a card or a line of the canvas that runs under it is covered by the panel, not cut off or overlapping by mistake (the owner, 2026-11-14: the window is taken as it is; what is inside the panel itself is still held to rule 1); a small square badge by the text cursor in the chat field is macOS's keyboard-layout indicator, not the app's; the portfolio board shows grey placeholder rows while balances refresh; amounts are tiny (a test wallet); the window may be inactive, so switches and tints can look grey.
+Intended, not errors: the boards on the canvas are drawn at the zoom in the zoom bar (88 % means 11 pt in the app shows as about 9.7 pt in the picture): judge a size against that zoom; a canvas card partly under the open floating chat panel (the chat floats over the canvas, which pans: the owner kept it on 2026-11-19); the DEV and Test tags and the orange «Debug API» badge by the zoom; a canvas's name in the rail's list is one line, and a long one ends with «…» there and runs past like a ticker under the pointer (the owner kept it on 2026-11-10, the one exception to rule 1); the portfolio is a board on the canvas that runs past the window's bottom edge, and the floating zoom bar (100 %, Fit) sits on top of whatever is under it, so rows it covers there are not an error; a route card's picture is a coin scene whose shapes may be cut by the picture's own frame; the canvas is bigger than the window, so a board cut by the window's edge is normal; a card may wait with Confirm and Cancel inside the chat field, summed up there as a receipt (what it is, how much goes where, «you pay» / «blockchain fees» / «arrives» cells): the owner's pick of 2026-11-05, not a duplicate of the canvas; the chat's messages scroll, so a card cut by the chat panel's top edge is scrolled, not broken; the chat panel floats over the canvas, so a board, a card or a line of the canvas that runs under it is covered by the panel, not cut off or overlapping by mistake (the owner, 2026-11-14: the window is taken as it is; what is inside the panel itself is still held to rule 1); a small square badge by the text cursor in the chat field is macOS's keyboard-layout indicator, not the app's; the portfolio board shows grey placeholder rows while balances refresh; amounts are tiny (a test wallet); the window may be inactive, so switches and tints can look grey.
 
 Answer: the first line is exactly «ОЦЕНКА: хорошо» or «ОЦЕНКА: плохо». «плохо» only if a person would say at first glance that the window looks sloppy or broken, or rule 1 or 3 is clearly broken. Then up to five of the most visible problems, one per line: «- [rule N] where → what is wrong → how to fix», in English. No praise, no nitpicks.
 EOF

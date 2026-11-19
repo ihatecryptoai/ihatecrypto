@@ -5,6 +5,8 @@
     python3 App/Tools/uitest.py deposit chart   # only those whose name contains a word
     IHATECRYPTO_APP=work python3 App/Tools/uitest.py   # against the working app, not «ihatecrypto Dev»
     UITEST_SHOTS=<folder> python3 App/Tools/uitest.py  # also a picture of the window after each scenario (done.sh)
+    UITEST_NO_MODEL=1 python3 App/Tools/uitest.py     # no model: the local parsers draw the cards (seconds, the same
+                                                      # card every run); with no words, only the "smoke" scenarios
 
 A scenario is one or more phrases and what the canvas and the reply must show after the last ("send" + "expect"), or a
 conversation checked after every message ("turns": [{"send": "…", "expect": {…}}, …]): a card that waits while it's
@@ -36,6 +38,7 @@ TOKEN = open(next(p for p in [os.path.expanduser(f"~/Library/Containers/{DOMAIN}
                   if os.path.exists(p))).read().strip()
 BASE = "http://127.0.0.1:" + ("51789" if WORK else "51790")
 SHOTS = os.environ.get("UITEST_SHOTS")
+NO_MODEL = os.environ.get("UITEST_NO_MODEL") == "1"
 
 
 def settings(values):
@@ -210,11 +213,13 @@ def main():
     only = [a.lower() for a in sys.argv[1:]]
     if only:
         scenarios = [s for s in scenarios if any(o in s["name"].lower() for o in only)]
+    elif NO_MODEL or os.environ.get("UITEST_SMOKE") == "1":   # done.sh's quick set, with or without the model
+        scenarios = [s for s in scenarios if s.get("smoke")]
     start = call("GET", "/state")
     if start["boards"].get("pending") or start["executing"] or start["boards"].get("running"):
         sys.exit("A move waits for Confirm or runs on the open canvas: not touching it. Run the tests later.")
     back = start.get("canvasID")
-    print(f"ihatecrypto · {start['provider']} · {start['model']} · {len(scenarios)} scenarios\n")
+    print(f"ihatecrypto · {'no model (local parsers)' if NO_MODEL else start['provider'] + ' · ' + start['model']} · {len(scenarios)} scenarios\n")
     failed = skipped = 0
     try:
         for n, s in enumerate(scenarios, 1):
@@ -248,7 +253,10 @@ def main():
             for k, turn in enumerate(s.get("turns") or [{"send": s["send"], "expect": s["expect"]}]):
                 replies, state = [], None
                 for phrase in [turn["send"]] if isinstance(turn["send"], str) else turn["send"]:
-                    state = call("POST", "/send", {"text": phrase.replace("{twin}", twin(start["wallet"].get("evm") or ""))})
+                    body = {"text": phrase.replace("{twin}", twin(start["wallet"].get("evm") or ""))}
+                    if NO_MODEL:
+                        body["model"] = False
+                    state = call("POST", "/send", body)
                     replies += [m["text"] for m in state["messages"] if not m["user"]]
                 # A swap's card names its way once quoted (Uniswap's until then): asked again for a while.
                 for _ in range(30 if turn["expect"].get("wait_quote") else 0):

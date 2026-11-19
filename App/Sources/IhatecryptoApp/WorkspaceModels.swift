@@ -138,6 +138,10 @@ extension Workspace {
 
     /// nil until the account (the chat's by default) is connected.
     func llmClient(_ id: String? = nil) -> (any LLMClient)? {
+        #if DEBUG_API
+        // A debug API message sent with «model: false» (done.sh's UI check): the local parsers draw the card, no model.
+        if DebugAPI.withoutModel { return nil }
+        #endif
         let p = provider(id ?? providerID)
         let id = p.info.id, credential = self.credential(id)
         guard p.info.unavailable == nil, credential != nil || p.info.kind == .local,

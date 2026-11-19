@@ -117,6 +117,7 @@
   },
   {
     "name": "chart for a week",
+    "smoke": true,
     "send": [
       "покажи график эфира за неделю"
     ],
@@ -155,9 +156,10 @@
   },
   {
     "name": "a chart with a buy waiting for Confirm → the chart beside the buy's card",
+    "smoke": true,
     "send": [
       "chart SOL",
-      "купи SOL на 2 USDC"
+      "купи SOL на 0.3 USDC"
     ],
     "expect": {
       "chart": "SOL",
@@ -167,6 +169,7 @@
   },
   {
     "name": "a small SOL buy → a Solana swap card through Jupiter waiting for Confirm",
+    "smoke": true,
     "send": [
       "купи SOL на 0.3 USDC"
     ],
@@ -300,6 +303,7 @@
   },
   {
     "name": "P/L for the week → the P/L board and an answer in dollars",
+    "smoke": true,
     "send": [
       "какой у меня P/L за неделю"
     ],
@@ -321,6 +325,7 @@
   },
   {
     "name": "Russian in → Russian out: ihatecrypto's own «card on the canvas» reply, no English command in it",
+    "smoke": true,
     "send": [
       "положи 1 USDC в Jupiter"
     ],
@@ -569,6 +574,7 @@
   },
   {
     "name": "write a note to a folder → a note card on the canvas",
+    "smoke": true,
     "send": [
       "запиши в папку UITest: проверить Ledger завтра"
     ],
@@ -1406,6 +1412,7 @@
   },
   {
     "name": "top up board: «как пополнить кошелёк» opens the board, no money move",
+    "smoke": true,
     "send": [
       "как пополнить кошелёк"
     ],

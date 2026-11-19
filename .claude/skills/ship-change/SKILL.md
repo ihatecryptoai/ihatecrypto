@@ -20,12 +20,20 @@ AGENTS.md's definition of done, the way that works in practice.
   `ChatRouter.forms` (`Normalize.swift`) — the model writes the form, code parses it.
 - **A live run** for a money feature: the `live-run` skill.
 
-## 2. `App/done.sh "<scenario words>"` until green
+## 2. `App/done.sh` until green
 
-- Quote phrases: words match scenario names one by one, and «a» matches nearly every one.
-- Right before it: `Tools/dev.sh relaunch --build` (it refuses a Dev build older than Sources).
-- It takes more than the shell's 10 minutes with UI scenarios: run it with `run_in_background` and read
-  `App/.build/done/{build,test,lint,uitest}.log` and `summary.json` when it ends. One run per checkout (a lock).
+- No words: it picks the checks from what changed since the last green. A window or local-parser change → the "smoke"
+  scenarios without a model (≈ 30 s); a change in what the model reads or writes (the CHAT list in done.sh) → the same
+  through the model (`--no-model` keeps it off); tests or build files only → build, tests, lint; nothing → done.
+- Words (`App/done.sh "<scenario words>"`) run those scenarios through the model: for a change in what the chat
+  answers. `--no-model "<words>"`: those scenarios with the local parsers only. Quote phrases: words match scenario
+  names one by one, and «a» matches nearly every one.
+- A Dev older than Sources (or not running) is rebuilt by done.sh itself, beside the tests (≈ 2.5 min); Dev busy, or
+  its debug API off → it says so.
+- With a rebuild or the model it can pass the shell's 10 minutes: run it with `run_in_background` and read
+  `App/.build/done/{build,test,lint,dev,uitest}.log` and `summary.json` when it ends. One run per checkout (a lock).
+- A new UI surface: add its scenario to `Tools/uitest-scenarios.json` with `"smoke": true` when its phrase parses
+  without the model (check: `UITEST_NO_MODEL=1 python3 App/Tools/uitest.py "<words>"`).
 - «the UI step left no pictures» / «could not create image from window»: the Dev window is on another desktop. Ask the
   owner to bring it over and run again; don't paper over it with `--skip`.
 - `./done.sh --skip "why"` only for what none of this covers (docs, the site, a tool script).

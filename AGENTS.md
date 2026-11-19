@@ -32,7 +32,8 @@ Run from `App/`:
 ```sh
 swift build && swift build --build-tests && swift test --skip-build
 ./lint.sh
-./done.sh [scenario words…]          # the definition of done (below): build, tests, lint, UI scenarios, design review
+./done.sh                            # the definition of done (below): picks its checks from what changed
+./done.sh [scenario words…]          # those UI scenarios through the chat model (--no-model: without it)
 ./run.sh                             # no signing process: balances only
 TEAM=<team id> ./build-app.sh        # «ihatecrypto Dev.app»; add Debug for a build in .build/xcode
 ./verify-release.sh <version>        # rebuild a release from its tag and compare it with the DMG (~5 min)
@@ -69,9 +70,14 @@ canvas shows. `IHATECRYPTO_APP=work` points it at the installed app; use that on
 1. Before the code, write the acceptance: a scenario in `App/Tools/uitest-scenarios.json` for what the chat or the
    canvas shows, parser tests in English and Russian for a new command, and for a money feature the live run on the
    Dev copy's test wallet.
-2. Run `App/done.sh <scenario words>` until it says green. It builds, runs the tests and `lint.sh`, runs the scenarios
-   whose names contain the words on the Dev copy (start it and turn on its debug API first), and has a separate model
-   review the window after each one. Green writes `App/.build/done/summary.json`. A change that none of this covers
+2. Run `App/done.sh` until it says green. It builds, runs the tests and `lint.sh`, and picks the rest from what changed
+   since the last green: the window's code or the local parsers (IhatecryptoCore) → the "smoke" UI scenarios without a
+   model (the parsers draw the cards, seconds each); what the model reads or writes (Normalize, ModelEdit, ModelExam,
+   ChatLanguage, Agent, ChatReplies, Workspace, LLM, Jev) → the same scenarios through the chat model; only tests or
+   the build's files (Package.swift, lint.sh, project.yml) → build, tests and lint; nothing changed → nothing to do. A Dev copy older than Sources is rebuilt while the tests
+   run (its debug API must be on). A separate model reviews the window after each scenario. Words
+   (`App/done.sh "<scenario words>"`) run those scenarios through the model, for a change in what the chat answers.
+   Green writes `App/.build/done/summary.json`. A change that none of this covers
    (docs, the site): `App/done.sh --skip "why"`. The Stop hook in `.claude/settings.json` reminds you while App/Sources
    or App/Tests changed after the last green.
 3. Have the diff reviewed by a fresh eye: a new subagent given only your diff and the plan (in a shared checkout tell
