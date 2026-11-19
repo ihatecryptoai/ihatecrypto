@@ -172,36 +172,26 @@ struct ReceiveBoard: View {
         }
     }
 
-    /// Every network, in one row that scrolls sideways; the chosen one is scrolled into view.
+    /// Every network, whole: the chips take a second line when the board is narrow (a row that scrolled sideways cut the
+    /// last one off).
     private func networkRow(_ o: TopUpOrder) -> some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 6) {
-                    ForEach(networks, id: \.key) { n in
-                        Button { pick(n) } label: {
-                            HStack(spacing: 6) {
-                                TokenLogo(name: Self.logo(n), size: 16)
-                                Text(n.title).font(.ui(12, .semibold))
-                                if n.chainId == nil { Self.best }
-                            }
-                            .padding(.horizontal, 10).padding(.vertical, 6)
-                            .background(Capsule().fill(Color.primary.opacity(0.05)))
-                            .overlay(Capsule().strokeBorder(o.network == n ? Brand.accent : .clear, lineWidth: 1.5))
-                            .contentShape(Capsule())
-                        }
-                        .buttonStyle(.plain).modifier(HoverLift(radius: 20)).id(n.key)
-                        .accessibilityLabel(n.chainId == nil ? "\(n.title), recommended" : n.title)
-                        .help(n.chainId == nil ? "Recommended: the cheapest and fastest to top up, and where ihatecrypto trades from" : "")
+        Flow(spacing: 6) {
+            ForEach(networks, id: \.key) { n in
+                Button { pick(n) } label: {
+                    HStack(spacing: 6) {
+                        TokenLogo(name: Self.logo(n), size: 16)
+                        Text(n.title).font(.ui(12, .semibold))
+                        if n.chainId == nil { Self.best }
                     }
+                    .padding(.horizontal, 10).padding(.vertical, 6)
+                    .background(Capsule().fill(Color.primary.opacity(0.05)))
+                    .overlay(Capsule().strokeBorder(o.network == n ? Brand.accent : .clear, lineWidth: 1.5))
+                    .contentShape(Capsule())
                 }
-                .padding(.vertical, 3).padding(.trailing, 24)
+                .buttonStyle(.plain).modifier(HoverLift(radius: 20))
+                .accessibilityLabel(n.chainId == nil ? "\(n.title), recommended" : n.title)
+                .help(n.chainId == nil ? "Recommended: the cheapest and fastest to top up, and where ihatecrypto trades from" : "")
             }
-            // It moves sideways only: a trackpad swipe is never quite level, and the row sprang up and down with it.
-            .scrollBounceBehavior(.basedOnSize, axes: .vertical)
-            // The last chips fade out: there's more to the right.
-            .mask(HStack(spacing: 0) { Color.black; LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: 28) })
-            .padding(.vertical, -3)
-            .onAppear { proxy.scrollTo(o.network.key, anchor: .center) }
         }
     }
 

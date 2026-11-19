@@ -106,6 +106,8 @@ let package = Package(
         .testTarget(name: "IhatecryptoAppTests", dependencies: ["IhatecryptoApp", "IhatecryptoCore", "LLMCore", "LLMCatalog", "DeFiJupiterLend"],
                     swiftSettings: [.defaultIsolation(MainActor.self)]),
         .testTarget(name: "DeFiTests", dependencies: ["DeFiYields"]),
+        // The signing process's own rules (its limits), on settings kept in memory: a test never touches the Keychain.
+        .testTarget(name: "SignerTests", dependencies: ["IhatecryptoSigner", "SignerAPI"]),
         .testTarget(name: "WalletTests", dependencies: ["WalletCore", "HyperliquidSigning", "SolanaChain", "ExecutionCore", "TxGuard", "EVMChain", "TradeExecution", "SignerAPI", "Ledger", "OneClickKit", "RelayBridge", "IhatecryptoCore", "GuardJev", "JupiterSwap", "DeFiKamino"]),
         .testTarget(
             name: "LLMTests",

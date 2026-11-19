@@ -29,6 +29,15 @@ final class SignerPrefs: @unchecked Sendable {
     private let lock = NSLock()
     private var cache: [String: Any]?
 
+    init() {}
+
+    #if DEBUG
+    /// Tests only, and only in a Debug build: the values live in this object, the Keychain is never read or written.
+    /// Nothing outside the process reaches it: no launch flag or environment variable makes the signer use one.
+    private var inMemory = false
+    init(inMemory values: [String: Any]) { (cache, inMemory) = (values, true) }
+    #endif
+
     /// nil: the Keychain didn't answer (it does after the first unlock); nothing is trusted or written, the next call
     /// reads again.
     private func load() -> [String: Any]? {
@@ -57,6 +66,9 @@ final class SignerPrefs: @unchecked Sendable {
 
     /// False when the Keychain didn't take it: then the cache keeps what is stored, not what wasn't.
     @discardableResult private func save(_ values: [String: Any]) -> Bool {
+        #if DEBUG
+        if inMemory { cache = values; return true }
+        #endif
         guard let data = try? PropertyListSerialization.data(fromPropertyList: values, format: .binary, options: 0) else { return false }
         var status = SecItemUpdate(Self.query as CFDictionary, [kSecValueData as String: data] as CFDictionary)
         if status == errSecItemNotFound {

@@ -73,7 +73,7 @@ Answer for yourself:
 - [ ] `App/Sources/Wallet/Core/AddressCheck.swift`: `Network` (the case, `title`, the address format in `problem`).
 - [ ] `App/Sources/IhatecryptoApp/AddressBook.swift`: `AddressCheck.Network.logo`, the question «Which network is this
   0x address on…», the `Destination` in `transfer(...)`, and the transfer card's «from» balance.
-- [ ] `App/Sources/IhatecryptoApp/Studio.swift` → `HoldingRow.chainLogos`: the network badge on a token in the portfolio.
+- [ ] `App/Sources/IhatecryptoApp/CanvasViewport.swift` → `HoldingRow.chainLogos`: the network badge on a token in the portfolio.
 - [ ] `App/Sources/IhatecryptoApp/Canvases.swift`: `RouteFill` (the case and its `color`), `outRoute`/`backRoute` (take
   the logo through `ModuleNetwork(place:)?.logo`, never a hardcoded «eth»), the gas text.
 - [ ] `App/Sources/IhatecryptoApp/RouteCards.swift`: `RouteFill.accent` for the new color, and `places` (a «TO · <NET>»

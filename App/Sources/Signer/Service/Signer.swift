@@ -14,7 +14,17 @@ import WalletCore
 enum Signer {
     /// Public addresses and the signer's settings, out of the seed's way so status never touches it: in the Keychain
     /// (SignerPrefs), not the sandbox's preferences file, which anything on the Mac could rewrite.
-    static var defaults: SignerPrefs { .shared }
+    static var defaults: SignerPrefs {
+        #if DEBUG
+        if let testPrefs { return testPrefs }
+        #endif
+        return .shared
+    }
+
+    #if DEBUG
+    /// Tests only, Debug builds only: the settings one test task reads and writes, kept in memory (SignerPrefs(inMemory:)).
+    @TaskLocal static var testPrefs: SignerPrefs?
+    #endif
 
     /// The card a `.within` request was held to, and its line on every prompt while it signs: the bytes fit it.
     @TaskLocal static var card: String?
