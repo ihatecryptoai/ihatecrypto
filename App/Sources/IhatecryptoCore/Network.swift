@@ -149,7 +149,7 @@ public enum Hyperliquid {
 public enum Solana {
     /// The user's own node when set in Settings, else the public one (SolanaNodes).
     static var rpc: String { SolanaNodes.urls[0].absoluteString }
-    static let usdcMint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+    static let usdcMint = SolanaMint.usdc
 
     public struct Balance: Sendable, Equatable {
         public let sol: Decimal

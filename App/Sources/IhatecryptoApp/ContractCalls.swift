@@ -90,7 +90,7 @@ extension Workspace {
         let vouched = Set(([net.usdc] + Stablecoins.top.compactMap { Stablecoins.find($0, on: net.key)?.address }).map { $0.lowercased() })
             .union(EVMCall.knownSpenders(chainId: net.rpc.chainId))
         let known = vouched.union([c.approve?.token].compactMap { $0?.lowercased() })
-        func isAddress(_ a: String) -> Bool { a.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil && a.dropFirst(2).contains { $0 != "0" } && a.lowercased() != c.contract.lowercased() }
+        func isAddress(_ a: String) -> Bool { AddressCheck.isEVM(a) && a.dropFirst(2).contains { $0 != "0" } && a.lowercased() != c.contract.lowercased() }
         // GoPlus Security is asked about every address among the arguments and the token approved, the user's own typing
         // too: a drainer's address pasted from a site is what this is for. This Mac's wallets aren't sent.
         let own = Set(([me] + wallets.compactMap(\.evm)).map { $0.lowercased() })
@@ -123,7 +123,7 @@ extension Workspace {
         if let a = c.approve {
             let up = a.token.uppercased()
             guard let token = a.token.hasPrefix("0x") ? a.token : up == "USDC" ? net.usdc : Stablecoins.find(a.token, on: net.key)?.address,
-                  token.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil else {
+                  AddressCheck.isEVM(token) else {
                 refuse("I don't know the token «\(a.token)» on \(net.name): write its contract.", "не знаю токен «\(a.token)» в \(net.name): напиши его контракт.")
                 return
             }

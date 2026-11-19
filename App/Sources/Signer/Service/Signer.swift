@@ -1099,7 +1099,7 @@ enum Signer {
 
     /// Where a Ledger's trading key is kept: by its account, which must be an EVM address.
     static func ledgerAgentID(_ owner: String) throws -> String {
-        guard owner.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil else { throw WalletError("Not an EVM address: \(owner).") }
+        guard AddressCheck.isEVM(owner) else { throw WalletError("Not an EVM address: \(owner).") }
         return "ledger-" + owner.lowercased()
     }
 

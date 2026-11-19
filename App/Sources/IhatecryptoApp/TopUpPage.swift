@@ -100,7 +100,7 @@ final class TopUpPage {
         case ("POST", root + "/balance"):
             // The order's coin at the sending account and at this wallet, for «Send more»'s now → after.
             guard let from = body?["from"] as? String,
-                  order.network.chainId == nil ? isSolanaAddress(from) : from.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil else { return text(400, "No account") }
+                  order.network.chainId == nil ? isSolanaAddress(from) : AddressCheck.isEVM(from) else { return text(400, "No account") }
             async let mine = ReceiveBoard.balances(order)
             async let theirs = ReceiveBoard.balances(TopUpOrder(network: order.network, coin: order.coin, amount: nil, recipient: from))
             let out = ["to": await mine[order.symbol], "from": await theirs[order.symbol]].compactMapValues { $0.map { "\($0)" } }

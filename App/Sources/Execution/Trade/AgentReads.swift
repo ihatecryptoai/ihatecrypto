@@ -97,7 +97,7 @@ public enum AgentReads {
         // Only as 0x and 40 hex digits: the chat's checks of the addresses in a call find them that way, and ABI.address
         // would take one without the 0x too.
         case "address":
-            guard value.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil else { throw LLMError("«\(value)» isn't an address: write it as 0x and 40 hex digits.") }
+            guard AddressCheck.isEVM(value) else { throw LLMError("«\(value)» isn't an address: write it as 0x and 40 hex digits.") }
             return try ABI.address(value)
         case "bool": return ABI.uint(["true", "1"].contains(value.lowercased()) ? 1 : 0)
         case let t where t.hasPrefix("uint") || t.hasPrefix("int"):

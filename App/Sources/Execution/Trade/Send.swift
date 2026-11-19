@@ -423,7 +423,7 @@ extension Executor {
         let q = query.uppercased()
         if q == net.gasCoin, net.feeToken == nil { return ("native", net.gasCoin) }
         if (q == "USDC" && net.key != "robinhood") || (q == "USDG" && net.key == "robinhood") { return (net.usdc, q) }
-        if query.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil {
+        if AddressCheck.isEVM(query) {
             return (query, ABI.string(try await net.rpc.read(query, Data([0x95, 0xd8, 0x9b, 0x41]))) ?? String(query.prefix(10)) + "…")
         }
         // A dollar coin by its ticker is the real one, read from the node: Blockscout's list of a wallet's tokens came back

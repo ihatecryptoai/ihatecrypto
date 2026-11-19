@@ -543,7 +543,6 @@ struct MenuRow: View {
     var icon: String?
     /// The icon's own color, when it tells something (a subscription in the model menu).
     var iconTint: Color?
-    var shortcut: String?
     var checked = false
     var tint: Color = .primary
     let action: () -> Void
@@ -558,7 +557,6 @@ struct MenuRow: View {
                     if let detail { Text(detail).font(.ui(10)).foregroundStyle(.secondary).lineLimit(2) }
                 }
                 Spacer(minLength: 8)
-                if let shortcut { Text(shortcut).font(.ui(10)).foregroundStyle(.secondary) }
                 if checked { Image(systemName: "checkmark").font(.system(size: 12, weight: .bold)).foregroundStyle(Brand.accentInk) }
             }
             .padding(.horizontal, 10).padding(.vertical, detail == nil ? 8 : 7)

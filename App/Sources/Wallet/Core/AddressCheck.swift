@@ -4,6 +4,9 @@ import Foundation
 /// Checks an address the user saves: the right shape for its network, the checksum when there is one, and known traps.
 /// An address is never guessed or corrected — a wrong one is refused with the reason.
 public enum AddressCheck {
+    /// 0x and 40 hex characters: the shape of an EVM address (its checksum isn't checked here).
+    public static func isEVM(_ s: String) -> Bool { s.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil }
+
     public enum Network: String, Codable, CaseIterable, Sendable {
         case solana, hyperliquid, ethereum, arbitrum, base, robinhood, near, tempo, polygon, hyperevm, optimism, bnb
         /// Networks ihatecrypto has no wallet on: NEAR Intents' 1Click delivers there to a saved address (an exchange's).

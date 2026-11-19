@@ -153,7 +153,7 @@ public enum MPP {
         if let chain = (details["chainId"] as? NSNumber)?.uint64Value, chain != chainId {
             return .failure(Refusal("The service wants payment on network \(chain), not Tempo mainnet."))
         }
-        guard let payee = request["recipient"] as? String, payee.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil else {
+        guard let payee = request["recipient"] as? String, AddressCheck.isEVM(payee) else {
             return .failure(Refusal("The service's payee isn't an address."))
         }
         if let splits = details["splits"] as? [Any], !splits.isEmpty {

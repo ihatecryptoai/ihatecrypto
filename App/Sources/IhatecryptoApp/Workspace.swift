@@ -1423,7 +1423,7 @@ final class Workspace {
 }
 
 func isSolanaAddress(_ s: String) -> Bool { s.wholeMatch(of: /[1-9A-HJ-NP-Za-km-z]{32,44}/) != nil }
-func isEVMAddress(_ s: String) -> Bool { s.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil }
+func isEVMAddress(_ s: String) -> Bool { AddressCheck.isEVM(s) }
 
 /// Credentials per provider, as JSON, in the login Keychain of this Mac only.
 nonisolated enum Keychain {

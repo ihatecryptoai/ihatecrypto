@@ -380,7 +380,7 @@ struct AddFavoriteButton: View {
     /// The network an address is saved on by default: Base for a 0x one (one save counts on every EVM network), else
     /// the first whose shape it has. The editor lets it be changed.
     static func network(for address: String) -> AddressCheck.Network {
-        if address.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil { return .base }
+        if AddressCheck.isEVM(address) { return .base }
         return AddressCheck.Network.allCases.first { AddressCheck.problem(address, network: $0) == nil } ?? .solana
     }
 
@@ -414,7 +414,7 @@ struct AddFavoriteButton: View {
     private func look() async {
         found = nil
         guard let a = address else { return }
-        guard a.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil || AddressCheck.problem(a, network: .solana) == nil else {
+        guard AddressCheck.isEVM(a) || AddressCheck.problem(a, network: .solana) == nil else {
             found = .address(a)   // Bitcoin, TRON, NEAR… are never a DexScreener token.
             return
         }

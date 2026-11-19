@@ -85,7 +85,7 @@ public struct SpotAsset: Equatable, Sendable {
         // Liquid staking: SOL that earns the staking yield and can be sold back any time.
         SpotAsset(symbol: "JitoSOL", mint: "J1toso1uCk3RLmjorhTtrVwY9HJ7X8V9yYac6Y7kGCPn", decimals: 9),
     ]
-    public static let usdc = SpotAsset(symbol: "USDC", mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", decimals: 6)
+    public static let usdc = SpotAsset(symbol: "USDC", mint: SolanaMint.usdc, decimals: 6)
     public static let jitoSOL = all[4]
 
     static func find(_ q: String) -> SpotAsset? {

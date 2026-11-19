@@ -1,6 +1,11 @@
 import Foundation
 import WalletCore
 
+/// A dollar paid by signature (EIP-3009) is signed for at most an hour: why not, or nil. `now`: Unix seconds.
+func signatureLifetime(_ validBefore: UInt64, now: UInt64) -> String? {
+    validBefore > now && validBefore <= now + 3600 ? nil : "The signature would stay valid for more than an hour, or has run out."
+}
+
 /// A dollar that Relay takes by the owner's signature (EIP-3009 ReceiveWithAuthorization) instead of a transaction: Relay's
 /// approval proxy pulls it and its solver pays the network fee, so a wallet with USDC and none of the network's coin can still
 /// move it to another network. The signer builds the typed data itself from these fields: a token it knows by its own domain,
@@ -45,7 +50,7 @@ public struct Permit3009: Codable, Sendable, Equatable {
         guard from.lowercased() == owner.lowercased() else { return "The payment isn't from this wallet." }
         guard Self.relayProxies.contains(to.lowercased()) else { return "Only Relay's approval proxy may take dollars by signature, not \(to)." }
         guard value > 0, nonce.count == 32 else { return "The payment by signature is incomplete." }
-        guard validBefore > now, validBefore <= now + 3600 else { return "The signature would stay valid for more than an hour, or has run out." }
+        if let late = signatureLifetime(validBefore, now: now) { return late }
         return nil
     }
 
@@ -91,10 +96,10 @@ public struct X402Authorization: Codable, Sendable, Equatable {
     public func refusal(owner: String, now: UInt64) -> String? {
         guard known != nil, chainId == 8453 else { return "\(token) on network \(chainId) isn't a dollar ihatecrypto pays an API with (USDC on Base only)." }
         guard from.lowercased() == owner.lowercased() else { return "The payment isn't from this wallet." }
-        guard to.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil, to.lowercased() != owner.lowercased() else { return "Not a service's address: \(to)." }
+        guard AddressCheck.isEVM(to), to.lowercased() != owner.lowercased() else { return "Not a service's address: \(to)." }
         guard value > 0, value <= Self.cap else { return "An API payment is at most \(Decimal(Self.cap) / 1_000_000) dollars; this one asks \(Decimal(value) / 1_000_000)." }
         guard nonce.count == 32 else { return "The payment by signature is incomplete." }
-        guard validBefore > now, validBefore <= now + 3600 else { return "The signature would stay valid for more than an hour, or has run out." }
+        if let late = signatureLifetime(validBefore, now: now) { return late }
         return nil
     }
 

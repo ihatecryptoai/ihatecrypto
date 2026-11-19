@@ -713,7 +713,7 @@ final class Browser {
     }
 
     private static func symbol(_ mint: String) -> String {
-        if mint == "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v" { return "USDC" }
+        if mint == SolanaMint.usdc { return "USDC" }
         if mint == SpotAsset.all[0].mint { return "wSOL" }
         if let a = SpotAsset.all.first(where: { $0.mint == mint }) { return a.symbol }
         return "token \(mint.prefix(6))…"
@@ -997,7 +997,7 @@ struct ApprovalSheet: View {
     private var network: (name: String, logo: String)? {
         switch request.kind {
         case .connect, .message, .transaction: ("Solana", "sol")
-        case .evmTransaction(let r): (["1": "Ethereum", "42161": "Arbitrum", "8453": "Base"]["\(r.chain)"] ?? "chain \(r.chain)", "eth")
+        case .evmTransaction(let r): (EVMRPC.names[r.chain] ?? "chain \(r.chain)", "eth")
         case .typedData, .connectEVM: nil
         }
     }

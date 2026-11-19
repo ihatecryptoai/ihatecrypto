@@ -28,7 +28,7 @@ public enum Safe {
     /// Why these can't own a multisig, or nil: at least one owner, each a distinct address, and `threshold` of them, 1 or more.
     public static func ownersProblem(_ owners: [String], threshold: Int) -> String? {
         guard !owners.isEmpty else { return "A multisig needs at least one key." }
-        guard owners.allSatisfy({ $0.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil && $0.lowercased() != zero && $0.lowercased() != "0x0000000000000000000000000000000000000001" }) else {
+        guard owners.allSatisfy({ AddressCheck.isEVM($0) && $0.lowercased() != zero && $0.lowercased() != "0x0000000000000000000000000000000000000001" }) else {
             return "Every key of a multisig is an EVM address."
         }
         guard Set(owners.map { $0.lowercased() }).count == owners.count else { return "The same key is in the list twice." }
@@ -178,7 +178,7 @@ public enum Safe {
     /// addresses the user approved in person).
     public static func refusal(_ m: Move, approved: Set<String>) -> String? {
         guard EVMRPC.signable.contains(m.chainId) else { return "ihatecrypto doesn't sign for network \(m.chainId)." }
-        guard m.safe.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil, m.to.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil else { return "Not an EVM address in the multisig's move." }
+        guard AddressCheck.isEVM(m.safe), AddressCheck.isEVM(m.to) else { return "Not an EVM address in the multisig's move." }
         guard m.to.lowercased() != m.safe.lowercased() else {
             return "The move changes the multisig itself (its keys, modules or guard). ihatecrypto doesn't sign that."
         }

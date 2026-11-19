@@ -430,10 +430,7 @@ public struct EVMRPC: Sendable {
     public func call(_ method: String, _ params: [Any]) async throws -> Any {
         let nodes = self.nodes
         var attempt = 0
-        var request = URLRequest(url: nodes[0], timeoutInterval: 30)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": 1, "method": method, "params": params])
+        var request = try URLRequest.jsonRPC(nodes[0], method: method, params: params)
         // Public nodes throttle bursts, drop connections and have bad seconds: wait and ask again, up to about half a
         // minute (reads and sends alike are safe to repeat — a resent raw transaction is the same transaction). What
         // the node answered on purpose (a revert, a short balance) is final at once.

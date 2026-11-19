@@ -7,6 +7,18 @@ import Security
 import SignerAPI
 import WalletCore
 
+/// A sealed item of this Keychain (SeedStore's seeds, CodeStore's passcode seal): its sealed bytes and the tag of the key
+/// that opens them; nil when there's none.
+private func readSealed(_ item: [String: Any]) -> (data: Data, tag: Data)? {
+    var q = item
+    q[kSecReturnData as String] = true
+    q[kSecReturnAttributes as String] = true
+    var out: CFTypeRef?
+    guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let found = out as? [String: Any],
+          let data = found[kSecValueData as String] as? Data, let tag = found[kSecAttrGeneric as String] as? Data else { return nil }
+    return (data, tag)
+}
+
 /// The seed in the data-protection Keychain: this device only, never synced, readable only by the signer's own
 /// access group. Since 2026-09-28 it is sealed to a Secure Enclave key: the Keychain holds only ciphertext, and
 /// opening it takes the Enclave, which asks for Touch ID or the login password. Code that manages to read the
@@ -51,13 +63,7 @@ enum SeedStore {
 
     /// The sealed seed and the tag of the key that opens it.
     private static func sealed(_ account: String) -> (data: Data, tag: Data)? {
-        var q = item(account)
-        q[kSecReturnData as String] = true
-        q[kSecReturnAttributes as String] = true
-        var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let found = out as? [String: Any],
-              let data = found[kSecValueData as String] as? Data, let tag = found[kSecAttrGeneric as String] as? Data else { return nil }
-        return (data, tag)
+        readSealed(item(account))
     }
 
     /// The one seed ihatecrypto held before several wallets, sealed or from before sealing: what wallet «1» migrates from.
@@ -378,13 +384,7 @@ enum CodeStore {
     }
 
     private static func stored(_ account: String) -> (data: Data, tag: Data)? {
-        var q = item(account)
-        q[kSecReturnData as String] = true
-        q[kSecReturnAttributes as String] = true
-        var out: CFTypeRef?
-        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let found = out as? [String: Any],
-              let data = found[kSecValueData as String] as? Data, let tag = found[kSecAttrGeneric as String] as? Data else { return nil }
-        return (data, tag)
+        readSealed(item(account))
     }
 
     static var isSet: Bool { stored(checkAccount) != nil }

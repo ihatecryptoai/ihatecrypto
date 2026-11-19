@@ -476,7 +476,7 @@ func sweepSolana(to destination: String) async throws {
     guard (try? Base58.decode(destination))?.count == 32, destination != me else { throw WalletError("Not a Solana address to move to: \(destination)") }
     guard send else { print("Moves everything on Solana from \(me) to \(destination). Add --yes."); return }
     let executor = Executor(wallet: signer.wallet, signer: signer, journal: journal, rpc: rpc) { print("[\(stamp())] \($0)") }
-    let usdc = try await rpc.tokenBalance(owner: me, mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v")
+    let usdc = try await rpc.tokenBalance(owner: me, mint: SolanaMint.usdc)
     if usdc > 0 { print(try await executor.sendUSDC(Decimal(usdc) / 1_000_000, to: .solana(destination), label: "the new wallet")) }
 
     // Empty token accounts hold ≈ 0.002 SOL of rent each: closing them brings it back before the SOL leaves.
@@ -515,7 +515,7 @@ func sweepSolana(to destination: String) async throws {
     let signed = try await signer.signSolana(wire, accounts: try SolanaMessage.parse(transaction: wire).staticKeys, recipients: [destination], tokenOwners: [:])
     let signature = try await rpc.send(signed)
     print("Sent \(Fmt.num(Decimal(lamports - fee) / 1_000_000_000, maxFraction: 9)) SOL (fee \(fee) lamports): \(try await rpc.waitForConfirmation(signature, lastValidBlockHeight: lastValid)) https://solscan.io/tx/\(signature)")
-    print("Left on \(me): \(try await rpc.balance(me)) lamports, \(try await rpc.tokenBalance(owner: me, mint: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v")) USDC units.")
+    print("Left on \(me): \(try await rpc.balance(me)) lamports, \(try await rpc.tokenBalance(owner: me, mint: SolanaMint.usdc)) USDC units.")
 }
 
 /// `sweep-near <new NEAR implicit account> --yes`: the old test wallet's NEAR to the new wallet's account in one plain
@@ -543,7 +543,7 @@ func sweepNear(to destination: String) async throws {
 /// fee. Only that address may receive it (the guard and the signer check).
 func sweepHyperliquid(to destination: String) async throws {
     let signer = try LocalSigner()
-    guard destination.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil, destination.lowercased() != signer.wallet.evm.lowercased() else { throw WalletError("Not an EVM address to move to: \(destination)") }
+    guard AddressCheck.isEVM(destination), destination.lowercased() != signer.wallet.evm.lowercased() else { throw WalletError("Not an EVM address to move to: \(destination)") }
     let executor = Executor(wallet: signer.wallet, signer: signer, journal: journal, rpc: rpc) { print("[\(stamp())] \($0)") }
     let vault = try await HyperliquidAccount.vaultEquity(user: signer.wallet.evm, vault: HLGuard.hlpVault)
     guard send else {
@@ -584,7 +584,7 @@ func closeNear(to beneficiary: String) async throws {
 func sweepEVM(to destination: String) async throws {
     let signer = try LocalSigner()
     let me = signer.wallet.evm
-    guard destination.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil, destination.lowercased() != me.lowercased() else {
+    guard AddressCheck.isEVM(destination), destination.lowercased() != me.lowercased() else {
         throw WalletError("Not an EVM address to move to: \(destination)")
     }
     let executor = Executor(wallet: signer.wallet, signer: signer, journal: journal, rpc: rpc) { print("[\(stamp())] \($0)") }

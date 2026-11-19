@@ -12,7 +12,7 @@ import WalletCore
 /// 2026-11-08 review). Read from the same request the signer then checks and signs.
 enum Automation {
     /// Dollars the signer counts by contract or mint, with their decimals.
-    static let solanaDollars: [String: Int] = ["EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": 6, "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": 6]
+    static let solanaDollars: [String: Int] = [SolanaMint.usdc: 6, "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": 6]
     /// Programs a task's Solana move may call without the person: fees, accounts, transfers, Jupiter's swaps and fills.
     static let solanaPrograms: Set<String> = ["ComputeBudget111111111111111111111111111111", "11111111111111111111111111111111",
                                               SPL.tokenProgram, SPL.token2022Program, "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL",

@@ -1,4 +1,5 @@
 import Foundation
+import WalletCore
 
 /// Kamino Lend: rates, deposit, withdraw, borrow and repay transactions built by Kamino's own API, positions. The main
 /// market lends; the Backpack market takes Backpack's tokenized stocks as collateral and lends USDC against them.
@@ -256,7 +257,7 @@ public enum Kamino {
         }
     }
 
-    static let symbols = ["EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": "USDC", "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": "USDT",
+    static let symbols = [SolanaMint.usdc: "USDC", "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": "USDT",
                           "So11111111111111111111111111111111111111112": "SOL"]
 
     static func dec(_ v: Any?) -> Decimal { (v as? String).flatMap { Decimal(string: $0) } ?? (v as? NSNumber)?.decimalValue ?? 0 }

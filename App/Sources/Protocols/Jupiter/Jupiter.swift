@@ -7,7 +7,7 @@ import WalletCore
 public enum Jupiter {
     static let base = "https://api.jup.ag/swap/v1"
     public static let solMint = "So11111111111111111111111111111111111111112"
-    public static let usdcMint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+    public static let usdcMint = SolanaMint.usdc
 
     public struct Quote: Sendable {
         /// The quote exactly as Jupiter returned it; /swap needs it back unchanged.

@@ -191,19 +191,6 @@ extension Workspace {
         llmStatus = "Connected."
     }
 
-    func testModel() async {
-        guard let client = llmClient() else { llmStatus = "Connect \(provider.info.name) first."; return }
-        llmBusy = true
-        defer { llmBusy = false }
-        do {
-            let started = Date()
-            let reply = try await client.complete(LLMRequest(model: model, messages: [LLMMessage(.user, "Reply with one word: works")]))
-            llmStatus = "\(model) answered in \(String(format: "%.1f", Date().timeIntervalSince(started))) s: \(reply.prefix(80))"
-        } catch {
-            llmStatus = error.localizedDescription
-        }
-    }
-
     func refreshLiveModels() async {
         let p = provider, id = p.info.id
         guard p.info.kind == .subscription, let list = try? await p.models(credential), !list.isEmpty else { return }

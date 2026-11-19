@@ -109,7 +109,7 @@ func ledgerCheck(_ args: [String]) async throws {
         let signed = try await signer.signSolana(wire, accounts: accounts, recipients: [to], tokenOwners: [:])
         print("✓ 0.001 SOL transfer signed, ed25519 checked against \(address): \(Base58.encode(signed.dropFirst().prefix(64)).prefix(20))…")
         // «send 25 USDC to Main» from the Ledger: the same message the app builds (its account created if missing).
-        let mint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+        let mint = SolanaMint.usdc
         let message = try SPL.transferMessage(payer: address, to: to, mint: mint, amount: 25_000_000, decimals: 6,
                                               blockhash: Base58.encode(Data(repeating: 7, count: 32)))
         let usdcWire = Data([1]) + Data(count: 64) + message

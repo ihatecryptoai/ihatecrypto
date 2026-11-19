@@ -58,7 +58,7 @@ let package = Package(
         .target(name: "RelayBridge", dependencies: ["SolanaChain", "WalletCore"], path: "Sources/Protocols/Relay"),
         // DeFi: one folder per protocol. Jupiter Lend Earn first.
         .target(name: "DeFiJupiterLend", dependencies: ["WalletCore"], path: "Sources/DeFi/JupiterLend"),
-        .target(name: "DeFiKamino", path: "Sources/DeFi/Kamino"),
+        .target(name: "DeFiKamino", dependencies: ["WalletCore"], path: "Sources/DeFi/Kamino"),
         // Where money earns now across the DeFi modules: lending, liquid staking, Hyperliquid's HLP.
         .target(name: "DeFiYields", dependencies: ["DeFiJupiterLend", "DeFiKamino"], path: "Sources/DeFi/Yields"),
         // Runs an approved plan: bridge, leverage, entry, stop and take, through whichever signer holds the keys.
@@ -110,7 +110,7 @@ let package = Package(
         .testTarget(name: "DeFiTests", dependencies: ["DeFiYields"]),
         // The signing process's own rules (its limits), on settings kept in memory: a test never touches the Keychain.
         .testTarget(name: "SignerTests", dependencies: ["IhatecryptoSigner", "SignerAPI", "XPCPeer"]),
-        .testTarget(name: "WalletTests", dependencies: ["WalletCore", "HyperliquidSigning", "SolanaChain", "ExecutionCore", "TxGuard", "EVMChain", "TradeExecution", "SignerAPI", "Ledger", "OneClickKit", "RelayBridge", "IhatecryptoCore", "GuardJev", "JupiterSwap", "DeFiKamino"]),
+        .testTarget(name: "WalletTests", dependencies: ["AgentAPIKit", "WalletCore", "HyperliquidSigning", "SolanaChain", "ExecutionCore", "TxGuard", "EVMChain", "TradeExecution", "SignerAPI", "Ledger", "OneClickKit", "RelayBridge", "IhatecryptoCore", "GuardJev", "JupiterSwap", "DeFiKamino"]),
         .testTarget(
             name: "LLMTests",
             dependencies: ["LLMCore", "LLMAPIKey", "LLMOpenRouter", "LLMChatGPT", "LLMClaudeCode", "LLMAnthropic", "LLMApple", "LLMCatalog", "LLMNearAI"],

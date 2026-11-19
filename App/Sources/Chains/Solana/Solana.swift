@@ -18,10 +18,7 @@ public struct SolanaRPC: Sendable {
     public func call(_ method: String, _ params: [Any]) async throws -> Any {
         let nodes = fixed ?? SolanaNodes.urls
         var attempt = 0
-        var request = URLRequest(url: nodes[0], timeoutInterval: 30)
-        request.httpMethod = "POST"
-        request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: ["jsonrpc": "2.0", "id": 1, "method": method, "params": params])
+        var request = try URLRequest.jsonRPC(nodes[0], method: method, params: params)
         // The public RPC answers 429 under bursts and drops a connection now and then: backed-off retries (RPCRetry),
         // each to the next node, then a clear error. A resent transaction is the same one (its signature), so sends
         // retry too. A node refusing its key or the call (SolanaNodes.passesOn) passes the call to the next.

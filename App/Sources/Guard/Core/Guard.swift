@@ -238,7 +238,7 @@ public enum SolanaGuard {
     /// What the Touch ID prompt names a swap's output in; another mint shows its raw units.
     static let mintNames: [String: (symbol: String, decimals: Int)] = [
         "So11111111111111111111111111111111111111112": ("SOL", 9),
-        "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v": ("USDC", 6),
+        SolanaMint.usdc: ("USDC", 6),
         "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": ("USDT", 6),
         // Backpack's stocks, Token-2022 (Kamino's Backpack market): a withdrawal of one names it.
         "SPCXxcqXj6e5dJDVNovHN8744zkbhM2bYudU45BimGb": ("SPCX", 6), "MUxEsUKSMACyw5fZf68wxf5FLnZVhtU9CwH8uNNGay1": ("MU", 6),

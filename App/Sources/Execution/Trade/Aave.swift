@@ -115,6 +115,9 @@ public struct EVMNetwork: Sendable {
     }
 }
 
+/// USDC's 6-decimal units as an amount: «1.5». (Aave, Morpho and the USDT0 bridge say amounts this way.)
+func show(_ u: UInt64) -> String { Fmt.num(Decimal(u) / 1_000_000, maxFraction: 6) }
+
 /// Aave v3 on any network ihatecrypto knows: USDC in and out. USDC missing there comes from Solana over Relay, with a little
 /// of the network's gas coin; a withdrawal goes back to Solana.
 extension Executor {
@@ -125,7 +128,6 @@ extension Executor {
         let apy = try await AaveV3.verify(m)
         let usdc = m.usdc, pool = m.pool, me = wallet.evm
         func units(_ d: Decimal) -> UInt64 { NSDecimalNumber(decimal: (d * 1_000_000).rounded(0, .down)).uint64Value }
-        func show(_ u: UInt64) -> String { Fmt.num(Decimal(u) / 1_000_000, maxFraction: 6) }
 
         guard deposit else {
             let supplied = try await rpc.tokenBalance(m.aUSDC, owner: me)
@@ -176,7 +178,6 @@ extension Executor {
     /// the top-up must land above the floor, or the wait below runs out.
     func ensureEVM(_ net: EVMNetwork, usdc want: UInt64, gas heavier: (floor: UInt128, topupUSD: Decimal)? = nil) async throws {
         let me = wallet.evm
-        func show(_ u: UInt64) -> String { Fmt.num(Decimal(u) / 1_000_000, maxFraction: 6) }
         let floor = max(UInt128(net.gasFloor), heavier?.floor ?? 0), topupUSD = max(net.topupUSD, heavier?.topupUSD ?? 0)
         // Where fees come out of the stablecoin, the fees ride on the USDC wanted and there's no coin to read.
         let want = want + net.feeReserve
@@ -255,7 +256,6 @@ extension Executor {
     /// everything on `net`.
     public func bridge(_ net: EVMNetwork, to dest: EVMNetwork?, hyperliquid: Bool = false, usdc requested: Decimal?) async throws -> String {
         let base = net.rpc, usdc = net.usdc, me = wallet.evm, chain = net.relayChain
-        func show(_ u: UInt64) -> String { Fmt.num(Decimal(u) / 1_000_000, maxFraction: 6) }
         guard dest?.key != net.key else { throw ExecutionError("The money is already on \(net.name).") }
         let toSolana = dest == nil && !hyperliquid
         let there = hyperliquid ? "Hyperliquid" : dest?.name ?? "Solana", stable = dest?.key == "robinhood" ? "USDG" : "USDC"
@@ -378,7 +378,6 @@ extension Executor {
     func bridgeByPermit(_ net: EVMNetwork, to dest: EVMNetwork?, hyperliquid: Bool = false, amount: UInt64, topup: Decimal? = nil,
                         sol: Bool = false) async throws -> String {
         let me = wallet.evm, chain = net.relayChain, toSolana = dest == nil && !hyperliquid
-        func show(_ u: UInt64) -> String { Fmt.num(Decimal(u) / 1_000_000, maxFraction: 6) }
         let there = hyperliquid ? "Hyperliquid" : dest?.name ?? "Solana", stable = sol ? "SOL" : dest?.key == "robinhood" ? "USDG" : "USDC"
         let recipient = toSolana ? wallet.solana : me
         let quote = try await relayQuote(user: me, recipient: recipient, originChain: chain,
@@ -452,7 +451,6 @@ extension Executor {
     func bridgeBySponsor(_ net: EVMNetwork, to dest: EVMNetwork?, hyperliquid: Bool = false, amount: UInt64, topup: Decimal? = nil,
                          sol: Bool = false) async throws -> String {
         let me = wallet.evm, chain = net.relayChain, toSolana = dest == nil && !hyperliquid
-        func show(_ u: UInt64) -> String { Fmt.num(Decimal(u) / 1_000_000, maxFraction: 6) }
         let there = hyperliquid ? "Hyperliquid" : dest?.name ?? "Solana", stable = sol ? "SOL" : dest?.key == "robinhood" ? "USDG" : "USDC"
         let recipient = toSolana ? wallet.solana : me
         let quote = try await relayQuote(user: me, recipient: recipient, originChain: chain,

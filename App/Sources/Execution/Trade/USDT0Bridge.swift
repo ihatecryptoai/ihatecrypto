@@ -89,7 +89,6 @@ extension Executor {
             throw ExecutionError("Tether's USDT0 bridge moves USDT between Ethereum, Arbitrum, Optimism, Polygon and HyperEVM. Nothing was signed.")
         }
         let me = wallet.evm, rpc = from.rpc
-        func show(_ u: UInt64) -> String { Fmt.num(Decimal(u) / 1_000_000, maxFraction: 6) }
         let (units, held) = try await usdt0Amount(a, on: from, usdt)
         guard units > 0, units <= held else { throw ExecutionError("\(show(held)) USDT on \(from.name). Nothing was signed.") }
         guard let q = await Self.usdt0Quote(from: from, to: to, units: units, recipient: me) else {

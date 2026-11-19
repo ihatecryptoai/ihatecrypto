@@ -52,17 +52,8 @@ struct AgentKeySheet: View {
             SecureField("naa_…", text: $key)
                 .textFieldStyle(.roundedBorder).font(.system(.body, design: .monospaced))
                 .onSubmit { Task { await check() } }
-            if let problem {
-                Label(problem, systemImage: "exclamationmark.triangle").font(.ui(12)).foregroundStyle(Brand.loss)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            HStack {
-                Spacer()
-                if checking { ProgressView().controlSize(.small) }
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Check and save") { Task { await check() } }
-                    .keyboardShortcut(.defaultAction).disabled(checking || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
+            CheckAndSave(problem: problem, checking: checking, empty: key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                         cancel: { dismiss() }, check: { Task { await check() } })
         }
         .padding(24).frame(width: 520)
     }

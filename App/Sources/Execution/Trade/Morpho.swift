@@ -37,7 +37,6 @@ extension Executor {
         // The vault's asset is re-read from its own network before anything is signed.
         try await MorphoVault.verify(v)
         func units(_ d: Decimal) -> UInt64 { NSDecimalNumber(decimal: (d * 1_000_000).rounded(0, .down)).uint64Value }
-        func show(_ u: UInt64) -> String { Fmt.num(Decimal(u) / 1_000_000, maxFraction: 6) }
 
         guard deposit else {
             let inside = try await MorphoVault.value(me, v)

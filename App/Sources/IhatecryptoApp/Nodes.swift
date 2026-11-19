@@ -233,26 +233,10 @@ struct NodeSheet: View {
             SecureField(net.provider.example, text: $address)
                 .textFieldStyle(.roundedBorder).font(.system(.body, design: .monospaced))
                 .onSubmit { Task { await check() } }
-            if let problem {
-                Label(problem, systemImage: "exclamationmark.triangle").font(.ui(12)).foregroundStyle(Brand.loss)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            HStack {
-                Spacer()
-                if checking { ProgressView().controlSize(.small) }
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Check and save") { Task { await check() } }
-                    .keyboardShortcut(.defaultAction).disabled(checking || address.trimmingCharacters(in: .whitespaces).isEmpty)
-            }
+            CheckAndSave(problem: problem, checking: checking, empty: address.trimmingCharacters(in: .whitespaces).isEmpty,
+                         cancel: { dismiss() }, check: { Task { await check() } })
         }
         .padding(24).frame(width: 520)
-    }
-
-    private func step(_ n: Int, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("\(n)").font(.ui(11, .bold)).frame(width: 18, height: 18).background(Circle().fill(Brand.accent.opacity(0.18)))
-            Text(text).font(.ui(12.5)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-        }
     }
 
     /// Checked against the network first; kept only when it passes.
@@ -323,26 +307,10 @@ struct OneClickKeySheet: View {
             SecureField("eyJ…", text: $key)
                 .textFieldStyle(.roundedBorder).font(.system(.body, design: .monospaced))
                 .onSubmit { Task { await check() } }
-            if let problem {
-                Label(problem, systemImage: "exclamationmark.triangle").font(.ui(12)).foregroundStyle(Brand.loss)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-            HStack {
-                Spacer()
-                if checking { ProgressView().controlSize(.small) }
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Check and save") { Task { await check() } }
-                    .keyboardShortcut(.defaultAction).disabled(checking || key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            }
+            CheckAndSave(problem: problem, checking: checking, empty: key.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                         cancel: { dismiss() }, check: { Task { await check() } })
         }
         .padding(24).frame(width: 520)
-    }
-
-    private func step(_ n: Int, _ text: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("\(n)").font(.ui(11, .bold)).frame(width: 18, height: 18).background(Circle().fill(Brand.accent.opacity(0.18)))
-            Text(text).font(.ui(12.5)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
-        }
     }
 
     private func check() async {
@@ -354,5 +322,36 @@ struct OneClickKeySheet: View {
         NodeStore.oneClickKey = token
         saved()
         dismiss()
+    }
+}
+
+/// The foot of a sheet that checks what was pasted before saving it: why the last check failed, then Cancel and
+/// «Check and save» (Return), which waits while a check runs and has nothing to check while the field is empty.
+struct CheckAndSave: View {
+    let problem: String?
+    let checking: Bool
+    let empty: Bool
+    let cancel: () -> Void
+    let check: () -> Void
+
+    var body: some View {
+        if let problem {
+            Label(problem, systemImage: "exclamationmark.triangle").font(.ui(12)).foregroundStyle(Brand.loss)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        HStack {
+            Spacer()
+            if checking { ProgressView().controlSize(.small) }
+            Button("Cancel", action: cancel).keyboardShortcut(.cancelAction)
+            Button("Check and save", action: check).keyboardShortcut(.defaultAction).disabled(checking || empty)
+        }
+    }
+}
+
+/// One numbered step of a sheet's how-to: «1  Open …».
+func step(_ n: Int, _ text: String) -> some View {
+    HStack(alignment: .firstTextBaseline, spacing: 8) {
+        Text("\(n)").font(.ui(11, .bold)).frame(width: 18, height: 18).background(Circle().fill(Brand.accent.opacity(0.18)))
+        Text(text).font(.ui(12.5)).fixedSize(horizontal: false, vertical: true).textSelection(.enabled)
     }
 }

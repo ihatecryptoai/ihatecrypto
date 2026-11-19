@@ -33,7 +33,7 @@ public enum X402 {
         for (a, raw) in zip(list, raws) {
             guard a["scheme"] as? String == "exact", a["network"] as? String == "eip155:8453",
                   let asset = (a["asset"] as? String)?.lowercased(), asset == baseUSDC,
-                  let payTo = a["payTo"] as? String, payTo.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil,
+                  let payTo = a["payTo"] as? String, AddressCheck.isEVM(payTo),
                   let amount = UInt64(a["amount"] as? String ?? ""), amount > 0, amount <= cap,
                   ((a["extra"] as? [String: Any])?["assetTransferMethod"] as? String).map({ $0 == "eip3009" }) ?? true else { continue }
             return Offer(accepted: raw, resource: try? NearOwnerSigning.rawValue("resource", in: json),

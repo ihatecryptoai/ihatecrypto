@@ -64,7 +64,7 @@ enum SignerSelfTest {
             check(approved.ok && verifies(approved.signedWire, owner: owner), "transfer to an approved address signed; the signature verifies with the wallet key")
 
             // USDC to a stranger's token account that the app claims is ours: the signer re-derives and refuses.
-            let usdc = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+            let usdc = SolanaMint.usdc
             let ours = try SPL.associatedAccount(owner: owner, mint: usdc)
             let theirs = try SPL.associatedAccount(owner: scam, mint: usdc)
             let transfer = SolanaInstruction(program: SPL.tokenProgram, accounts: [
