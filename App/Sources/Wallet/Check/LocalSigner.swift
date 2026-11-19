@@ -547,7 +547,7 @@ func sweepHyperliquid(to destination: String) async throws {
     let executor = Executor(wallet: signer.wallet, signer: signer, journal: journal, rpc: rpc) { print("[\(stamp())] \($0)") }
     let vault = try await HyperliquidAccount.vaultEquity(user: signer.wallet.evm, vault: HLGuard.hlpVault)
     guard send else {
-        print("HLP \(Fmt.usd(vault.equity))\(vault.lockedUntil.map { ", locked until \(Fmt.date($0))" } ?? ""); then all perp USDC to \(destination) on Hyperliquid. Add --yes.")
+        print("HLP \(Fmt.usd(vault.equity))\(vault.lockedUntil.map { ", locked until \(Fmt.date($0))" } ?? "") — then all perp USDC to \(destination) on Hyperliquid. Add --yes.")
         return
     }
     // Withdrawn already, HLP keeps a dust of equity (0.000003) that Hyperliquid refuses to withdraw.
@@ -575,7 +575,7 @@ func closeNear(to beneficiary: String) async throws {
     let signed = try NearTransaction.sign(receiver: me, nonce: context.nonce, blockHash: context.blockHash,
                                           actions: [.deleteAccount(beneficiary: beneficiary)], privateKey: key).signed
     let hash = try await Near.send(signed)
-    print("Deleted the old NEAR account; its NEAR went to \(beneficiary.prefix(8))…: \(Explorer.nearTx(hash))")
+    print("Deleted the old NEAR account, its NEAR went to \(beneficiary.prefix(8))…: \(Explorer.nearTx(hash))")
 }
 
 /// `sweep-evm <new EVM address> --yes`: the old test wallet's leftovers on Base, Robinhood Chain and Arbitrum — its
@@ -612,14 +612,14 @@ func sweepEVM(to destination: String) async throws {
             let l1 = ABI.uint(in: try await chain.read("0x420000000000000000000000000000000000000F", call), word: 0) ?? 0
             fee += l1 + l1 / 2
         }
-        guard balance > fee else { print("\(net.name): \(balance) wei is less than the fee (\(fee)); it stays."); continue }
-        guard let move = UInt64(exactly: balance - UInt128(fee)) else { print("\(net.name): \(balance) wei is past one transfer; move it by hand."); continue }
+        guard balance > fee else { print("\(net.name): \(balance) wei is less than the fee (\(fee)), it stays."); continue }
+        guard let move = UInt64(exactly: balance - UInt128(fee)) else { print("\(net.name): \(balance) wei is past one transfer, move it by hand."); continue }
         let tx = EVMTransaction(chainId: chain.chainId, nonce: try await chain.nonce(me), maxPriorityFeePerGas: tip, maxFeePerGas: maxFee,
                                 gasLimit: gas, to: destination, value: move, data: Data())
         let (raw, hash) = try tx.signed(privateKey: signer.keys.evm)
         _ = try await chain.send(raw)
         let ok = try await chain.waitForReceipt(hash)
-        print("\(net.name): sent \(move) wei → \(ok ? "confirmed" : "FAILED") \(net.explorer)/tx/\(hash); left \(try await chain.balance(me)) wei")
+        print("\(net.name): sent \(move) wei → \(ok ? "confirmed" : "FAILED") \(net.explorer)/tx/\(hash), left \(try await chain.balance(me)) wei")
     }
 }
 

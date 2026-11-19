@@ -301,8 +301,8 @@ extension Workspace {
                 // A limit entry that became a position while nobody watched: it filled.
                 for p in positions where !before.contains(p.coin) && waitingEntries.contains(p.coin) {
                     notify(.orders, say("Limit filled: \(IntentParser.pretty(p.coin))", "Лимитка исполнилась: \(IntentParser.pretty(p.coin))"),
-                           say("\(p.size > 0 ? "Long" : "Short") \(Fmt.num(abs(p.size), maxFraction: 6)) at \(Fmt.price(p.entry)); its stop and take are on the exchange.",
-                               "\(p.size > 0 ? "Лонг" : "Шорт") \(Fmt.num(abs(p.size), maxFraction: 6)) по \(Fmt.price(p.entry)); стоп и тейк стоят на бирже."),
+                           say("\(p.size > 0 ? "Long" : "Short") \(Fmt.num(abs(p.size), maxFraction: 6)) at \(Fmt.price(p.entry)), its stop and take are on the exchange.",
+                               "\(p.size > 0 ? "Лонг" : "Шорт") \(Fmt.num(abs(p.size), maxFraction: 6)) по \(Fmt.price(p.entry)), стоп и тейк стоят на бирже."),
                            schedule: "perp:\(p.coin)")
                 }
             }
@@ -366,8 +366,8 @@ extension Workspace {
                                            "секунды · ≈ \(Fmt.usd(relay)), включая разовую плату Hyperliquid за открытие"),
                               command: Self.openVia + "relay"),
             ChatRouter.Option(title: say("Open via NEAR Intents", "Открыть через NEAR Intents"),
-                              comment: say("2–4 min · ≈ \(Fmt.usd(near)), no opening fee; the entry waits for the price to hold",
-                                           "2–4 мин · ≈ \(Fmt.usd(near)), без платы за открытие; вход — если цена устоит"),
+                              comment: say("2–4 min · ≈ \(Fmt.usd(near)), no opening fee, the entry waits for the price to hold",
+                                           "2–4 мин · ≈ \(Fmt.usd(near)), без платы за открытие, вход — если цена устоит"),
                               command: Self.openVia + "oneclick"),
         ])
     }

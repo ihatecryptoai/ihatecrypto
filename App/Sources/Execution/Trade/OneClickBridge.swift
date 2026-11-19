@@ -117,7 +117,7 @@ extension Executor {
         let idle = Dictionary(await idleUSDC().map { ($0.net.key, $0.usdc) }, uniquingKeysWith: +)
         guard let src = Self.nearSource(usdc: cost, onSolana: onSolana, held: { idle[$0] }), let origin = OneClick.Asset.usdc(onEVM: src.key) else {
             guard onSolana >= cost else {
-                throw ExecutionError("\(Fmt.num(amount)) \(asset.symbol) costs ≈ \(Fmt.num(cost)) USDC; Solana has \(Fmt.num(onSolana)) and no network 1Click takes USDC from has that much. Nothing was signed.")
+                throw ExecutionError("\(Fmt.num(amount)) \(asset.symbol) costs ≈ \(Fmt.num(cost)) USDC. Solana has \(Fmt.num(onSolana)), and no network 1Click takes USDC from has that much. Nothing was signed.")
             }
             return (solanaQuote, asset.id, units, nil)
         }
@@ -152,7 +152,7 @@ extension Executor {
             throw GuardStop("The guard stopped the deposit: " + v.problems.joined(separator: " ") + " Nothing was sent.")
         }
         let from = src?.name ?? "Solana", what = "\(Fmt.num(amount, maxFraction: 9)) \(symbol.uppercased())"
-        report("NEAR Intents\(confidential ? " (private)" : ""): \(Fmt.num(cost)) USDC from \(from) → \(what) to «\(label)»; what isn't used comes back.")
+        report("NEAR Intents\(confidential ? " (private)" : ""): \(Fmt.num(cost)) USDC from \(from) → \(what) to «\(label)», and what isn't used comes back.")
         let tx: String
         if let src {
             try await ensureEVM(src, usdc: sendUnits)

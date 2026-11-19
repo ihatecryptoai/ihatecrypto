@@ -92,7 +92,7 @@ public enum AddressCheck {
             return nil
         case .zcash:
             guard let p = base58Check(a), p.count == 22, p[0] == 0x1c, [0xb8, 0xbd].contains(p[1]) else {
-                return "Not a transparent Zcash address (t1… or t3…). NEAR Intents pays out to those; a shielded or unified one isn't taken here."
+                return "Not a transparent Zcash address (t1… or t3…). NEAR Intents pays out to those, but a shielded or unified one isn't taken here."
             }
             return nil
         case .xrp:

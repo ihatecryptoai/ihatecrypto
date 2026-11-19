@@ -1394,7 +1394,7 @@ struct StepDetails: View {
                     .padding(.horizontal, 12).padding(.vertical, 9)
                     .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(i == 0 ? Brand.accent : Brand.cardBorder, lineWidth: i == 0 ? 2 : 1.5))
                 }
-                Text("Quoted again right before signing; the price must sit within 5% of the market.").font(.ui(10)).foregroundStyle(.secondary)
+                Text("Quoted again right before signing. The price must sit within 5% of the market.").font(.ui(10)).foregroundStyle(.secondary)
             } else {
                 Text(quotes == nil ? "Comparing Uniswap v4, v3 and Relay’s swap…" : "No way quotes it right now.").font(.ui(11)).foregroundStyle(.secondary)
             }
@@ -1534,7 +1534,7 @@ struct StepContextChip: View {
         .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Brand.glassFill))
         .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Brand.glassRim))
         .transition(.opacity)
-        .help(step.about == nil ? "Your next message is about this step; a move waiting for Confirm keeps waiting" : "Your next message is about \(step.title)")
+        .help(step.about == nil ? "Your next message is about this step. A move waiting for Confirm keeps waiting" : "Your next message is about \(step.title)")
     }
 }
 

@@ -276,7 +276,7 @@ struct FakeHyperliquid {
         // No position, its stop and take left over: they go in one cancel.
         r = await run(position: 0)
         #expect(r.sent == ["cancel 2,3"] && !r.failed)
-        #expect(r.text == "ETH orders cancelled (2); there was no position.")
+        #expect(r.text == "ETH orders cancelled (2), there was no position.")
 
         // The emergency close: no stop on the exchange, the close doesn't fill, restoreStop puts the stop back — once.
         r = await run(orders: [], close: { _ in noMatch }) { e in

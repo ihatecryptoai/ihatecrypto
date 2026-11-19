@@ -97,7 +97,7 @@ public struct X402Authorization: Codable, Sendable, Equatable {
         guard known != nil, chainId == 8453 else { return "\(token) on network \(chainId) isn't a dollar ihatecrypto pays an API with (USDC on Base only)." }
         guard from.lowercased() == owner.lowercased() else { return "The payment isn't from this wallet." }
         guard AddressCheck.isEVM(to), to.lowercased() != owner.lowercased() else { return "Not a service's address: \(to)." }
-        guard value > 0, value <= Self.cap else { return "An API payment is at most \(Decimal(Self.cap) / 1_000_000) dollars; this one asks \(Decimal(value) / 1_000_000)." }
+        guard value > 0, value <= Self.cap else { return "An API payment is at most \(Decimal(Self.cap) / 1_000_000) dollars. This one asks \(Decimal(value) / 1_000_000)." }
         guard nonce.count == 32 else { return "The payment by signature is incomplete." }
         if let late = signatureLifetime(validBefore, now: now) { return late }
         return nil
@@ -114,7 +114,7 @@ public struct X402Authorization: Codable, Sendable, Equatable {
     }
 
     public var summary: String {
-        "pay \(Decimal(value) / 1_000_000) \(known?.symbol ?? "dollars") on \(EVMRPC.names[chainId] ?? "network \(chainId)") to \(to) for an API (x402; its facilitator pays the fee)"
+        "pay \(Decimal(value) / 1_000_000) \(known?.symbol ?? "dollars") on \(EVMRPC.names[chainId] ?? "network \(chainId)") to \(to) for an API (x402, its facilitator pays the fee)"
     }
 }
 

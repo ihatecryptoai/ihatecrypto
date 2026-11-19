@@ -55,7 +55,7 @@ struct ConnectModelBar: View {
                       "Open it to chat with a model on this Mac — or connect a subscription instead.")
             } else if local {
                 title("\(name) isn't on this Mac yet", size.map { gb in
-                    "≈ \(Fmt.num(Decimal(gb), maxFraction: 1)) GB to download; it runs in ≈ \(Fmt.num(Decimal(gb * 1.2), maxFraction: 0)) GB of this Mac's \(Int(OllamaModels.memoryGB.rounded())) GB"
+                    "≈ \(Fmt.num(Decimal(gb), maxFraction: 1)) GB to download, it runs in ≈ \(Fmt.num(Decimal(gb * 1.2), maxFraction: 0)) GB of this Mac's \(Int(OllamaModels.memoryGB.rounded())) GB"
                         + (OllamaModels.fits(sizeGB: gb) ? "." : " — too big for it: pick a smaller one or a subscription.")
                 } ?? "Download it, or use one this Mac already has.")
             } else if LLMCatalog.chatRefusal(model: model) != nil {

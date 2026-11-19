@@ -268,7 +268,7 @@ private struct WalletMenu: View {
             Spacer(minLength: 14)
             Divider().padding(.horizontal, 8).padding(.bottom, 4)
             if LedgerAccount.saved == nil {
-                action("Connect Ledger…", icon: "cable.connector", help: "Keys stay on the device; you approve each move on it") {
+                action("Connect Ledger…", icon: "cable.connector", help: "Keys stay on the device. You approve each move on it") {
                     close()
                     Task { await ws.connectLedger() }
                 }
@@ -492,7 +492,7 @@ private struct WalletMenu: View {
             HStack(spacing: 12) {
                 Button { close(); ws.suggest("make a multisig") } label: { Label("Make a multisig", systemImage: "plus") }
                     .buttonStyle(.borderedProminent).tint(Brand.accent)
-                Text("It goes to the chat; nothing is made until you confirm.").font(.ui(11.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text("It goes to the chat. Nothing is made until you confirm.").font(.ui(11.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .padding(.top, 12).overlay(alignment: .top) { Divider() }
         }

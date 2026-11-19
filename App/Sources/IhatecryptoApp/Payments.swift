@@ -101,9 +101,9 @@ extension Workspace {
                 pendingText = "pay \(Fmt.num(offer.usdc, maxFraction: 6)) USDC to \(service)"
                 let short = (usdc(on: "base") ?? 0) < offer.usdc
                 reply(say("\(service) asks \(Fmt.num(offer.usdc, maxFraction: 6)) USDC by x402 on Base. The card is on the canvas — Confirm signs it and its facilitator pays the fee"
-                            + (short ? "; Base's USDC comes from Solana through NEAR Intents first." : "."),
+                            + (short ? ". Base's USDC comes from Solana through NEAR Intents first." : "."),
                           "\(service) просит \(Fmt.num(offer.usdc, maxFraction: 6)) USDC по x402 в Base. Карточка на холсте — Confirm подпишет, а комиссию заплатит его посредник"
-                            + (short ? "; USDC в Base сначала придут с Solana через NEAR Intents." : ".")), note: note)
+                            + (short ? ". USDC в Base сначала придут с Solana через NEAR Intents." : ".")), note: note)
                 return
             }
             switch mpp {
@@ -135,10 +135,10 @@ extension Workspace {
                 let from = tempoSource(max(c.usdc, Decimal(Executor.tempoFloat) / 1_000_000))?.name ?? "Solana"
                 reply(say("\(service) asks \(price) USDC. The card is on the canvas — Confirm pays it in USDC on Tempo"
                             + (short ? ", first bringing $1 there from \(from) so the next requests don't each need a bridge." : ".")
-                            + (task == nil ? "" : " After that, this task pays up to \(price) USDC for this request by itself; a higher price waits for your Confirm again."),
+                            + (task == nil ? "" : " After that, this task pays up to \(price) USDC for this request by itself. A higher price waits for your Confirm again."),
                           "\(service) просит \(price) USDC. Карточка на холсте — Confirm оплатит в USDC на Tempo"
                             + (short ? ", а сначала перекинет туда $1 с \(from), чтобы следующие запросы не гоняли мост каждый раз." : ".")
-                            + (task == nil ? "" : " Дальше эта задача будет сама платить за этот запрос до \(price) USDC; если цена вырастет, снова спрошу.")), note: note)
+                            + (task == nil ? "" : " Дальше эта задача будет сама платить за этот запрос до \(price) USDC. Если цена вырастет, снова спрошу.")), note: note)
             }
         } catch {
             reply(say("Couldn't reach \(host): ", "Не достучался до \(host): ") + error.localizedDescription, note: note)
@@ -172,14 +172,14 @@ extension Workspace {
         let (status, headers, _) = try await MPP.call(method, url, body)
         guard status == 402, let fresh = X402.offer(header: headers["payment-required"]), fresh.amount == offer.amount,
               fresh.payTo.lowercased() == offer.payTo.lowercased() else {
-            throw ExecutionError("\(quote.service)'s price changed or it didn't quote again (\(status)); nothing was paid. Ask again to see the new card.")
+            throw ExecutionError("\(quote.service)'s price changed or it didn't quote again (\(status)). Nothing was paid. Ask again to see the new card.")
         }
         guard let from = signerWallet?.evm else { throw ExecutionError("No EVM address in this wallet.") }
         if let bring = Self.x402TopUp(price: fresh.usdc, onBase: usdc(on: "base") ?? 0) {
             runningAction?.lines.append(say("Bringing USDC to Base through NEAR Intents", "Перевожу USDC в Base через NEAR Intents"))
             let arrived = try await e.usdcByIntents(to: "base", usdc: bring)
             guard (usdc(on: "base") ?? 0) + arrived >= fresh.usdc else {
-                throw ExecutionError("Only \(Fmt.num(arrived)) USDC reached Base; nothing was paid. Ask again.")
+                throw ExecutionError("Only \(Fmt.num(arrived)) USDC reached Base. Nothing was paid. Ask again.")
             }
         }
         var nonce = [UInt8](repeating: 0, count: 32)
@@ -199,12 +199,12 @@ extension Workspace {
         let journal = Journal(url: journalURL), id = Data(nonce).hex
         // Not written, it isn't sent: the signature goes nowhere, so nothing is paid.
         do { try journal.append(.init(chain: "x402", id: id, kind: .signed, note: "\(quote.service) · \(Fmt.num(fresh.usdc, maxFraction: 6)) USDC")) }
-        catch { throw ExecutionError("The payment couldn't be written down (\(error.localizedDescription)); nothing was paid.") }
+        catch { throw ExecutionError("The payment couldn't be written down (\(error.localizedDescription)). Nothing was paid.") }
         let paidStatus: Int, paidHeaders: [String: String], data: Data
         do { (paidStatus, paidHeaders, data) = try await MPP.call(method, url, body, credential: header) }
-        catch { throw ExecutionError("\(quote.service) didn't answer (\(error.localizedDescription)); \(pending).") }
+        catch { throw ExecutionError("\(quote.service) didn't answer (\(error.localizedDescription)) — \(pending).") }
         guard (200..<300).contains(paidStatus) else {
-            throw ExecutionError("\(quote.service) answered \(paidStatus): \(MPP.shown(data, limit: 300)); \(pending).")
+            throw ExecutionError("\(quote.service) answered \(paidStatus): \(MPP.shown(data, limit: 300)) — \(pending).")
         }
         try? journal.append(.init(chain: "x402", id: id, kind: .settled, note: quote.service))
         let proof = X402.settled(paidHeaders["payment-response"]).map { "\(EVMNetwork.base.explorer)/tx/\($0)" }
@@ -223,7 +223,7 @@ extension Workspace {
         let host = URL(string: url)?.host() ?? quote.service, price = Fmt.num(offer.usdc, maxFraction: 6)
         let there = usdc(on: "base") ?? 0, bring = Self.x402TopUp(price: offer.usdc, onBase: there), short = bring != nil, ends = AddressCheck.ends(offer.payTo)
         return MoveRoute(title: "Pay \(price) USDC · \(quote.service)",
-                         footer: "x402: a signature that lets \(host)'s facilitator move exactly \(price) USDC from your Base address to \(ends.start) … \(ends.end), valid 10 minutes at most; it pays the network fee. "
+                         footer: "x402: a signature that lets \(host)'s facilitator move exactly \(price) USDC from your Base address to \(ends.start) … \(ends.end), valid 10 minutes at most. It pays the network fee. "
                             + (bring.map { "Base has \(Fmt.num(there)) USDC, so \(Fmt.num($0)) USDC come from Solana through NEAR Intents first. " } ?? "")
                             + "Then the request goes again with it. Press Confirm.",
                          steps: [
@@ -243,20 +243,20 @@ extension Workspace {
 
     func pay(_ command: WalletCommand, _ e: Executor) async throws -> String {
         guard case .pay(let method, let url, let body) = command, let quote = payment, quote.command == command else {
-            throw ExecutionError("The service's price is gone; ask for it again.")
+            throw ExecutionError("The service's price is gone. Ask for it again.")
         }
         if let offer = quote.x402 { return try await payX402(method, url, body, quote: quote, offer: offer, e) }
-        guard var c = quote.challenge else { throw ExecutionError("The service's price is gone; ask for it again.") }
+        guard var c = quote.challenge else { throw ExecutionError("The service's price is gone. Ask for it again.") }
         if c.near != nil { return try await payNear(method, url, body, quote: quote, c, e) }
         if quote.probed || c.expires.map({ $0.timeIntervalSinceNow < 30 }) == true {
             let (status, headers, _) = try await MPP.call(method, url, body)
             guard status == 402, case .success(let fresh) = MPP.challenge(headers["www-authenticate"] ?? "") else {
-                throw ExecutionError("The service didn't quote again (\(status)); nothing was paid.")
+                throw ExecutionError("The service didn't quote again (\(status)). Nothing was paid.")
             }
             guard fresh.amount == c.amount, fresh.payee.lowercased() == c.payee.lowercased() else {
                 // Its price depends on the request: from now on it's asked with the content, so the next card shows it.
                 if quote.probed { Self.pricedWithContent.insert(url) }
-                throw ExecutionError("The price changed to \(Fmt.num(fresh.usdc, maxFraction: 6)) USDC; nothing was paid. Ask again to see the new card.")
+                throw ExecutionError("The price changed to \(Fmt.num(fresh.usdc, maxFraction: 6)) USDC. Nothing was paid. Ask again to see the new card.")
             }
             c = fresh
         }
@@ -340,9 +340,9 @@ extension Workspace {
         let floatUSD = Decimal(Executor.tempoFloat) / 1_000_000, requests = NSDecimalNumber(decimal: (max(c.usdc, floatUSD) / c.usdc).rounded(0, .down)).intValue
         let need = max(c.usdc, floatUSD) - there + Decimal(string: "0.01")!, src = tempoSource(need)
         return MoveRoute(title: "Pay \(price) USDC · \(quote.service)",
-                         footer: "One Tempo transfer of \(price) USDC to the address \(host) named (\(AddressCheck.ends(c.payee).start) … \(AddressCheck.ends(c.payee).end)); "
-                            + (short ? "what's short comes from \(src?.name ?? "Solana") over Relay first; " : "")
-                            + "the fee, ≈ $0.001, comes out of the USDC. Then the request goes again with the payment's hash. Press Confirm.",
+                         footer: "One Tempo transfer of \(price) USDC to the address \(host) named (\(AddressCheck.ends(c.payee).start) … \(AddressCheck.ends(c.payee).end)). "
+                            + (short ? "What's short comes from \(src?.name ?? "Solana") over Relay first. " : "")
+                            + "The fee, ≈ $0.001, comes out of the USDC. Then the request goes again with the payment's hash. Press Confirm.",
                          steps: [
             // Short on Tempo: a dollar's float comes from Solana (Executor.tempoFloat), plus a cent for fees; Relay's ≈ $0.02 on top.
             short ? ActivityBubble(kind: "step", label: "FROM · \((src?.name ?? "Solana").uppercased()) → TEMPO",

@@ -277,7 +277,7 @@ public enum SolanaGuard {
                 v.problems.append("Only \(sponsor.prefix(6))… may pay the fee, and your wallet must be the only other signer.")
                 return v
             }
-            v.checks.append("\(sponsor.prefix(6))… pays the network fee; your wallet is the only other signer.")
+            v.checks.append("\(sponsor.prefix(6))… pays the network fee, and your wallet is the only other signer.")
         } else {
             guard m.requiredSignatures == 1, accounts.first == policy.owner else {
                 v.problems.append("Only your wallet may sign and pay for the transaction.")
@@ -349,7 +349,7 @@ public enum SolanaGuard {
                 } else if let sponsor = policy.sponsor, to == sponsor, account(0) == policy.owner, policy.trustLookupTables || staticKeys.contains(to) {
                     refunded += lamports
                     if refunded <= SolanaPolicy.sponsorRefund {
-                        v.checks.append("\(Double(lamports) / 1e9) SOL back to the fee payer for the account it opened; the simulation checks what you get.")
+                        v.checks.append("\(Double(lamports) / 1e9) SOL back to the fee payer for the account it opened. The simulation checks what you get.")
                     } else {
                         v.problems.append("\(Double(refunded) / 1e9) SOL back to the fee payer is more than the rent it fronted.")
                     }
@@ -471,7 +471,7 @@ public enum SolanaGuard {
                 let kind = ix.data.prefix(8).hex
                 if program == kaminoVault ? !kaminoVaultAllowed.contains(kind) : program == kaminoFarms ? !kaminoFarmsAllowed.contains(kind)
                     : kaminoLendAllowed[kind] == nil {
-                    v.problems.append("Instruction \(n + 1): a \(programName) instruction ihatecrypto doesn't use (\(kind)); it could pay someone else.")
+                    v.problems.append("Instruction \(n + 1): a \(programName) instruction ihatecrypto doesn't use (\(kind)). It could pay someone else.")
                     continue
                 }
                 if program == kaminoLend, case .some(.some(let at)) = kaminoLendAllowed[kind] {
@@ -614,7 +614,7 @@ public enum SolanaGuard {
         var v = Verdict()
         for r in rules {
             let delta = r.after - r.before
-            if delta < r.atLeast { v.problems.append("Simulation: \(r.label) changes by \(delta); the minimum allowed is \(r.atLeast).") }
+            if delta < r.atLeast { v.problems.append("Simulation: \(r.label) changes by \(delta). The minimum allowed is \(r.atLeast).") }
             else if let most = r.atMost, delta > most { v.problems.append("Simulation: \(r.label) changes by \(delta), over the most allowed, \(most).") }
             else { v.checks.append("Simulation: \(r.label) \(delta >= 0 ? "+" : "")\(delta).") }
         }
@@ -772,7 +772,7 @@ public enum HLGuard {
                 v.problems.append("The order pays a fee to someone other than ihatecrypto, or more than \(HLBuilder.rate).")
                 return v
             }
-            v.checks.append("Trading action inside your account; ihatecrypto's fee \(HLBuilder.rate).")
+            v.checks.append("Trading action inside your account, ihatecrypto's fee \(HLBuilder.rate).")
         case "cancel":
             v.checks.append("Trading action inside your account.")
         // Neither takes a builder field today (HLAction.trailingStop, twapOrder): one that came with it would be a fee to

@@ -79,7 +79,7 @@ private let funding = [PnL.Funding(time: at(20), coin: "ETH", usdc: -2), PnL.Fun
     var big = e
     big.openInterestUSD = 1_638_197_533; big.volume24h = 585_323_002
     #expect(big.snapshot.contains("open interest $1.64B, 24h volume $585.3M"))
-    #expect(e.review(now: 25, at: at(30)).hasSuffix("[price 20, funding 0.0013% an hour; BTC $60,000 (24h +1%)] → since: 20 → 25 (+25%) in 30 h"))
+    #expect(e.review(now: 25, at: at(30)).hasSuffix("[price 20, funding 0.0013% an hour · BTC $60,000 (24h +1%)] → since: 20 → 25 (+25%) in 30 h"))
 }
 
 @Test func aSkillFileReadsItsNameAndPurpose() {

@@ -543,7 +543,7 @@ struct ScheduleFrame: View {
             }
             .buttonStyle(LitBlock(radius: 12))
             .background(RoundedRectangle(cornerRadius: 12).strokeBorder(short.isEmpty ? Brand.cardBorder : Brand.accent))
-            .help("Puts the send from your wallet in the chat, the amount worked out for the next 4 weeks of tasks; nothing goes until you send it")
+            .help("Puts the send from your wallet in the chat, the amount worked out for the next 4 weeks of tasks, and nothing goes until you send it")
             .accessibilityLabel("Top up gas")
         }
     }
@@ -591,7 +591,7 @@ struct ScheduleFrame: View {
                         Spacer(minLength: 4)
                         Button { ws.suggestGas(evm: evmGas) } label: { Label("Top up gas", systemImage: "fuelpump.fill").font(.ui(11.5, .bold)) }
                             .buttonStyle(.bordered).controlSize(.small).pointerStyle(.link)
-                            .help("Puts the send to «\(w.label)» in the chat; nothing goes until you send it, then Confirm and \(Presence.name)")
+                            .help("Puts the send to «\(w.label)» in the chat, and nothing goes until you send it, then Confirm and \(Presence.name)")
                     }
                 }
                 // Short for the week ahead, or nothing on it: the way to put the budget there — the button puts it in the
@@ -604,7 +604,7 @@ struct ScheduleFrame: View {
                     }
                     .buttonStyle(LitBlock(radius: 12)).foregroundStyle(Brand.onAccent)
                     .background(RoundedRectangle(cornerRadius: 12).fill(Brand.accent))
-                    .help("Puts it in the chat with the amount to change; nothing goes until you send it")
+                    .help("Puts it in the chat with the amount to change, and nothing goes until you send it")
                 }
             }
         }
@@ -626,7 +626,7 @@ struct ScheduleFrame: View {
                 .buttonStyle(LitBlock(radius: 12))
                 .background(RoundedRectangle(cornerRadius: 12).fill(Brand.card))
                 .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(ws.schedulePaused ? Brand.accent : Brand.cardBorder))
-                .help(ws.schedulePaused ? "Everything scheduled runs again" : "Nothing scheduled runs until you resume; stops and takes stay on the exchange")
+                .help(ws.schedulePaused ? "Everything scheduled runs again" : "Nothing scheduled runs until you resume. Stops and takes stay on the exchange")
             }
             ForEach(entries) { e in row(e) }
             if entries.isEmpty {
@@ -678,7 +678,7 @@ struct ScheduleFrame: View {
                 if !e.id.hasPrefix("perp:") {
                     Button { ws.removeScheduled(e.id) } label: { Image(systemName: "trash") }
                         .buttonStyle(.hoverIcon).opacity(delete ? 1 : 0).allowsHitTesting(delete)
-                        .help("Delete it: off the schedule for good; what it ran stays in the history").accessibilityLabel("Delete \(e.title)")
+                        .help("Delete it: off the schedule for good, what it ran stays in the history").accessibilityLabel("Delete \(e.title)")
                 }
             }
             if !e.id.hasPrefix("perp:") {
@@ -795,7 +795,7 @@ struct ScheduleFrame: View {
                     }
                 }
                 gasButton
-                Text("It signs scheduled tasks only, with the same checks; its key stays in this Mac’s keychain. Sent to another network? Ask the chat to move it.")
+                Text("It signs scheduled tasks only, with the same checks, and its key stays in this Mac’s keychain. Sent to another network? Ask the chat to move it.")
                     .font(.ui(10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         } else {
@@ -1248,7 +1248,7 @@ struct ScheduleItemBoard: View {
                     if automation {
                         Button { ws.suggestTopUp() } label: { Label("Top up «\(here)»", systemImage: "plus").font(.ui(12, .semibold)) }
                             .buttonStyle(.borderedProminent).tint(Brand.accent).controlSize(.small).pointerStyle(.link)
-                            .help("Puts it in the chat with the amount to change; nothing goes until you send it")
+                            .help("Puts it in the chat with the amount to change, and nothing goes until you send it")
                     }
                     if let there, there > 0 {
                         Button { ws.setFromActive(key, automation) } label: {
@@ -1274,7 +1274,7 @@ struct ScheduleItemBoard: View {
                 .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(Brand.accent.opacity(0.14)))
             VStack(alignment: .leading, spacing: 4) {
                 Text("Run it by itself, without \(Presence.name)?").font(.ui(13.5, .bold))
-                Text("Right now its moves wait for your Confirm and \(Presence.name). An automation wallet holds the budget for scheduled tasks and signs them on its own; your main wallet still asks for \(Presence.name).")
+                Text("Right now its moves wait for your Confirm and \(Presence.name). An automation wallet holds the budget for scheduled tasks and signs them on its own. Your main wallet still asks for \(Presence.name).")
                     .font(.ui(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Button {
                     Task { await ws.createAutomationWallet() }
@@ -1282,7 +1282,7 @@ struct ScheduleItemBoard: View {
                     Label("Create an automation wallet", systemImage: "plus.circle.fill").font(.ui(12, .semibold))
                 }
                 .buttonStyle(.borderedProminent).tint(Brand.accent).controlSize(.small).pointerStyle(.link).padding(.top, 4)
-                .help("\(Presence.short) once; then put the tasks' budget on it")
+                .help("\(Presence.short) once, then put the tasks' budget on it")
             }
         }
         .padding(12)

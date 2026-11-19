@@ -52,7 +52,7 @@ struct SkillsSettings: View {
                     .help("A .md or .txt file: a SKILL.md with name and description at the top, or any prompt")
                 if let problem { Text(problem).font(.ui(11)).foregroundStyle(Brand.loss).fixedSize(horizontal: false, vertical: true) }
             }
-            Text("The assistant sees each switched-on skill's name and what it's for, and reads the whole text when your message is that work; it then follows it for the rest of that canvas. A skill changes how it works with you, never the risk rules, the checks or your Confirm.")
+            Text("The assistant sees each switched-on skill's name and what it's for, and reads the whole text when your message is that work, then follows it for the rest of that canvas. A skill changes how it works with you, never the risk rules, the checks or your Confirm.")
                 .font(.ui(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
     }
@@ -144,7 +144,7 @@ extension Workspace {
             agentStep = say("Rebuilding the trades on Hyperliquid", "Восстанавливаю сделки на Hyperliquid")
             async let fills = TradeHistory.allFills(user: address)
             async let funding = TradeHistory.allFunding(user: address)
-            guard let all = try? await fills else { return "Hyperliquid didn't answer for \(me ? "this wallet" : address); try again in a minute." }
+            guard let all = try? await fills else { return "Hyperliquid didn't answer for \(me ? "this wallet" : address), try again in a minute." }
             let stories = TradeHistory.stories(all)
             let trades = TradeStudy.trades(stories, funding: (try? await funding) ?? [])
             return (me ? "The wallet in ihatecrypto" : "Account \(address)") + ": \(all.count) fills"

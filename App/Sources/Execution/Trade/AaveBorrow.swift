@@ -87,14 +87,14 @@ extension Executor {
             throw ExecutionError("Nothing on Aave on \(m.chainName) to borrow against: supply collateral first — «supply 0.01 ETH as collateral on Aave on \(m.chainName)».")
         }
         guard usdc <= p.now.available else {
-            throw ExecutionError("Aave lets this wallet borrow \(Fmt.usd(p.now.available)) more on \(m.chainName) now; \(Fmt.num(usdc)) USDC is past it. Nothing was signed.")
+            throw ExecutionError("Aave lets this wallet borrow \(Fmt.usd(p.now.available)) more on \(m.chainName) now. \(Fmt.num(usdc)) USDC is past it. Nothing was signed.")
         }
         guard let after = p.after, after >= Self.minimumHealth else {
-            throw ExecutionError("That would leave a health factor of \(Fmt.num(p.after ?? 0, maxFraction: 2)); ihatecrypto borrows only down to \(Self.minimumHealth) "
+            throw ExecutionError("That would leave a health factor of \(Fmt.num(p.after ?? 0, maxFraction: 2)). ihatecrypto borrows only down to \(Self.minimumHealth) "
                                  + "(Aave sells the collateral at 1.0). Borrow less, or add collateral. Nothing was signed.")
         }
         report("Aave on \(m.chainName): \(Fmt.usd(p.now.collateral)) of collateral, health factor \(p.now.health.map { Fmt.num($0, maxFraction: 2) } ?? "∞") → \(Fmt.num(after, maxFraction: 2))"
-               + (p.liquidation.map { "; liquidation if ETH ≤ \(Fmt.usd($0))" } ?? "") + ".")
+               + (p.liquidation.map { ". Liquidation if ETH ≤ \(Fmt.usd($0))" } ?? "") + ".")
         let before = try await m.rpc.tokenBalance(m.usdc, owner: wallet.evm)
         let hash = try await sendEVM(m.rpc, to: m.pool, data: try AaveV3.borrow(asset: m.usdc, amount: units, onBehalfOf: wallet.evm),
                                      note: "Borrow \(Fmt.num(usdc)) USDC on Aave on \(m.chainName)")
@@ -117,7 +117,7 @@ extension Executor {
         let approve = usdc == nil ? (owed + owed / 1000 + 10).whole : units
         let held = Decimal(try await m.rpc.tokenBalance(m.usdc, owner: wallet.evm)), was = try await aaveAccount(m)
         guard held >= approve else {
-            throw ExecutionError("\(Fmt.num(held / 1_000_000)) USDC on \(m.chainName); paying back \(Fmt.num(approve / 1_000_000)) needs it there first. Nothing was signed.")
+            throw ExecutionError("\(Fmt.num(held / 1_000_000)) USDC on \(m.chainName). Paying back \(Fmt.num(approve / 1_000_000)) needs it there first. Nothing was signed.")
         }
         let hash = try await approveAndSend(m.rpc, token: m.usdc, spender: m.pool, units: approve, approveNote: "Approve \(Fmt.num(approve / 1_000_000)) USDC to Aave",
                                             to: m.pool, data: try AaveV3.repay(asset: m.usdc, amount: usdc == nil ? nil : NSDecimalNumber(decimal: units).uint64Value,

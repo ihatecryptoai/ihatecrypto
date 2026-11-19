@@ -99,7 +99,7 @@ extension Workspace {
         modelScores[key] = result
         llmStatus = result.good
             ? "\(LLMCatalog.displayName(model: model)) understood \(result.passed) of \(result.total) requests, \(String(format: "%.1f", result.seconds)) s a reply — good for the chat."
-            : "\(LLMCatalog.displayName(model: model)) understood only \(result.passed) of \(result.total) — it will misread requests. A bigger model or a subscription reads better. Missed: " + result.misses.prefix(3).joined(separator: "; ")
+            : "\(LLMCatalog.displayName(model: model)) understood only \(result.passed) of \(result.total) — it will misread requests. A bigger model or a subscription reads better. Missed: " + result.misses.prefix(3).joined(separator: " · ")
     }
 
     /// Saves an account's login (the chat's by default). Adding one doesn't switch the chat to it (the owner, 2026-10-20:
@@ -229,6 +229,6 @@ extension Workspace {
         }
         // Not listed live (no key yet, a subscription): the models checked for it.
         if availableModels.isEmpty { availableModels = p.info.models }
-        if availableModels.isEmpty { llmStatus = "This provider does not list its models; type the name." }
+        if availableModels.isEmpty { llmStatus = "This provider does not list its models, type the name." }
     }
 }

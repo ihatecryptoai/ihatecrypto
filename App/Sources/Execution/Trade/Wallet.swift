@@ -30,7 +30,7 @@ extension Executor {
             free = try await Hyperliquid.balance(user: wallet.evm).withdrawable
         }
         let usdc = (requested ?? free).rounded(2, .down)
-        guard usdc > 0, usdc <= free else { throw ExecutionError("\(Fmt.usd(free)) free on Hyperliquid; can't withdraw \(Fmt.num(usdc)).") }
+        guard usdc > 0, usdc <= free else { throw ExecutionError("\(Fmt.usd(free)) free on Hyperliquid, can't withdraw \(Fmt.num(usdc)).") }
         let units = NSDecimalNumber(decimal: usdc * 100_000_000).uint64Value // Hyperliquid perp USDC: 8 decimals in Relay
         let quote = try await relayQuote(user: wallet.evm, recipient: wallet.solana, originChain: Relay.Chain.hyperliquid,
                                           destinationChain: Relay.Chain.solana, originCurrency: Relay.Currency.hyperliquidUSDC,
@@ -91,7 +91,7 @@ extension Executor {
     func hyperliquidGas(_ net: EVMNetwork, usd: Decimal) async throws -> String {
         let usdc = usd.rounded(2, .up), units = NSDecimalNumber(decimal: usdc * 100_000_000).uint64Value
         let free = try await Hyperliquid.balance(user: wallet.evm).withdrawable
-        guard usdc <= free else { throw ExecutionError("\(Fmt.usd(free)) free on Hyperliquid; gas for \(net.name) needs \(Fmt.usd(usdc)).") }
+        guard usdc <= free else { throw ExecutionError("\(Fmt.usd(free)) free on Hyperliquid, gas for \(net.name) needs \(Fmt.usd(usdc)).") }
         let quote = try await relayQuote(user: wallet.evm, recipient: wallet.evm, originChain: Relay.Chain.hyperliquid, destinationChain: net.relayChain,
                                           originCurrency: Relay.Currency.hyperliquidUSDC, destinationCurrency: EVMAddress.zero,
                                           amount: units)
@@ -164,7 +164,7 @@ extension Executor {
             let have = native ? try await rpc.balance(wallet.solana) : try await rpc.tokenBalance(owner: wallet.solana, mint: vault.assetMint)
             let spendable = native ? (have > 12_000_000 ? have - 12_000_000 : 0) : have   // SOL: keep fees and account rent
             guard units > 0, units <= spendable else {
-                throw ExecutionError("You have \(Fmt.num(Decimal(spendable) / scale, maxFraction: 6)) \(name)\(native ? " (0.012 SOL is kept for fees and the account)" : ""); can't deposit \(Fmt.num(Decimal(units) / scale, maxFraction: 6)).")
+                throw ExecutionError("You have \(Fmt.num(Decimal(spendable) / scale, maxFraction: 6)) \(name)\(native ? " (0.012 SOL is kept for fees and the account)" : ""), can't deposit \(Fmt.num(Decimal(units) / scale, maxFraction: 6)).")
             }
             // The API's deposit expects our share account to exist; Jupiter's own site creates it first.
             if (try? await rpc.call("getAccountInfo", [myShares, ["encoding": "base64"]]) as? [String: Any])?["value"] is NSNull {
@@ -242,7 +242,7 @@ extension Executor {
         let have = try await rpc.tokenBalance(owner: wallet.solana, mint: SpotAsset.usdc.mint)
         // A dry run still shows what the guard says of Jupiter's transaction when the wallet is short.
         guard units <= have || dryRun else {
-            throw ExecutionError("You have \(Fmt.num(Decimal(have) / 1_000_000)) USDC on Solana; the DCA puts in \(Fmt.num(usdc)) at once.")
+            throw ExecutionError("You have \(Fmt.num(Decimal(have) / 1_000_000)) USDC on Solana. The DCA puts in \(Fmt.num(usdc)) at once.")
         }
         let wire = try await JupiterRecurring.createOrder(user: wallet.solana, input: SpotAsset.usdc.mint, output: asset.mint,
                                                           amount: units, orders: orders, every: every).wire
@@ -253,9 +253,9 @@ extension Executor {
         let changes = try await signAndSend(wire, lastValid: lastValid, owners: [myUSDC: wallet.solana, myCoin: wallet.solana],
                                             rules: [(myUSDC, "USDC", true, -Int64(units))], note: "Jupiter DCA \(Fmt.num(usdc)) USDC into \(asset.symbol)",
                                             lamportsAtLeast: -12_000_000, dryRun: dryRun)
-        if dryRun { return "Dry run, nothing signed: " + changes.joined(separator: "; ") }
+        if dryRun { return "Dry run, nothing signed: " + changes.joined(separator: ", ") }
         let line = "Jupiter DCA set: \(Fmt.num(usdc)) USDC into \(asset.symbol), \(orders) swaps of \(Fmt.num(usdc / Decimal(orders))) USDC every "
-            + "\(WalletCommand.everyText(every)); the first runs now, and \(asset.symbol) comes to the wallet after each."
+            + "\(WalletCommand.everyText(every)), the first runs now, and \(asset.symbol) comes to the wallet after each."
         report(line)
         return line
     }
@@ -274,7 +274,7 @@ extension Executor {
             let changes = try await signAndSend(wire, lastValid: lastValid, owners: [myIn: wallet.solana, myOut: wallet.solana],
                                                 rules: [(myIn, "unspent input", true, 0)], note: "cancel Jupiter DCA \(order.key.prefix(4))…",
                                                 lamportsAtLeast: -1_000_000, dryRun: dryRun)
-            if dryRun { notes.append(changes.joined(separator: "; ")) }
+            if dryRun { notes.append(changes.joined(separator: ", ")) }
         }
         if dryRun { return "Dry run, nothing signed: " + notes.joined(separator: " | ") }
         let back = open.reduce(Decimal(0)) { $0 + max($1.deposited - $1.used, 0) }
@@ -467,7 +467,7 @@ extension Executor {
                 report("Route \(tx.route) \(why), so nothing was signed. Asking Jupiter for a route without \(excluded.joined(separator: ", ")).")
             }
         }
-        if dryRun { return "Simulation (nothing signed): " + changes.joined(separator: "; ") }
+        if dryRun { return "Simulation (nothing signed): " + changes.joined(separator: ", ") }
         if Self.swapTailTest { throw WalletError("Solana RPC getTokenAccountsByOwner: HTTP 429 (swapTailTest)") }
         let outAfter = nativeOut ? try await rpc.balance(wallet.solana) : try await rpc.tokenBalance(owner: wallet.solana, mint: to.mint)
         var line = "Swapped \(Fmt.num(Decimal(units) / scale, maxFraction: 8)) \(from.symbol) → \(to.symbol) +\(Fmt.num(Decimal(Int64(outAfter) - Int64(outBefore)) / outScale, maxFraction: 8))\(nativeOut ? " (net of fees)" : "")."
@@ -589,7 +589,7 @@ extension Executor {
             throw ExecutionError("The transaction failed: \(e).")
         case .expired:
             try journal.append(.init(chain: "solana", id: signature, kind: .expired))
-            throw ExecutionError("The transaction didn't make it into a block; you can retry.")
+            throw ExecutionError("The transaction didn't make it into a block. You can retry.")
         }
         return changes
     }
@@ -702,7 +702,7 @@ extension Executor {
             }
             try await Task.sleep(for: .seconds(3))
         }
-        throw ExecutionError("1Click hasn't finished within 10 minutes. The deposit \(deposit) is in the journal; it settles or refunds on its own.")
+        throw ExecutionError("1Click hasn't finished within 10 minutes. The deposit \(deposit) is in the journal. It settles or refunds on its own.")
     }
 
     /// Native NEAR from the wallet's NEAR account → USDC through NEAR Intents 1Click (the reverse of `buyNear`), on our
@@ -786,7 +786,7 @@ extension Executor {
                 try await moveMargin(from: dex, to: "", usdc: pull)
                 free = try await Hyperliquid.balance(user: wallet.evm).withdrawable
             }
-            guard requested <= free else { throw ExecutionError("\(Fmt.usd(free)) free on Hyperliquid; can't deposit \(Fmt.usd(requested)).") }
+            guard requested <= free else { throw ExecutionError("\(Fmt.usd(free)) free on Hyperliquid, can't deposit \(Fmt.usd(requested)).") }
             amount = requested
         } else {
             guard equity.withdrawable > 0 else {
@@ -800,7 +800,7 @@ extension Executor {
         let reply = try await post(action, label: deposit ? "HLP deposit" : "HLP withdraw")
         guard !reply.isError else { throw ExecutionError("Hyperliquid rejected it: \(reply).") }
         let line = deposit
-            ? "Deposited \(Fmt.usd(amount)) into HLP (\(Fmt.num(((try? await Yields.hyperliquidVaultAPR(HLGuard.hlpVault)) ?? 0).rounded(2, .plain)))% APY historically). You can withdraw after 4 days; there are losing periods."
+            ? "Deposited \(Fmt.usd(amount)) into HLP (\(Fmt.num(((try? await Yields.hyperliquidVaultAPR(HLGuard.hlpVault)) ?? 0).rounded(2, .plain)))% APY historically). You can withdraw after 4 days. There are losing periods."
             : "Withdrew \(Fmt.usd(amount)) from HLP to the main Hyperliquid balance."
         report(line)
         return line
@@ -1014,7 +1014,7 @@ extension Executor {
     static func kaminoRent(sol: Decimal, solPrice: Decimal, depositUSD: Decimal, accepted: Decimal) -> CostlyMove? {
         let rent = sol * solPrice
         guard rent > depositUSD / 10, rent > accepted else { return nil }
-        return CostlyMove(lost: rent, paid: depositUSD, what: "Kamino", words: "The first Kamino deposit creates your accounts: rent ≈ \(Fmt.num(sol, maxFraction: 4)) SOL (≈ \(Fmt.usd(rent))) on a \(Fmt.usd(depositUSD)) deposit — over 10% of the amount. Jupiter Lend has no rent; Kamino makes sense from ≈ \(Fmt.usd((rent * 10).rounded(0, .up))). Nothing was signed.")
+        return CostlyMove(lost: rent, paid: depositUSD, what: "Kamino", words: "The first Kamino deposit creates your accounts: rent ≈ \(Fmt.num(sol, maxFraction: 4)) SOL (≈ \(Fmt.usd(rent))) on a \(Fmt.usd(depositUSD)) deposit — over 10% of the amount. Jupiter Lend has no rent. Kamino makes sense from ≈ \(Fmt.usd((rent * 10).rounded(0, .up))). Nothing was signed.")
     }
 
     /// Kamino Lend: the main market, and the Backpack market for Backpack's stocks (Kamino.market(for:)) — there a
@@ -1061,7 +1061,7 @@ extension Executor {
         }
         // Everything: ask for 1% over the value — Kamino caps a withdrawal at what is there (checked live), so no dust stays.
         let all = !deposit && requested == nil
-        if all, positionUSD != nil, reserve.priceUSD <= 0 { throw ExecutionError("Kamino gave no \(symbol) price just now; say how much to withdraw.") }
+        if all, positionUSD != nil, reserve.priceUSD <= 0 { throw ExecutionError("Kamino gave no \(symbol) price just now. Say how much to withdraw.") }
         guard let amount = requested ?? (deposit ? nil : positionUSD.map { Self.kaminoAll(valueUSD: $0, priceUSD: reserve.priceUSD) }), amount > 0 else {
             throw ExecutionError(deposit ? "How much should go into Kamino?" : "No \(symbol) position in Kamino.")
         }
@@ -1080,7 +1080,7 @@ extension Executor {
         }
         let have = deposit ? (native ? try await rpc.balance(wallet.solana) : try await rpc.tokenBalance(owner: wallet.solana, mint: reserve.mint)) : 0
         if deposit {
-            guard have >= units else { throw ExecutionError("You have \(Fmt.num(Decimal(have) / scale, maxFraction: 6)) \(symbol); need \(Fmt.num(amount, maxFraction: 6)).") }
+            guard have >= units else { throw ExecutionError("You have \(Fmt.num(Decimal(have) / scale, maxFraction: 6)) \(symbol), need \(Fmt.num(amount, maxFraction: 6)).") }
         }
         let wire = deposit
             ? try await Kamino.depositTransaction(wallet: wallet.solana, reserve: reserve.address, amount: amount, market: market)
@@ -1141,7 +1141,7 @@ extension Executor {
         let line = (dryRun ? "Kamino simulation (nothing signed): "
                     : stock ? "Kamino's Backpack market: \(deposit ? "put up \(Fmt.num(amount, maxFraction: 6)) \(symbol) as collateral" : did). "
                     : "Kamino \(symbol) \(Fmt.num(reserve.supplyAPY.rounded(2, .plain)))% APY: \(did). ")
-            + changes.joined(separator: "; ") + "."
+            + changes.joined(separator: ", ") + "."
         report(line)
         return line
     }
@@ -1153,7 +1153,7 @@ extension Executor {
         // A cent short of the whole is the whole: «выведи 5» from 4.999 takes every share instead of failing.
         let all = requested.map { $0 >= v.tokens - Decimal(string: "0.01")! } ?? true
         if let requested, requested > v.tokens + Decimal(string: "0.01")! {
-            throw ExecutionError("Only \(Fmt.num(v.tokens, maxFraction: 6)) \(v.symbol) in \(v.name) on Kamino; can't withdraw \(Fmt.num(requested, maxFraction: 6)).")
+            throw ExecutionError("Only \(Fmt.num(v.tokens, maxFraction: 6)) \(v.symbol) in \(v.name) on Kamino, can't withdraw \(Fmt.num(requested, maxFraction: 6)).")
         }
         let amount = all ? v.tokens : requested ?? v.tokens
         guard amount > 0 else { throw ExecutionError("Say how much to withdraw from \(v.name).") }
@@ -1167,7 +1167,7 @@ extension Executor {
         let changes = try await signAndSend(wire, lastValid: lastValid, owners: [myToken: wallet.solana], rules: [(myToken, v.symbol, true, expected * 99 / 100)],
                                             note: "Kamino \(v.name) withdraw", dryRun: dryRun)
         let line = (dryRun ? "Kamino simulation (nothing signed): " : "Kamino \(v.name): withdrew \(all ? "everything, " : "")\(Fmt.num(amount, maxFraction: 6)) \(v.symbol). ")
-            + changes.joined(separator: "; ") + "."
+            + changes.joined(separator: ", ") + "."
         report(line)
         return line
     }

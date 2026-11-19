@@ -43,9 +43,9 @@ extension Executor {
         }
         guard !swept.isEmpty else {
             throw ExecutionError(tokens.isEmpty ? "No dust to sweep: no verified token under the limit on Base, Arbitrum or Polygon." :
-                "Nothing swept: " + left.joined(separator: "; ") + ".")
+                "Nothing swept: " + left.joined(separator: " · "))
         }
         return "Swept \(swept.count) token\(swept.count == 1 ? "" : "s") into ≈ \(Fmt.num(got)) USDC: \(swept.joined(separator: ", "))."
-            + (left.isEmpty ? "" : " Left: " + left.joined(separator: "; ") + ".")
+            + (left.isEmpty ? "" : " Left: " + left.joined(separator: " · "))
     }
 }

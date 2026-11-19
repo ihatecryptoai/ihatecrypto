@@ -126,8 +126,8 @@ extension Workspace {
                 }
             }
             var task = ScheduledTask(steps: legs + repays.map { g.repayCommand($0.usdc, against: $0.against) }, next: Date(), every: nil,
-                                     because: say("\(guardName(g)) loan health \(h) is under \(Fmt.num(g.below)); liquidation is at 1",
-                                                  "здоровье займа на \(guardName(g)) \(h), ниже \(Fmt.num(g.below)); ликвидация при 1"))
+                                     because: say("\(guardName(g)) loan health \(h) is under \(Fmt.num(g.below)). Liquidation is at 1",
+                                                  "здоровье займа на \(guardName(g)) \(h), ниже \(Fmt.num(g.below)). Ликвидация при 1"))
             task.untrusted = g.untrusted
             // As the guard promised: the repay comes to the user to confirm, never off the automation wallet by itself.
             task.fromActive = true

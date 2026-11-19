@@ -991,8 +991,8 @@ extension Workspace {
             reply(say("This looks like address poisoning: it starts \(ends.start) and ends \(ends.end) like \(twin.name), but the middle is different. Check it against the source. You can still save it: Save asks for \(Presence.name), and the prompt shows the warning.",
                       "Похоже на подмену адреса: начало \(ends.start) и конец \(ends.end) как у \(ru.name), а середина другая. Сверь с источником. Сохранить всё равно можно: Save спросит \(Presence.ru), и в запросе будет предупреждение."), note: note)
         } else if let domain {
-            reply(say("\(domain) points at \(ends.start)…\(ends.end) on \(network.title), read on-chain just now. Check it on the canvas; Save asks for \(Presence.name) with the whole address.",
-                      "\(domain) ведёт на \(ends.start)…\(ends.end) в \(network.title) — прочитано в сети только что. Сверь на холсте; Save спросит \(Presence.ru) с полным адресом."), note: note)
+            reply(say("\(domain) points at \(ends.start)…\(ends.end) on \(network.title), read on-chain just now. Check it on the canvas, Save asks for \(Presence.name) with the whole address.",
+                      "\(domain) ведёт на \(ends.start)…\(ends.end) в \(network.title) — прочитано в сети только что. Сверь на холсте, Save спросит \(Presence.ru) с полным адресом."), note: note)
         } else {
             reply(say("Check it on the canvas: \(network.title), starts \(ends.start), ends \(ends.end) — exactly as in your message. Confirm to save.",
                       "Сверь на холсте: \(network.title), начало \(ends.start), конец \(ends.end) — как в твоём сообщении. Подтверди, чтобы сохранить."), note: note)

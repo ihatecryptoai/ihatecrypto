@@ -96,7 +96,7 @@ extension Workspace {
         func fill(_ place: String) -> RouteFill { RouteFill(rawValue: place) ?? .relay }
         let shown = moving.map { mark + Fmt.num($0) } ?? "all"
         return MoveRoute(title: "Move \(shown) USDC · \(a) → \(b)",
-                         footer: (cctp ? "Circle's CCTP: an exact approve and the burn on \(a) (one transaction where it batches); Circle mints on \(b) itself, "
+                         footer: (cctp ? "Circle's CCTP: an exact approve and the burn on \(a) (one transaction where it batches). Circle mints on \(b) itself, "
                                        + "fast-transfer fee plus its gas, a minute or so. "
                                        : "An exact approve and the bridge's deposit on \(a), checked field by field before signing: Relay, unless NEAR Intents' 1Click "
                                        + "or Circle's CCTP lands more right then. ")
@@ -180,7 +180,7 @@ extension Workspace {
         let there = place == "robinhood" ? robinhood?.usdg : place == "hyperliquid" ? hl.map { $0.withdrawable + $0.spotUSDC } : usdc(on: place)
         let fill = RouteFill(rawValue: place) ?? .relay
         return MoveRoute(title: "Move \(Fmt.num(amount)) USDC · Solana → \(name)",
-                         footer: "One Solana signature for the Relay bridge, checked and simulated before it’s signed; it pays only your own address on \(name). Press Confirm.",
+                         footer: "One Solana signature for the Relay bridge, checked and simulated before it’s signed, and it pays only your own address on \(name). Press Confirm.",
                          steps: [
             step("sol", "FROM · SOLANA", "\(Fmt.num(amount)) USDC", "USDC on Solana", .solana, money: moneyMove("USDC", on: "solana", by: -amount)),
             step("relay", "BRIDGE · RELAY", "\(Fmt.num(amount)) USDC", place == "tempo" ? "a few seconds · fees there come out of the USDC"
@@ -208,10 +208,10 @@ extension Workspace {
             : [step(ModuleNetwork(place: network)?.logo ?? "eth", "ON \(name.uppercased())", "\(later ? "≈ " : "")\(Fmt.num(have)) USDC", later ? "there by its turn, gas too" : "already there, gas too",
                     RouteFill(rawValue: network) ?? .relay, money: later ? [] : moneyMove("USDC", on: network, by: -amount))]
         return MoveRoute(title: "\(protocolName) · \(morpho ? "deposit" : "lend") \(Fmt.num(amount)) USDC on \(name)",
-                         footer: (from.count > 1 ? "What's missing on \(name) comes from Solana over Relay, with \(coin) for gas when there's none; then two" : "Two")
-                            + " \(name) transactions: approve exactly \(Fmt.num(amount)) USDC, then \(morpho ? "deposit; the shares come to this wallet only" : "supply"). "
+                         footer: (from.count > 1 ? "What's missing on \(name) comes from Solana over Relay, with \(coin) for gas when there's none, then two" : "Two")
+                            + " \(name) transactions: approve exactly \(Fmt.num(amount)) USDC, then \(morpho ? "deposit, the shares coming to this wallet only" : "supply"). "
                             + "\(morpho ? "The vault's asset is" : "Pool and aToken are") re-read from \(name) first"
-                            + (network == "ethereum" ? "; Ethereum's gas changes by the hour (cents to dollars): ask the chat «how much is gas?» for today's" : "") + ". Press Confirm.",
+                            + (network == "ethereum" ? ". Ethereum's gas changes by the hour (cents to dollars): ask the chat «how much is gas?» for today's" : "") + ". Press Confirm.",
                          steps: from + [
             approve("\(Fmt.num(amount)) USDC", for: protocolName, logo: morpho ? "morpho" : "aave", morpho ? .morpho : .aave),
             morpho ? step("morpho", "MORPHO · \(name.uppercased())", "\(Fmt.num(amount)) USDC", "rate from the vault", .morpho,

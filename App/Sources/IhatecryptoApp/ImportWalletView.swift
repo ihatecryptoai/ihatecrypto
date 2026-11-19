@@ -127,7 +127,7 @@ struct WalletManagement: View {
             #endif
         }
         Text(store
-             ? "The phrase goes only to the separate signer, which has no network access. It keeps the key sealed by this Mac's Secure Enclave and signs only what passes the guard, after Touch ID or your password. It is added next to your other wallets; adding one when there is a wallet already asks for Touch ID."
+             ? "The phrase goes only to the separate signer, which has no network access. It keeps the key sealed by this Mac's Secure Enclave and signs only what passes the guard, after Touch ID or your password. It is added next to your other wallets. Adding one when there is a wallet already asks for Touch ID."
              : "The phrase isn't saved or sent anywhere. The app takes only the public addresses from it to show balances. Try the test phrase first.")
             .font(.ui(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         Button(store ? "Save and show addresses" : "Show addresses", action: derive).disabled(phrase.isEmpty)
@@ -153,7 +153,7 @@ struct WalletManagement: View {
                     }
                 }
                 .padding(14)
-                SettingsRow("Watch these balances", icon: "eye", info: "Puts address #0 into «Addresses for balances»; nothing goes to the signer.") {
+                SettingsRow("Watch these balances", icon: "eye", info: "Puts address #0 into «Addresses for balances», and nothing goes to the signer.") {
                     Button("Watch #0") {
                         ws.hlAddress = accounts[0].evm
                         ws.solanaAddress = accounts[0].solana
@@ -170,7 +170,7 @@ struct WalletManagement: View {
     /// that returns the phrase.
     @ViewBuilder private var create: some View {
         if let words = newPhrase {
-            Text("Write these 12 words on paper, in order. They are the only way back to this wallet if the Mac is lost or wiped; ihatecrypto won't show them again.")
+            Text("Write these 12 words on paper, in order. They are the only way back to this wallet if the Mac is lost or wiped, and ihatecrypto won't show them again.")
                 .font(.ui(12)).fixedSize(horizontal: false, vertical: true)
             Grid(alignment: .leading, horizontalSpacing: 18, verticalSpacing: 8) {
                 ForEach(0..<3, id: \.self) { row in
@@ -194,7 +194,7 @@ struct WalletManagement: View {
                 Button(copiedChange == nil ? "Copy all 12 words" : "Copied", systemImage: "doc.on.doc") { copy(words) }
             }
             if copiedChange != nil {
-                Text("Paste them into your password manager now. The clipboard is wiped in 60 s or when you press «I wrote them down»; the words don't go to your other devices or to clipboard history apps.")
+                Text("Paste them into your password manager now. The clipboard is wiped in 60 s or when you press «I wrote them down». The words don't go to your other devices or to clipboard history apps.")
                     .font(.ui(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         } else {
@@ -286,7 +286,7 @@ struct WalletManagement: View {
         case .success(let key)?:
             LabeledContent(key.chain, value: (try? key.address()) ?? "?")
                 .font(.system(.caption, design: .monospaced)).textSelection(.enabled)
-            Text("Compare it with \(key.chain == "Solana" ? "Phantom" : "MetaMask") before saving. This wallet signs only on \(key.chain); for the other chains, switch wallets.")
+            Text("Compare it with \(key.chain == "Solana" ? "Phantom" : "MetaMask") before saving. This wallet signs only on \(key.chain). For the other chains, switch wallets.")
                 .font(.ui(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Button("Save as a wallet", action: importKey).buttonStyle(.borderedProminent)
         case .failure(let e)?:

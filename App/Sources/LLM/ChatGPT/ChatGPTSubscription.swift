@@ -20,7 +20,7 @@ public struct ChatGPTSubscription: LLMProvider {
     public var info: ProviderInfo {
         ProviderInfo(
             id: "chatgpt", name: "ChatGPT (subscription)", kind: .subscription, defaultModel: "gpt-6.1-sol",
-            note: "Plus or Pro. Signs in through OpenAI's Codex CLI sign-in, as OpenClaw and OpenCode do; OpenAI doesn't officially allow other apps to use it — a gray area. Usage counts against the subscription limits.",
+            note: "Plus or Pro. Signs in through OpenAI's Codex CLI sign-in, as OpenClaw and OpenCode do. OpenAI doesn't officially allow other apps to use it — a gray area. Usage counts against the subscription limits.",
             signInLabel: "Sign in with ChatGPT", existingLoginLabel: "Use the Codex CLI login",
             // All answer through this sign-in (checked 2026-09-30). 6.1 Sol read 1,000 test messages as well as 6 Sol, as fast.
             // Without a paid plan Codex lists only gpt-6-luna and 5.6 (2026-10-08): Workspace.model stands in with those.
@@ -202,7 +202,7 @@ actor ChatGPTClient: LLMClient {
                 source = .own(tokens)
                 save(.oauth(tokens))
             }
-            guard let account = tokens.accountID else { throw LLMError("No chatgpt_account_id; sign in again.") }
+            guard let account = tokens.accountID else { throw LLMError("No chatgpt_account_id. Sign in again.") }
             return (tokens.access, account)
         }
     }

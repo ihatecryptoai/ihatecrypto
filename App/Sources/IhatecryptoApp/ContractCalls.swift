@@ -270,7 +270,7 @@ extension Workspace {
 
     /// After Confirm: the approve and the call exactly as simulated (the executor dry-runs the call again before signing it).
     func runContractCall(_ command: WalletCommand, _ e: Executor) async throws -> String {
-        guard let r = callReview, r.command == command else { throw ExecutionError("The call's check is gone; ask for it again.") }
+        guard let r = callReview, r.command == command else { throw ExecutionError("The call's check is gone, ask for it again.") }
         callReview = nil
         // Simulated again now: what's signed must still do what the card showed (a proxy upgraded, a pool moved).
         guard let me = signerWallet?.evm else { throw ExecutionError("No EVM key in secure storage.") }
@@ -298,7 +298,7 @@ extension Workspace {
         steps.append(ActivityBubble(kind: "step", label: "SIMULATED", title: r.changes[0], lines: Array(r.changes.dropFirst()), logo: logo, fill: .check))
         return MoveRoute(title: "\(r.call.name) · \(r.contractName)",
                          footer: "Encoded by ihatecrypto from \(r.call.function), simulated on \(r.net.name)"
-                            + (r.approve == nil ? "" : " with its exact approve") + "; the signer reads it again and asks for a new spender in person. Press Confirm.",
+                            + (r.approve == nil ? "" : " with its exact approve") + ". The signer reads it again and asks for a new spender in person. Press Confirm.",
                          steps: steps, warning: (r.badges.map { "⚑ " + $0 } + r.warnings.map { "⚠ " + $0 }).joined(separator: "   ").nilIfEmpty)
     }
 

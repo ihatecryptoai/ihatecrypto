@@ -369,7 +369,7 @@ struct MenuBarContent: View {
                 Spacer()
                 Button { StatusItem.shared.quitCompletely() } label: { Text("Quit Completely").font(.ui(12)).lineLimit(1).fixedSize() }
             }
-            Text("⌘Q keeps ihatecrypto here: the schedule, alerts and the guardian go on. Quit Completely stops them until you open it again; the stop and take-profit on the exchange stay.")
+            Text("⌘Q keeps ihatecrypto here: the schedule, alerts and the guardian go on. Quit Completely stops them until you open it again. The stop and take-profit on the exchange stay.")
                 .font(.ui(10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)

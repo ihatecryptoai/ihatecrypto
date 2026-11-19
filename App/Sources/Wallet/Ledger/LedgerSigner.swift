@@ -173,7 +173,7 @@ public struct LedgerSigner: TradeSigner {
     /// which the person compares with the one on the canvas. The key can trade but not withdraw.
     public func approveAgent(_ agent: String, name: String, nonce: UInt64) async throws -> (MsgPack, EVMSignature) {
         let (action, typed) = HLSigner.approveAgentTyped(agent: agent, name: name, nonce: nonce, mainnet: true)
-        return (action, try await self.typed(typed, "let the trading key \(agent.prefix(6))…\(agent.suffix(4)) place orders for you on Hyperliquid; it can't withdraw"))
+        return (action, try await self.typed(typed, "let the trading key \(agent.prefix(6))…\(agent.suffix(4)) place orders for you on Hyperliquid, but it can't withdraw"))
     }
 
     public func signHyperliquidUser(_ action: MsgPack, recipients: [String]) async throws -> EVMSignature {

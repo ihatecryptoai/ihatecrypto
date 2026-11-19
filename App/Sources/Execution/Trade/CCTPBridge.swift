@@ -60,7 +60,7 @@ extension Executor {
             if mint == nil { try await Task.sleep(for: .seconds(3)) }
         }
         guard let mint else {
-            throw ExecutionError("Circle hasn't minted on \(to.name) within 15 minutes; the burn is \(from.explorer)/tx/\(burn), in transit on the portfolio.")
+            throw ExecutionError("Circle hasn't minted on \(to.name) within 15 minutes. The burn is \(from.explorer)/tx/\(burn), in transit on the portfolio.")
         }
         report("CCTP · Circle minted on \(to.name) in \(Int(Date().timeIntervalSince(started))) s. \(to.explorer)/tx/\(mint)")
         // Settled once Circle minted: the balance's read after it decides nothing and never throws. Thrown, it left a minted

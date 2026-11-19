@@ -48,7 +48,7 @@ class Plan:
 
 def rules_notes(lev, stop, take, money=None):
     out = [f"Stop by volatility: 1.5 × 4h ATR ({num(stop / 1.5, 2)}%) ≈ {num(stop)}%.", f"Take-profit 2R: 2 × stop = {num(take)}%.",
-           f"Leverage {num(lev)}×, the rules' cap; the stop sets the loss, leverage only shrinks the margin."]
+           f"Leverage {num(lev)}×, the rules' cap. The stop sets the loss, and leverage only shrinks the margin."]
     if money: out.append(f"{num(money)} USDC in the trade at {num(lev)}× with a {num(stop)}% stop risks {usd(money * lev * stop / 100)}.")
     return out
 

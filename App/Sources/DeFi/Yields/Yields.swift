@@ -34,19 +34,19 @@ public enum Yields {
         for v in await jup ?? [] {
             let symbol = v.assetSymbol == "WSOL" ? "SOL" : v.assetSymbol
             out.append(Option(asset: symbol, place: "Jupiter Lend", apy: v.apy, tvlUSD: nil, how: "deposit 10 \(symbol) to the vault",
-                              note: "lending, withdraw any time; the first deposit opens a share account for ≈ 0.002 SOL, refunded on full withdrawal"))
+                              note: "lending, withdraw any time. The first deposit opens a share account for ≈ 0.002 SOL, refunded on full withdrawal"))
         }
         for r in (await kam ?? []) where r.supplyAPY > 0 {
             out.append(Option(asset: r.symbol, place: "Kamino Lend", apy: r.supplyAPY, tvlUSD: r.tvlUSD, how: "deposit 50 \(r.symbol) to Kamino",
-                              note: "lending; the first deposit opens Kamino accounts for ≈ 0.03 SOL rent, worth it from ≈ $35"))
+                              note: "lending. The first deposit opens Kamino accounts for ≈ 0.03 SOL rent, worth it from ≈ $35"))
         }
         if let apy = (await staking)?[jitoSOL] {
             out.append(Option(asset: "SOL", place: "JitoSOL staking", apy: apy, tvlUSD: nil, how: "stake 0.1 SOL",
-                              note: "liquid staking: SOL becomes JitoSOL, which earns by rising in price against SOL; swap back in seconds"))
+                              note: "liquid staking: SOL becomes JitoSOL, which earns by rising in price against SOL, swap back in seconds"))
         }
         if let apr = await hlpAPR {
             out.append(Option(asset: "USDC", place: "HLP (Hyperliquid)", apy: apr, tvlUSD: nil, how: "deposit 5 USDC to HLP",
-                              note: "the exchange's market making: some weeks lose money; from $5; withdraw 4 days after a deposit"))
+                              note: "the exchange's market making: some weeks lose money, from $5, withdraw 4 days after a deposit"))
         }
         let wanted = asset?.uppercased()
         return out.filter { wanted == nil || $0.asset.uppercased() == wanted }.sorted { $0.apy > $1.apy }

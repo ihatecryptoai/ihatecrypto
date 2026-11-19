@@ -179,10 +179,10 @@ extension Workspace {
         let why = failure.localizedDescription.trimmingCharacters(in: CharacterSet(charactersIn: ". "))
         let minutes = Int((after.tries.next.timeIntervalSince(now) / 60).rounded())
         let text = after.pending
-            ? say("Partial take-profit on \(coin) didn't go through (\(why)). Trying again in \(minutes) min; the stop and take-profit are on the exchange.",
-                  "Частичный тейк по \(coin) не встал (\(why)). Попробую снова через \(minutes) мин; стоп и тейк стоят на бирже.")
+            ? say("Partial take-profit on \(coin) didn't go through (\(why)). Trying again in \(minutes) min. The stop and take-profit are on the exchange.",
+                  "Частичный тейк по \(coin) не встал (\(why)). Попробую снова через \(minutes) мин. Стоп и тейк стоят на бирже.")
             : say("Partial take-profit on \(coin) not placed (\(why)), and I won't try again. The stop and take-profit protect the position: place the half at 1R on Hyperliquid by hand if you still want it.",
-                  "Частичный тейк по \(coin) не поставлен (\(why)), больше не пробую. Позицию защищают стоп и тейк; если половина на 1R ещё нужна, поставь её на Hyperliquid вручную.")
+                  "Частичный тейк по \(coin) не поставлен (\(why)), больше не пробую. Позицию защищают стоп и тейк. Если половина на 1R ещё нужна, поставь её на Hyperliquid вручную.")
         reply(text)
         notify(.positions, say("Partial take-profit on \(coin)", "Частичный тейк по \(coin)"), text, schedule: "perp:\(coin)", failed: true)
     }

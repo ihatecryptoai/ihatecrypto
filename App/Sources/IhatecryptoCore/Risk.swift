@@ -104,7 +104,7 @@ public enum RiskRules {
                 let allowed = (equity * p.maxRiskPct / 100).rounded(2, .down)
                 out.append(over("At the stop −\(Fmt.usd(s.lossAtStopUSD)): \(Fmt.pct(pct.rounded(1, .plain))) of \(Fmt.usd(equity)) capital.",
                                 "at most \(Fmt.pct(p.maxRiskPct)) per trade, i.e. up to \(Fmt.usd(allowed)).",
-                                then: " Lower the risk or top up; the limit is in Settings."))
+                                then: " Lower the risk or top up. The limit is in Settings."))
             } else {
                 out.append(Advice(.ok, p.maxRiskPct >= RiskPolicy.noLimit ? "Risk \(Fmt.pct(pct.rounded(1, .plain))) of capital, no limit set."
                                   : "Risk \(Fmt.pct(pct.rounded(1, .plain))) of capital, within \(Fmt.pct(p.maxRiskPct))."))
@@ -118,7 +118,7 @@ public enum RiskRules {
 
         // Reward to risk. A hedge has no take and no bet on direction: the stop, the trend and the entry are beside the point.
         if i.isHedge {
-            out.append(Advice(.ok, "Hedge: no take-profit, the stop only guards the margin; net of the coins it covers, the trade costs its fees."))
+            out.append(Advice(.ok, "Hedge: no take-profit, the stop only guards the margin. Net of the coins it covers, the trade costs its fees."))
         } else if let profit = s.profitAtTakeUSD, s.lossAtStopUSD > 0 {
             let r = (profit / s.lossAtStopUSD).rounded(1, .plain)
             out.append(r < p.minRewardRisk
@@ -201,7 +201,7 @@ extension Plan {
         if r.leverage == nil, let m = market {
             // Risk comes from the stop, not the leverage: the rules' ceiling just keeps margin small.
             r.leverage = min(p.maxLeverage, Decimal(m.maxLeverage))
-            notes.append("Leverage \(Fmt.num(r.leverage!))×, the rules' cap; the stop sets the loss, leverage only shrinks the margin.")
+            notes.append("Leverage \(Fmt.num(r.leverage!))×, the rules' cap. The stop sets the loss, and leverage only shrinks the margin.")
         }
         // A TWAP is the whole entry (Plan.evaluate): no half at 1R beside it.
         if r.partialTake == nil, auto, r.twapMinutes == nil {

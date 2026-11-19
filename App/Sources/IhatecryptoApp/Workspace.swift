@@ -1049,8 +1049,8 @@ final class Workspace {
                           "Сначала опиши сделку — потом покажу, как на ней взять прибыль."))
             } else {
                 takeChoices = TakeStyle.allCases
-                reply(say("Three ways to take profit are on the canvas. The stop stays the same; pick one or say your own, e.g. “take 3R”.",
-                          "На холсте три способа взять прибыль. Стоп остаётся прежним; выбери один или скажи свой, например «тейк 3R»."))
+                reply(say("Three ways to take profit are on the canvas. The stop stays the same. Pick one or say your own, e.g. “take 3R”.",
+                          "На холсте три способа взять прибыль. Стоп остаётся прежним. Выбери один или скажи свой, например «тейк 3R»."))
             }
             return
         }
@@ -1079,7 +1079,7 @@ final class Workspace {
         // «what's new»: the versions by date and their stories, over the window (WhatsNew.swift).
         if lower.wholeMatch(of: /\s*(?:what'?s\s+new(?:\s+in\s+(?:the\s+)?(?:app|ihatecrypto))?|что\s+нового\s+в\s+(?:приложении|ihatecrypto|апп?\w*))\s*[.!?]?\s*/) != nil {
             WhatsNew.shared.open = true
-            reply(say("What's new is on screen; it's also in the Profile menu.", "Что нового — на экране; оно же в меню профиля."))
+            reply(say("What's new is on screen and also in the Profile menu.", "Что нового — на экране и в меню профиля."))
             return
         }
         // «check for updates», «обнови приложение»: Sparkle's window (Updater.swift), in the copy from the site.

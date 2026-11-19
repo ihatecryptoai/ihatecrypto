@@ -109,7 +109,7 @@ extension Workspace {
             } else if let bridge, bridge.status == .blocked, let why = bridge.lines.first {
                 out.append("✗ Money: \(why)")
             } else if bridge?.status == .noData {
-                out.append("· Money: \(free) free on Hyperliquid; the bridge quote from Solana is loading")
+                out.append("· Money: \(free) free on Hyperliquid, the bridge quote from Solana is loading")
             } else if bridge?.status == .info {
                 out.append("✓ Money: \(free) free on Hyperliquid covers the margin")
             }
@@ -119,7 +119,7 @@ extension Workspace {
             out += problems.map { "\($0.level == .block ? "✗" : "⚠") Rules: \($0.text)" }
             if problems.isEmpty { out.append("✓ Rules: all met") }
             var result = r.isHedge
-                ? "✓ Result: a fall in \(m.name) is covered, a rise given up; ≈ \(Fmt.usd(s.feesUSD)) fees + funding"
+                ? "✓ Result: a fall in \(m.name) is covered, a rise given up — ≈ \(Fmt.usd(s.feesUSD)) fees + funding"
                 : "✓ Result: at the stop −\(Fmt.usd(s.lossAtStopUSD))\(share(s.lossAtStopUSD))"
             if !r.isHedge, let p = s.profitAtTakeUSD, s.lossAtStopUSD > 0 {
                 result += ", at the take +\(Fmt.usd(p)), 1:\(Fmt.num((p / s.lossAtStopUSD).rounded(1, .plain)))"

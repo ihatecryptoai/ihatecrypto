@@ -146,7 +146,7 @@ extension Workspace {
             guard on.ok else { throw GuardStop(XPCTradeSigner.reason(on)) }
             await loadSigner()
             ledgerConnect?.status = "Trading key on: orders go without the Ledger's buttons."
-            reply("Trading key on for your Ledger: \(agent.prefix(10))…. Orders, stops, trailing and closes now go without the device; withdrawals and transfers are still signed on the Ledger. “lock” pauses it.")
+            reply("Trading key on for your Ledger: \(agent.prefix(10))…. Orders, stops, trailing and closes now go without the device, withdrawals and transfers are still signed on the Ledger. “lock” pauses it.")
         } catch {
             ledgerConnect?.status = "The trading key stayed off."
             reply("Trading key not turned on: \(error.localizedDescription)")
@@ -254,7 +254,7 @@ extension Workspace {
         ledgerConnect?.shown[solana] = nil
         ledgerConnect?.showing = solana
         ledgerConnect?.busy = true
-        ledgerConnect?.status = "Your Ledger shows its \(app) address: every group the same as here → approve it there; any different → reject it."
+        ledgerConnect?.status = "Your Ledger shows its \(app) address: every group the same as here → approve it there, any different → reject it."
         // `showing` marks this card: closed, or replaced by a new connect meanwhile, it is left alone.
         defer { if ledgerConnect?.showing == solana { ledgerConnect?.showing = nil; ledgerConnect?.busy = false } }
         do {
@@ -297,7 +297,7 @@ extension Workspace {
         LedgerAccount.saved = nil
         ledgerConnect = nil
         await loadSigner()
-        reply("Ledger removed from the wallet list. The money on it stays on it; connect it again any time.")
+        reply("Ledger removed from the wallet list. The money on it stays on it, connect it again any time.")
         await refresh()
     }
 }
@@ -349,7 +349,7 @@ struct LedgerBoard: View {
                         Spacer()
                         if !ws.agentActive, !c.busy {
                             Button("Approve on Ledger") { Task { await ws.enableLedgerAgent() } }.controlSize(.small)
-                                .help("The Ledger signs one approval of a key that can trade but not withdraw; withdrawals stay on the device")
+                                .help("The Ledger signs one approval of a key that can trade but not withdraw, withdrawals stay on the device")
                         }
                     }
                 }
@@ -414,7 +414,7 @@ struct LedgerBoard: View {
                     HStack(spacing: 8) {
                         Button("Use the Ledger's addresses") { Task { await ws.connectLedger() } }
                             .buttonStyle(.borderedProminent).controlSize(.small)
-                            .help("Reads both addresses from this Ledger again and keeps them; money at the old ones stays there")
+                            .help("Reads both addresses from this Ledger again and keeps them, money at the old ones stays there")
                         Button("Show again") { Task { await ws.showOnLedger(solana: solana) } }.controlSize(.small).tint(nil)
                     }
                     .disabled(c.busy)

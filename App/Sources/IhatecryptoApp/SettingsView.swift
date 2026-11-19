@@ -128,7 +128,7 @@ struct SettingsView: View {
         case .modules: ModulesSettings()
         case .general: SettingsPage(title: "General", line: "How the app talks to you and keeps running.") { general }
         case .agent: SettingsPage(title: "Trading agent", line: "How the assistant trades for you. Code checks every plan against these rules.") { agent }
-        case .signIns: SettingsPage(title: "AI model", line: "What reads your chat: a subscription, an API key, or a free model on this Mac. It reads your messages with your balances, positions and address book names, never your keys; a model on this Mac keeps all of it here.") { ModelSection() }
+        case .signIns: SettingsPage(title: "AI model", line: "What reads your chat: a subscription, an API key, or a free model on this Mac. It reads your messages with your balances, positions and address book names, never your keys. A model on this Mac keeps all of it here.") { ModelSection() }
         case .wallet: SettingsPage(title: "Wallet", line: "Your wallets, the key that signs and \(Presence.name).") { wallet }
         case .skills: SettingsPage(title: "Skills", line: "Instructions the assistant follows for one kind of work. Switch them on and off, or add your own from a file.") { SkillsSettings() }
         #if DEBUG_API
@@ -164,7 +164,7 @@ struct SettingsView: View {
         }
         SettingsSection(icon: "globe", title: "Language", line: "The app's own texts, and the chat's replies.") {
             SettingsGroup {
-                SettingsRow("App language", icon: "character.book.closed", info: "Menus, buttons and the app's texts. It takes effect when ihatecrypto opens again. Many texts are still English only; more are translated with updates.") {
+                SettingsRow("App language", icon: "character.book.closed", info: "Menus, buttons and the app's texts. It takes effect when ihatecrypto opens again. Many texts are still English only. More are translated with updates.") {
                     Picker("App language", selection: Binding(get: { appLanguage }, set: { appLanguage = $0; AppLanguage.apply() })) {
                         ForEach(AppLanguage.allCases, id: \.self) { Text($0.title).tag($0.rawValue) }
                     }
@@ -196,7 +196,7 @@ struct SettingsView: View {
         return SettingsSection(icon: "info.circle", title: "About", line: "Checks for a new version once a day. It installs only when you press Install.") {
             SettingsGroup {
                 SettingsRow("ihatecrypto \(info?["CFBundleShortVersionString"] as? String ?? "")", icon: "app.badge",
-                            info: "Build \(info?["CFBundleVersion"] as? String ?? "?"). A new version waits for you to press Install, and What's new shows what changed; the wallet, settings and canvases stay.") {
+                            info: "Build \(info?["CFBundleVersion"] as? String ?? "?"). A new version waits for you to press Install, and What's new shows what changed. The wallet, settings and canvases stay.") {
                     if Updater.shared.available { Button("Check for updates") { Updater.shared.check() } }
                 }
             }
@@ -524,7 +524,7 @@ struct SettingsView: View {
                     .disabled(ws.signerWallet == nil)
                 }
                 SettingsRow("One transaction for approve and swap", icon: "square.stack.3d.up",
-                            info: "On Base, Arbitrum, Ethereum, Polygon and Robinhood, an approve and the swap, deposit or bridge that spends it go out as one transaction under one \(Presence.short) (EIP-7702). For that, from the first such move on a network your wallet there runs the code of an audited account contract (eth-infinitism's Simple7702Account): it takes coins and tokens as before, only you can make it act, and every call in it is checked like a single one. Off: two transactions, two \(Presence.touchID ? "Touch IDs" : "passwords"), as before; a network already switched stays so.") {
+                            info: "On Base, Arbitrum, Ethereum, Polygon and Robinhood, an approve and the swap, deposit or bridge that spends it go out as one transaction under one \(Presence.short) (EIP-7702). For that, from the first such move on a network your wallet there runs the code of an audited account contract (eth-infinitism's Simple7702Account): it takes coins and tokens as before, only you can make it act, and every call in it is checked like a single one. Off: two transactions, two \(Presence.touchID ? "Touch IDs" : "passwords"), as before. A network already switched stays so.") {
                     Toggle("One transaction for approve and swap", isOn: $batches).toggleStyle(AccentSwitch()).labelsHidden()
                 }
                 SettingsRow("Cap for unknown protocols", icon: "shield.lefthalf.filled",
@@ -542,7 +542,7 @@ struct SettingsView: View {
         SettingsSection(icon: "bolt", title: "Hyperliquid", line: "A trading key places orders. It cannot withdraw money.") {
             SettingsGroup {
                 SettingsRow("Trading key", icon: "key", logo: "hype", info: ws.agentActive
-                            ? "Opens positions without \(Presence.name) only as buys within your limits, for \(ws.limits.agentDays == 1 ? "1 day" : "\(ws.limits.agentDays) days") after your last \(Presence.short) for it; stops and closes go on after that. It cannot withdraw money."
+                            ? "Opens positions without \(Presence.name) only as buys within your limits, for \(ws.limits.agentDays == 1 ? "1 day" : "\(ws.limits.agentDays) days") after your last \(Presence.short) for it. Stops and closes go on after that. It cannot withdraw money."
                             : ws.ledgerActive ? "Without a trading key, every order asks for the Ledger's buttons. Hyperliquid accepts the key after the account has had a deposit."
                             : "Without a trading key, every order asks for \(Presence.name). Hyperliquid accepts the key after the account has had a deposit.") {
                     SettingsPill(text: ws.agentActive ? "On" : "Off", good: ws.agentActive)
@@ -591,7 +591,7 @@ struct SettingsView: View {
     private var keepRunning: some View {
         SettingsSection(icon: "moon.stars", title: "Background", line: "Stops, alerts and scheduled buys with the window closed.") {
             SettingsGroup {
-                SettingsRow("Keep always running", icon: "moon.stars", info: "Starts at login and returns within a minute after Quit or a crash, in the menu bar with its window closed. Turn this off to quit for good. Nothing runs while the Mac sleeps; due tasks run when it wakes.") {
+                SettingsRow("Keep always running", icon: "moon.stars", info: "Starts at login and returns within a minute after Quit or a crash, in the menu bar with its window closed. Turn this off to quit for good. Nothing runs while the Mac sleeps. Due tasks run when it wakes.") {
                     Toggle("Keep ihatecrypto always running", isOn: Binding(get: { alwaysRunning }, set: { on in
                         do { try KeepRunning.set(on); alwaysRunningError = nil } catch { alwaysRunningError = error.localizedDescription }
                         alwaysRunning = KeepRunning.isOn
@@ -915,7 +915,7 @@ struct ModelSection: View {
             }
             SettingsSection(icon: "lock.shield", title: "Safety", line: "A model reads your words. It cannot approve a move.") {
                 SettingsGroup {
-                    SettingsRow("Money moves only after Confirm + \(Presence.short)", icon: Presence.icon, info: "You approve money moves in the app. One \(Presence.short) can cover one move or a session, as set in Wallet. A separately approved Hyperliquid trading key can place orders without a new \(Presence.touchID ? "touch" : "password"); it cannot withdraw money.") { EmptyView() }
+                    SettingsRow("Money moves only after Confirm + \(Presence.short)", icon: Presence.icon, info: "You approve money moves in the app. One \(Presence.short) can cover one move or a session, as set in Wallet. A separately approved Hyperliquid trading key can place orders without a new \(Presence.touchID ? "touch" : "password"). It cannot withdraw money.") { EmptyView() }
                     SettingsRow("Keys stay on this Mac", icon: "eye.slash", info: "The chat model receives your messages, your balances and open positions, the plan and what it looks up. It never receives keys or the recovery phrase, and your own addresses reach it as «me».") { EmptyView() }
                 }
             }
@@ -928,7 +928,7 @@ struct ModelSection: View {
         SettingsSection(icon: "checkmark.shield", title: "Second check", line: "A second reader. It can only stop, never approve.") {
             SettingsGroup {
                 SettingsRow("Check commands and plans twice", icon: "checkmark.shield", info: ws.jevKey == nil
-                            ? "The chat's model reads each command and plan a second time. Local rules also check incoming text. OpenRouter can add a separate model; the chat keeps its own. This check can stop a move, never approve a signature."
+                            ? "The chat's model reads each command and plan a second time. Local rules also check incoming text. OpenRouter can add a separate model. The chat keeps its own. This check can stop a move, never approve a signature."
                             : "The chat's model and a separate model on OpenRouter check your commands and plans against your words. OpenRouter receives your messages, pasted text, lookup results and each plan with its balance changes before you sign. This check can stop a move, never approve a signature.") {
                     Toggle("Second check", isOn: Binding(get: { ws.jevScreening }, set: { ws.jevScreening = $0 })).toggleStyle(AccentSwitch())
                 }
@@ -950,7 +950,7 @@ struct ModelSection: View {
 
     private var model: some View {
         let id = shown, info = ws.provider(id).info, connected = ws.hasModel(id)
-        return SettingsSection(icon: "sparkles", title: "Chat model", line: "Lets you write freely, in any language. Connect one or more; the chat uses one at a time.") {
+        return SettingsSection(icon: "sparkles", title: "Chat model", line: "Lets you write freely, in any language. Connect one or more. The chat uses one at a time.") {
             SettingsGroup {
                 way("claude-code", "Claude subscription", "Uses Claude Code on this Mac", logo: "llm-claude")
                 way("chatgpt", "ChatGPT subscription", "Plus or Pro · sign in in the browser", logo: "llm-openai")
@@ -1153,7 +1153,7 @@ struct ModelSection: View {
             }
         }
         SettingsRow("Connection", icon: "antenna.radiowaves.left.and.right",
-                    info: "Check asks the model \(ModelExam.questions.count) requests people send — buy, send, lend, a chart, a long, a question, DCA — and counts how many it reads right. 8 or more is good for the chat; fewer, and it will misread.") {
+                    info: "Check asks the model \(ModelExam.questions.count) requests people send — buy, send, lend, a chart, a long, a question, DCA — and counts how many it reads right. 8 or more is good for the chat. Fewer, and it will misread.") {
             if ws.llmBusy { ProgressView().controlSize(.small) }
             if let n = ws.examProgress {
                 ProgressView().controlSize(.small)
@@ -1185,7 +1185,7 @@ struct ModelSection: View {
         case .apiKey: "Connected: key in Keychain."
         case .oauth: "Connected: signed in via browser."
         case .external(let path): "Connected: \(path)."
-        case nil: info.kind == .local ? "No key needed; the local server must be running." : "Not connected."
+        case nil: info.kind == .local ? "No key needed, but the local server must be running." : "Not connected."
         }
     }
 }

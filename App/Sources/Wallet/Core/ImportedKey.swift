@@ -30,7 +30,7 @@ public enum ImportedKey: Equatable, Sendable {
         switch bytes.count {
         case 64: return try solanaKeypair(bytes)
         case 32: return .solana(bytes)
-        default: throw WalletError("A Solana private key is 64 bytes (32 for the secret alone); this one decodes to \(bytes.count).")
+        default: throw WalletError("A Solana private key is 64 bytes (32 for the secret alone). This one decodes to \(bytes.count).")
         }
     }
 

@@ -486,7 +486,7 @@ extension Workspace {
                           "На Solana только \(Fmt.num(have)) USDC, а DCA вносит все \(Fmt.num(asked)) сразу. Назови сумму до \(Fmt.num(have)).")
             }
             if let sol = solana?.sol, sol < Decimal(string: "0.007")! {
-                return say("The DCA's order account takes ≈ 0.006 SOL of rent, back when it ends; Solana has \(Fmt.num(sol, maxFraction: 4)) SOL.",
+                return say("The DCA's order account takes ≈ 0.006 SOL of rent, back when it ends. Solana has \(Fmt.num(sol, maxFraction: 4)) SOL.",
                            "Аккаунт ордера DCA берёт ≈ 0.006 SOL залога (вернётся в конце), а на Solana \(Fmt.num(sol, maxFraction: 4)) SOL.")
             }
             return nil
@@ -615,7 +615,7 @@ extension Workspace {
         defer { executing = false }
         do {
             try await executor(wallet).setFeeApproval(false)
-            reply("ihatecrypto's fee approval is taken back. New orders go without it; stops and take-profits already on the exchange keep it until they fill or move. The next Hyperliquid trade you confirm asks for it again.")
+            reply("ihatecrypto's fee approval is taken back. New orders go without it, and stops and take-profits already on the exchange keep it until they fill or move. The next Hyperliquid trade you confirm asks for it again.")
         } catch {
             reply("The fee approval stayed: \(error.localizedDescription)")
         }
@@ -647,11 +647,11 @@ extension Workspace {
         let key = "tradingKeyOffered-" + evm.lowercased()
         guard !UserDefaults.standard.bool(forKey: key) else { return }
         UserDefaults.standard.set(true, forKey: key)
-        reply(say("Hyperliquid is open on this wallet. Turn on its trading key? Orders, stops and closes then go without \(ledgerActive ? "the Ledger's buttons" : Presence.name) — new positions for 7 days, then one \(Presence.short) renews them; the key can't withdraw.",
-                  "Hyperliquid на этом кошельке открыт. Включить торговый ключ? Тогда ордера, стопы и закрытия идут без \(ledgerActive ? "кнопок Ledger" : Presence.ruGen) — новые позиции 7 дней, потом одно подтверждение продлевает; вывести деньги ключ не может."))
+        reply(say("Hyperliquid is open on this wallet. Turn on its trading key? Orders, stops and closes then go without \(ledgerActive ? "the Ledger's buttons" : Presence.name) — new positions for 7 days, then one \(Presence.short) renews them. The key can't withdraw.",
+                  "Hyperliquid на этом кошельке открыт. Включить торговый ключ? Тогда ордера, стопы и закрытия идут без \(ledgerActive ? "кнопок Ledger" : Presence.ruGen) — новые позиции 7 дней, потом одно подтверждение продлевает. Вывести деньги ключ не может."))
         offerCards([
             ChatRouter.Option(title: say("Turn on the trading key", "Включить торговый ключ"),
-                              comment: say("One \(ledgerActive ? "approval on the Ledger" : Presence.name); it can't withdraw", "Одно подтверждение \(ledgerActive ? "на Ledger" : Presence.ruIns); вывести не может"),
+                              comment: say("One \(ledgerActive ? "approval on the Ledger" : Presence.name), it can't withdraw", "Одно подтверждение \(ledgerActive ? "на Ledger" : Presence.ruIns), вывести не может"),
                               command: Self.tradingKeyOn, recommended: true),
             ChatRouter.Option(title: say("Not now", "Не сейчас"), comment: "Settings › Wallet › Hyperliquid", command: Self.tradingKeyLater),
         ])
@@ -678,7 +678,7 @@ extension Workspace {
                       "Hyperliquid на этом кошельке ещё не открыт. Он открывается первыми USDC, которые туда придут: около $1 уходит на открытие, а самый маленький ордер — $10, так что нужно хотя бы $11. После этого торговый ключ включается одним подтверждением \(ledgerActive ? "на Ledger" : Presence.ruIns)."))
             let canMove = (solana?.usdc ?? 0) >= 11
             offerCards((canMove ? [ChatRouter.Option(title: say("Move 11 USDC to Hyperliquid", "Перевести 11 USDC на Hyperliquid"),
-                                                     comment: say("From Solana; the card waits for your Confirm", "С Solana; карточка ждёт Confirm"),
+                                                     comment: say("From Solana, the card waits for your Confirm", "С Solana, карточка ждёт Confirm"),
                                                      command: "move 11 USDC from Solana to Hyperliquid", recommended: true)] : [])
                        + [ChatRouter.Option(title: say("Top up ihatecrypto", "Пополнить ihatecrypto"),
                                             comment: say("From a browser wallet, your phone or an exchange", "Из кошелька в браузере, с телефона или с биржи"),
@@ -697,7 +697,7 @@ extension Workspace {
             guard !result.isError else { throw ExecutionError("Hyperliquid rejected the agent: \(result).") }
             _ = try await SignerClient().send(.setAgentActive(true))
             await loadSigner()
-            reply("Trading key on: \(agent.prefix(10))…. Orders, stops and closes now skip \(Presence.name); this key can't withdraw money — withdrawals still go through the main key.")
+            reply("Trading key on: \(agent.prefix(10))…. Orders, stops and closes now skip \(Presence.name). This key can't withdraw money — withdrawals still go through the main key.")
         } catch {
             reply("Trading key not turned on: \(error.localizedDescription)")
         }

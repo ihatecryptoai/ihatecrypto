@@ -131,7 +131,7 @@ public enum PnL {
     /// For the chat's answers: the facts, one line each, plainly labeled.
     public static func facts(_ r: Report, pretty: (String) -> String = { $0 }) -> [String] {
         func s(_ d: Decimal) -> String { d < 0 ? "−$\(Fmt.num(-d))" : "+$\(Fmt.num(d))" }
-        var out = ["P/L \(r.period.title)\(r.coin.map { " on \(pretty($0))" } ?? ""): trading \(s(r.trading)) (realized after fees \(s(r.realized)), funding \(s(r.funding))), \(r.closedTrades) closed trades, \(r.wins) in profit; open positions now \(s(r.unrealized))."]
+        var out = ["P/L \(r.period.title)\(r.coin.map { " on \(pretty($0))" } ?? ""): trading \(s(r.trading)) (realized after fees \(s(r.realized)), funding \(s(r.funding))), \(r.closedTrades) closed trades, \(r.wins) in profit, open positions now \(s(r.unrealized))."]
         if let c = r.change, let since = r.changeSince {
             out.append("Portfolio \(r.period.title): \(s(c)) since \(Fmt.date(since)), not counting \(s(r.flows)) of money moved in or out (lending yield and price moves are inside this).")
         }

@@ -26,8 +26,8 @@ public struct JournalEntry: Codable, Sendable, Equatable, Identifiable {
         [price.map { "price \(Fmt.price($0))" }, change24h.map { "24h \(change($0))" },
          funding.map { "funding \(Fmt.num(($0 * 100).rounded(4, .plain), maxFraction: 4))% an hour" },
          openInterestUSD.map { "open interest \(big($0))" }, volume24h.map { "24h volume \(big($0))" }].compactMap { $0 }
-            .joined(separator: ", ") + (market.isEmpty ? "" : "; " + market.joined(separator: ", "))
-            + (position.map { "; their position: \($0)" } ?? "")
+            .joined(separator: ", ") + (market.isEmpty ? "" : " · " + market.joined(separator: ", "))
+            + (position.map { " · their position: \($0)" } ?? "")
     }
 
     /// The entry for the study's review: when, their words, the snapshot, and what the price did since.

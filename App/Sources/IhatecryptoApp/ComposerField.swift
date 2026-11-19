@@ -47,6 +47,9 @@ struct ComposerField: NSViewRepresentable {
         view.isAutomaticQuoteSubstitutionEnabled = false
         view.isAutomaticDashSubstitutionEnabled = false
         view.isAutomaticTextReplacementEnabled = false
+        // No Writing Tools in the chat field: its floating button sat on the field's own blocks button, and the text goes
+        // to the model as written anyway.
+        view.writingToolsBehavior = .none
         view.typingAttributes = Coordinator.base
         let scroll = NSScrollView()
         scroll.drawsBackground = false

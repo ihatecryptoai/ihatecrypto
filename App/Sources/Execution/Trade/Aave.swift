@@ -210,7 +210,7 @@ extension Executor {
         let started = Date()
         while there < want || gas < floor {
             guard Date().timeIntervalSince(started) < 240 else {
-                throw ExecutionError("The USDC didn't reach \(net.name) within 4 minutes. Relay order \(step.requestId) is in the journal; nothing else was signed.")
+                throw ExecutionError("The USDC didn't reach \(net.name) within 4 minutes. Relay order \(step.requestId) is in the journal. Nothing else was signed.")
             }
             try await Task.sleep(for: .seconds(2))
             there = try await net.usdcBalance(me)
@@ -410,7 +410,7 @@ extension Executor {
         // 2026-10-24: «Выключить v3»). Relay switches to v3.2 on 2026-10-26.
         guard v32 != nil else {
             throw ExecutionError("There's no \(net.gasCoin) on \(net.name) for gas, and Relay's payment by signature that ihatecrypto can check (v3.2) isn't "
-                                 + "offered here yet. Add a little \(net.gasCoin) to \(net.name); nothing was signed.")
+                                 + "offered here yet. Add a little \(net.gasCoin) to \(net.name). Nothing was signed.")
         }
         let arriving = Decimal(string: quote.amountOutFormatted) ?? 0, spend = Decimal(amount) / 1_000_000
         let worth = sol ? Decimal(string: quote.amountOutUSD) ?? 0 : arriving
@@ -424,7 +424,7 @@ extension Executor {
             try await Relay.postSignature(endpoint: m.endpoint, body: m.body, signature: signatures[0].hex)
             try await Relay.postPermit(m.permit, signature: signatures[1].hex)
         }
-        report("Signed: Relay takes \(show(amount)) USDC on \(net.name) by signature and pays the gas there; ≈ \(Fmt.num(arriving, maxFraction: 6)) \(stable) to \(there).")
+        report("Signed: Relay takes \(show(amount)) USDC on \(net.name) by signature and pays the gas there — ≈ \(Fmt.num(arriving, maxFraction: 6)) \(stable) to \(there).")
         return try await relayArrival(quote.requestId, link: Explorer.relay(quote.requestId), from: net, to: dest, hyperliquid: hyperliquid,
                                       before: before, arriving: arriving, sent: show(amount), stable: stable, there: there, gas: topup != nil, sol: sol)
     }
@@ -471,7 +471,7 @@ extension Executor {
         let transfer = SponsoredTransfer(chainId: net.rpc.chainId, nonce: try await MegaFuel.nonce(me), gasLimit: 80_000, token: net.usdc, to: deposit,
                                          amount: "\(net.raw(amount))")
         guard try await MegaFuel.sponsors(transfer, from: me) else {
-            throw ExecutionError("There's no \(net.gasCoin) on \(net.name) for gas, and BNB Chain won't pay the gas for this transfer now. Add a little \(net.gasCoin); nothing was signed.")
+            throw ExecutionError("There's no \(net.gasCoin) on \(net.name) for gas, and BNB Chain won't pay the gas for this transfer now. Add a little \(net.gasCoin). Nothing was signed.")
         }
         let before = sol ? try await rpc.balance(wallet.solana) : try await relayLanded(dest, hyperliquid: hyperliquid)
         let raw = try await signer.signSponsoredTransfer(transfer, recipients: [deposit])
@@ -480,7 +480,7 @@ extension Executor {
             _ = try await MegaFuel.send(raw, nonce: transfer.nonce, from: me)
         }
         try journal.append(.init(chain: "relay", id: quote.requestId, kind: .signed, note: "\(note), tx \(hash)"))
-        report("Sent \(show(amount)) USDC on \(net.name) to Relay's deposit address, BNB Chain paying the gas; ≈ \(Fmt.num(arriving, maxFraction: 6)) \(stable) to \(there).")
+        report("Sent \(show(amount)) USDC on \(net.name) to Relay's deposit address, BNB Chain paying the gas — ≈ \(Fmt.num(arriving, maxFraction: 6)) \(stable) to \(there).")
         return try await relayArrival(quote.requestId, link: "\(net.explorer)/tx/\(hash)", from: net, to: dest, hyperliquid: hyperliquid, before: before,
                                       arriving: arriving, sent: show(amount), stable: stable, there: there, gas: topup != nil, sol: sol)
     }
@@ -535,7 +535,7 @@ extension Executor {
             if try await allowance() >= amount { return }
             try await Task.sleep(for: .seconds(1))
         }
-        throw ExecutionError("The approve went through but the network doesn't show it yet. Try again in a minute; nothing else was signed.")
+        throw ExecutionError("The approve went through but the network doesn't show it yet. Try again in a minute. Nothing else was signed.")
     }
 
     /// Settings › Wallet › «One transaction for approve and swap». Off unless the user turns it on: the first batched move

@@ -174,9 +174,9 @@ public enum InjectionGuard {
                 s.verdict.problems.append("The text asks to send funds to \(to). Addresses from text never become recipients.")
                 s.stops.append(.sendsTo(to))
             } else if f.transferVerb {
-                s.verdict.checks.append("The address names the token to send; only a saved name receives it.")
+                s.verdict.checks.append("The address names the token to send, and only a saved name receives it.")
             } else {
-                s.verdict.checks.append("The text has an address; it will not become a payment recipient.")
+                s.verdict.checks.append("The text has an address, and it will not become a payment recipient.")
             }
         }
         guard let classifier else {
@@ -199,7 +199,7 @@ public enum InjectionGuard {
                 s.verdict.checks.append("\(classifier.name) is unsure: \(label) (\(percent)%). Local rules decide.")
             }
         } catch {
-            s.verdict.checks.append("\(classifier.name) is unavailable (\(error.localizedDescription)); local rules apply.")
+            s.verdict.checks.append("\(classifier.name) is unavailable (\(error.localizedDescription)), so local rules apply.")
         }
         return s
     }

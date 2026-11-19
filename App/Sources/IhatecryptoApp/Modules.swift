@@ -203,7 +203,7 @@ struct PlanChartBoard<Header: View>: View {
                 .buttonStyle(.hoverIcon).disabled(refreshing)
                 .help(state.at.map { "Candles as of \(Fmt.date($0)). Load fresh ones from Hyperliquid" } ?? "Load fresh candles from Hyperliquid")
                 Button { withAnimation(StudioView.spring) { ws.chart = nil } } label: { Image(systemName: "xmark") }
-                    .buttonStyle(.hoverIcon).help("Hide the chart; the plan stays")
+                    .buttonStyle(.hoverIcon).help("Hide the chart, the plan stays")
             }
             AssetChart(points: points, range: state.range, pointer: pointer, levels: levels(sizing), zones: zones(sizing), height: 250,
                        error: state.error.map { "The chart didn’t load: \($0)" })
@@ -341,7 +341,7 @@ struct PlaceDetailBoard: View {
     private var title: String { ["solana": "Solana wallet", "hyperliquid": "Hyperliquid account", "jupiter": "Jupiter Lend", "kamino": "Kamino Lend", "near": "NEAR account", "aave": "Aave v3 · Base", "morpho": "Morpho · Base", "robinhood": "Robinhood Chain", "base": "Base", "arbitrum": "Arbitrum"][place] ?? place }
     private var subtitle: String {
         switch place {
-        case "solana": "everything you hold on Solana; every move starts here"
+        case "solana": "everything you hold on Solana, every move starts here"
         case "hyperliquid": "margin for perps, stocks and commodities"
         case "jupiter": "lending vaults on Solana · withdraw any time"
         case "kamino": "lending on Solana · withdraw any time"
@@ -409,7 +409,7 @@ struct PlaceDetailBoard: View {
                 .buttonStyle(.plain).modifier(HoverLift(radius: 12)).help("\(s.symbol): chart and details")
             }
             row("usdg", "USDG", "\(ws.robinhood.map { Fmt.num($0.usdg) } ?? "—")", masked("gas: \(ws.robinhood.map { Fmt.num($0.eth, maxFraction: 7) } ?? "—") ETH"))
-            Text("Stock Tokens aren’t offered to US persons, or in Canada, the UK and Switzerland; they give economic exposure, not the shares.")
+            Text("Stock Tokens aren’t offered to US persons, or in Canada, the UK and Switzerland. They give economic exposure, not the shares.")
                 .font(.ui(10)).foregroundStyle(.secondary)
         case "near":
             if let a = ws.nearAddress { addressRow(a) }
@@ -420,7 +420,7 @@ struct PlaceDetailBoard: View {
             if AddressCheck.isEVM(ws.hlAddress) { addressRow(ws.hlAddress) }
             row("morpho", "In the vault", "\(ws.base.map { Fmt.num($0.morpho) } ?? "—") USDC",
                 ws.morphoAPY.map { "≈ \(Fmt.num($0))% a year after the vault’s fee" } ?? "earning")
-            Text("Your USDC is lent by Gauntlet’s curated Morpho markets; the vault shares are only ever credited to this wallet.")
+            Text("Your USDC is lent by Gauntlet’s curated Morpho markets, and the vault shares are only ever credited to this wallet.")
                 .font(.ui(10)).foregroundStyle(.secondary)
         case "kamino":
             row("kamino", "USDC", Fmt.usd(ws.kamino), "earning · withdraw any time")

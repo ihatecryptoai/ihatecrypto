@@ -96,7 +96,7 @@ extension Executor {
         try await ensureHyperliquid(usdc: usdc + opening)
         let free = try await Hyperliquid.balance(user: wallet.evm).withdrawable
         guard usdc > 0, usdc + opening <= free else {
-            throw ExecutionError("\(Fmt.usd(free)) free on Hyperliquid; can't send \(Fmt.num(usdc))"
+            throw ExecutionError("\(Fmt.usd(free)) free on Hyperliquid, can't send \(Fmt.num(usdc))"
                                  + (opening > 0 ? " plus the 1 USDC Hyperliquid keeps once for a new account." : "."))
         }
         let time = UInt64(Date().timeIntervalSince1970 * 1000)
@@ -159,7 +159,7 @@ extension Executor {
                  to owner: String, label: String, close: Bool = false) async throws -> String {
         func f(_ u: UInt64) -> String { Fmt.num(Decimal(u) / pow(Decimal(10), Int(decimals)), maxFraction: Int(decimals)) }
         let have = try await rpc.tokenBalance(owner: wallet.solana, mint: mint)
-        guard have >= units else { throw ExecutionError("\(f(have)) \(symbol) on Solana; the transfer needs \(f(units)).") }
+        guard have >= units else { throw ExecutionError("\(f(have)) \(symbol) on Solana, the transfer needs \(f(units)).") }
         let (blockhash, lastValid) = try await rpc.latestBlockhash()
         let unsigned = SolanaTransaction.unsigned(try SPL.transferMessage(payer: wallet.solana, to: owner, mint: mint, amount: units, decimals: decimals,
                                                                           blockhash: blockhash, program: program, close: close && units == have))
@@ -410,7 +410,7 @@ extension Executor {
             units = max(0, have - fee * Decimal(string: "1.1")!).rounded(0, .down)
         }
         guard units > 0 else { throw ExecutionError("No \(symbol) on \(net.name) to send.") }
-        guard units <= have else { throw ExecutionError("\(f(have)) \(symbol) on \(net.name); can't send \(f(units)).") }
+        guard units <= have else { throw ExecutionError("\(f(have)) \(symbol) on \(net.name), can't send \(f(units)).") }
         let hash = try await sendEVM(net.rpc, to: contract, data: try ERC20.transfer(to: recipient, units: units),
                                      note: "Send \(f(units)) \(symbol) to \(label)", recipients: [recipient],
                                      cap: SignerCap(asset: contract, units: units, payee: recipient, card: "\(f(units)) \(symbol) to \(label)"))

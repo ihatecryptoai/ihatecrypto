@@ -103,7 +103,7 @@ struct AutomationPortfolioCard: View {
                         Label("Top up gas", systemImage: "fuelpump.fill").font(.ui(11, .bold))
                     }
                     .buttonStyle(.bordered).controlSize(.small).pointerStyle(.link)
-                    .help("Puts the send to «\(w.label)» in the chat; nothing goes until you send it, then Confirm and \(Presence.name)")
+                    .help("Puts the send to «\(w.label)» in the chat. Nothing goes until you send it, then Confirm and \(Presence.name)")
                 }
                 .padding(.horizontal, 9).padding(.vertical, 7).frame(maxWidth: .infinity, alignment: .leading)
                 .background(RoundedRectangle(cornerRadius: 10).fill(Brand.jevInk.opacity(0.1)))

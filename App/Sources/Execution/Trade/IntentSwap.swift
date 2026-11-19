@@ -121,7 +121,7 @@ extension Executor {
         var tx = ""
         if from == "near" {
             guard symbol == "NEAR", let account = near else {
-                throw ExecutionError("From NEAR, ihatecrypto sends NEAR itself; its other tokens there can't be signed yet. Nothing was signed.")
+                throw ExecutionError("From NEAR, ihatecrypto sends NEAR itself. Its other tokens there can't be signed yet. Nothing was signed.")
             }
             let context = try await Near.txContext(account: account)
             let yocto = UInt128(units) ?? 0

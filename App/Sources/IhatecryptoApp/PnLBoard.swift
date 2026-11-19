@@ -144,7 +144,7 @@ extension Workspace {
     /// The report in the chat's language; the model gets the English facts either way.
     private func pnlReply(_ r: PnL.Report) -> String {
         let period = ["day": "24 ч", "week": "7 дней", "month": "30 дней", "all": "всё время"][r.period.rawValue] ?? r.period.title
-        var ru = ["P/L за \(period)\(r.coin.map { " по \(IntentParser.pretty($0))" } ?? ""): торговля \(signed(r.trading)) (реализовано после комиссий \(signed(r.realized)), фандинг \(signed(r.funding))), закрыто сделок \(r.closedTrades), в плюсе \(r.wins); открытые позиции сейчас \(signed(r.unrealized))."]
+        var ru = ["P/L за \(period)\(r.coin.map { " по \(IntentParser.pretty($0))" } ?? ""): торговля \(signed(r.trading)) (реализовано после комиссий \(signed(r.realized)), фандинг \(signed(r.funding))), закрыто сделок \(r.closedTrades), в плюсе \(r.wins), открытые позиции сейчас \(signed(r.unrealized))."]
         if let c = r.change, let since = r.changeSince {
             ru.append("Портфель: \(signed(c)) с \(Fmt.date(since)), без учёта \(signed(r.flows)) пополнений и выводов (сюда входят доход от лендинга и движение цен).")
         }

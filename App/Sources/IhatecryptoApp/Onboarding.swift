@@ -345,7 +345,7 @@ private struct ModelStep: View {
     // A model is required: without one the chat could only guess at words, and people took that for the product.
     var body: some View {
         OnboardingCard(mood: .tuning, title: "What does the chat think with?",
-                       subtitle: "The chat needs a model to understand you: one you already pay for, an API key, or a free one on this Mac. It reads your words, the plan and your balances, never your keys; a model on this Mac keeps them all here.",
+                       subtitle: "The chat needs a model to understand you: one you already pay for, an API key, or a free one on this Mac. It reads your words, the plan and your balances, never your keys. A model on this Mac keeps them all here.",
                        primary: "Continue", busy: ws.llmBusy, enabled: ws.hasModel, action: next) {
             VStack(spacing: 10) {
                 way("chatgpt", "ChatGPT subscription", "Plus or Pro: sign in once in the browser", logo: "llm-openai")
@@ -464,10 +464,10 @@ private struct NewWalletStep: View {
                        primary: test ? "Create a test wallet" : "Create a new wallet", busy: busy, enabled: SignerClient.isAvailable, action: create) {
             VStack(alignment: .leading, spacing: 14) {
                 FactRow(icon: "list.number", title: "12 recovery words",
-                        line: "Made from this Mac's random number generator. They are the only way back if the Mac is lost; you see them once, next.")
-                FactRow(icon: "cpu", title: "Sealed by the Secure Enclave", line: "The key never leaves the signer; nothing can read it back, ihatecrypto included.")
+                        line: "Made from this Mac's random number generator. They are the only way back if the Mac is lost. You see them once, next.")
+                FactRow(icon: "cpu", title: "Sealed by the Secure Enclave", line: "The key never leaves the signer, and nothing can read it back, ihatecrypto included.")
                 FactRow(icon: Presence.icon, title: test ? "Signs without asking" : Presence.touchID ? "Touch ID or your Mac password" : "Your Mac password",
-                        line: test ? "A test wallet: keep only a few dollars on it." : "Every signature asks first; one \(Presence.touchID ? "touch" : "password") covers one move.")
+                        line: test ? "A test wallet: keep only a few dollars on it." : "Every signature asks first, and one \(Presence.touchID ? "touch" : "password") covers one move.")
             }
             Tile {
                 VStack(alignment: .leading, spacing: 2) {
@@ -509,7 +509,7 @@ private struct WordsStep: View {
 
     var body: some View {
         OnboardingCard(mood: .waiting, title: "Your 12 recovery words",
-                       subtitle: "Write them on paper, in order. They are the only way back to this wallet if the Mac is lost or wiped; ihatecrypto won't show them again.",
+                       subtitle: "Write them on paper, in order. They are the only way back to this wallet if the Mac is lost or wiped, and ihatecrypto won't show them again.",
                        primary: "I wrote them down", action: { wipe(); next() }) {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 4), spacing: 10) {
                 ForEach(words.indices, id: \.self) { i in
@@ -752,7 +752,7 @@ private struct BringStep: View {
                         .font(.ui(12)).foregroundStyle(.secondary)
                 }
             case .ledger:
-                FactRow(icon: "cable.connector", title: "USB or Bluetooth", line: "Nano X, Stax and Flex work over Bluetooth; any Ledger over USB.")
+                FactRow(icon: "cable.connector", title: "USB or Bluetooth", line: "Nano X, Stax and Flex work over Bluetooth, any Ledger over USB.")
                 FactRow(icon: "lock.shield", title: "The keys stay on the device", line: "Every move shows on its screen and waits for its buttons.")
             case .address:
                 TextField("Solana address", text: $solana).textFieldStyle(.roundedBorder).font(.system(size: 13, design: .monospaced))
@@ -846,7 +846,7 @@ private struct FoundStep: View {
             }
             if let keyChain {
                 Text("What about the other networks?").font(.ui(14.5, .bold)).padding(.top, 4)
-                choice(.only, "Only \(keyChain) for now", "The other networks stay off; add a wallet for them any time from the wallet menu.")
+                choice(.only, "Only \(keyChain) for now", "The other networks stay off. Add a wallet for them any time from the wallet menu.")
                 choice(.phrase, "Use a recovery phrase instead", "A phrase opens every network at once. This key stays as a wallet you can remove.")
                 HStack(spacing: 10) {
                     Image(systemName: "sparkles").foregroundStyle(.secondary)
@@ -929,9 +929,9 @@ private struct LedgerStep: View {
                        subtitle: "The keys stay on the device: every move shows on its screen and waits for its buttons.",
                        primary: connected ? "Use this Ledger" : state == nil ? "Look for it" : "Try again", busy: state?.busy == true, action: act) {
             VStack(alignment: .leading, spacing: 12) {
-                FactRow(icon: "1.circle", title: "Plug it in, or turn its Bluetooth on", line: "USB for any Ledger; Bluetooth for Nano X, Stax and Flex.")
+                FactRow(icon: "1.circle", title: "Plug it in, or turn its Bluetooth on", line: "USB for any Ledger, Bluetooth for Nano X, Stax and Flex.")
                 FactRow(icon: "2.circle", title: "Unlock it with its PIN", line: "On the device itself: the PIN never touches this Mac.")
-                FactRow(icon: "3.circle", title: "Allow the Ethereum and Solana apps", line: "The Ledger asks for each; ihatecrypto reads the addresses from them.")
+                FactRow(icon: "3.circle", title: "Allow the Ethereum and Solana apps", line: "The Ledger asks for each, and ihatecrypto reads the addresses from them.")
             }
             if let state {
                 if let model = state.model { statusLine(model, ok: true) }
@@ -1022,12 +1022,12 @@ private struct TradingKeyStep: View {
         OnboardingCard(mood: ws.agentActive ? .done : ws.executing ? .thinking : .idle, title: "A trading key for Hyperliquid",
                        subtitle: noDeposit && !ws.agentActive
                            ? "Hyperliquid takes it once the account has had a deposit, so it waits until then. Until then every order asks for \(ws.ledgerActive ? "the Ledger's buttons" : Presence.name)."
-                           : "Because Hyperliquid is on. Without it every order asks for \(ws.ledgerActive ? "the Ledger's buttons" : Presence.name); with it, orders go straight through the rules.",
+                           : "Because Hyperliquid is on. Without it every order asks for \(ws.ledgerActive ? "the Ledger's buttons" : Presence.name). With it, orders go straight through the rules.",
                        primary: ready ? "Continue" : ws.ledgerActive ? "Approve on the Ledger" : "Approve with \(Presence.name)", icon: ready ? nil : Presence.icon, busy: ws.executing, action: { ready ? next() : approve() }) {
             VStack(alignment: .leading, spacing: 14) {
                 FactRow(icon: "arrow.left.arrow.right", title: "It opens and closes positions", line: "Orders, stops and takes, within the trade rules.")
                 FactRow(icon: "nosign", title: "It can't withdraw", line: "Hyperliquid itself refuses a withdrawal signed by it.")
-                FactRow(icon: "pause.circle", title: "Pause it any time", line: "Say «lock» in the chat; Settings › Wallet › Hyperliquid turns it back on.")
+                FactRow(icon: "pause.circle", title: "Pause it any time", line: "Say «lock» in the chat, and Settings › Wallet › Hyperliquid turns it back on.")
             }
             if ws.agentActive {
                 statusLine("The trading key is on.", ok: true)
@@ -1095,7 +1095,7 @@ private struct RulesStep: View {
                 }
                 Tile { rule("By the book: \(Fmt.num(p.defaultRiskPct))% risk, take at \(Fmt.num(p.defaultRewardRisk))R", "When you say «by the book» and name no amount") }
                 Tile { rule("Reward at least \(Fmt.num(p.minRewardRisk))× the risk", "A plan that pays less is stopped") }
-                Tile { rule("Stop by volatility: \(Fmt.num(p.atrStopMultiple))× the 4-hour ATR", "Leverage up to \(Fmt.num(p.maxLeverage))×; all open positions together: \(p.maxOpenRiskPct >= RiskPolicy.noLimit ? "no limit" : "at most \(Fmt.num(p.maxOpenRiskPct))%")") }
+                Tile { rule("Stop by volatility: \(Fmt.num(p.atrStopMultiple))× the 4-hour ATR", "Leverage up to \(Fmt.num(p.maxLeverage))×, all open positions together: \(p.maxOpenRiskPct >= RiskPolicy.noLimit ? "no limit" : "at most \(Fmt.num(p.maxOpenRiskPct))%")") }
                 Tile {
                     rule("Second check", "Another model reads every plan before you confirm it")
                     Toggle("Second check", isOn: $ws.jevScreening).labelsHidden().toggleStyle(AccentSwitch())

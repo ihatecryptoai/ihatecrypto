@@ -276,7 +276,7 @@ struct ReceiveBoard: View {
                    : o.units != nil ? "\(o.amount ?? 0) \(o.symbol) to this wallet on \(net.title) is filled in, you only approve."
                    : "\(o.symbol) to this wallet on \(net.title) is filled in, the wallet asks how much."))
         case .exchange:
-            ("Withdraw to this address on \(net.title)", solana ? "USDC, SOL or any Solana token (SPL). USDC is what ihatecrypto trades with; keep ≈ 0.02 SOL for fees."
+            ("Withdraw to this address on \(net.title)", solana ? "USDC, SOL or any Solana token (SPL). USDC is what ihatecrypto trades with. Keep ≈ 0.02 SOL for fees."
                 : "\(net.usdcSymbol)\(net.coin.map { ", \($0)" } ?? "") or any token on \(net.title). The same 0x address is this wallet on every EVM network ihatecrypto uses.")
         }
         return VStack(alignment: .leading, spacing: 10) {
@@ -363,7 +363,7 @@ struct ReceiveBoard: View {
             }
             arrived = "Landed on \(o.network.title): " + zip(up, amounts).map {
                 "\($1), \(Fmt.num($0.was, maxFraction: digits($0))) → \(Fmt.num($0.after, maxFraction: digits($0)))"
-            }.joined(separator: "; ")
+            }.joined(separator: " · ")
             await ws.refresh()
             return
         }

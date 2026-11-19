@@ -197,7 +197,7 @@ extension Executor {
                 seen = a.amount >= units && a.until >= now + 120
                 if !seen { try await Task.sleep(for: .seconds(1)) }
             }
-            guard seen else { throw ExecutionError("Permit2's approval went through but the network doesn't show it yet. Try again in a minute; nothing was swapped.") }
+            guard seen else { throw ExecutionError("Permit2's approval went through but the network doesn't show it yet. Try again in a minute, nothing was swapped.") }
         }
         return try await sendEVM(rpc, to: router, data: swap, note: note)
     }

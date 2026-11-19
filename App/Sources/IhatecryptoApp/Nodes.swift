@@ -146,7 +146,7 @@ struct NodesSection: View {
                                 icon: "server.rack", logo: net.logo,
                                 info: hosts[net] == nil
                                     ? "Free public nodes are shared by everyone: they limit how often anyone may ask, so at a busy moment a balance or a move can fail\(net == .solana ? ", and Solana's has no free backup" : ""). A node of your own (free at \(net.provider.name)) takes that away."
-                                    : "Your node is asked first; the \(net == .solana ? "public node takes" : "built-in nodes take") over when yours doesn't answer, refuses its key or lacks a call.") {
+                                    : "Your node is asked first, and the \(net == .solana ? "public node takes" : "built-in nodes take") over when yours doesn't answer, refuses its key or lacks a call.") {
                         HStack(spacing: 8) {
                             if hosts[net] != nil {
                                 Button("Remove") { NodeStore.save(nil, for: net); hosts[net] = nil }
@@ -180,8 +180,8 @@ struct NodeSheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Why").font(.ui(13, .semibold))
                 Text(net == .solana
-                     ? "Every balance and every move on Solana goes through a node. Solana's public node is free but shared by everyone: it limits how often you may ask and has no backup, so at a busy moment a balance doesn't load or a move fails half-way. A node of your own gives you your own limit; the public one stays behind it as a backup."
-                     : "Every balance and every move on \(net.title) goes through a node. The app's built-in nodes are free and shared by everyone: each limits how often you may ask, so at a busy moment a quote, a balance or a move can stall. A node of your own gives you your own limit; the built-in ones stay behind it as backups.")
+                     ? "Every balance and every move on Solana goes through a node. Solana's public node is free but shared by everyone: it limits how often you may ask and has no backup, so at a busy moment a balance doesn't load or a move fails half-way. A node of your own gives you your own limit, and the public one stays behind it as a backup."
+                     : "Every balance and every move on \(net.title) goes through a node. The app's built-in nodes are free and shared by everyone: each limits how often you may ask, so at a busy moment a quote, a balance or a move can stall. A node of your own gives you your own limit, and the built-in ones stay behind it as backups.")
                 Text("A node only reads the chain and passes on transactions already signed on this Mac: it never sees your keys and can't move money. It does see your addresses. Its address carries your key, so it's kept in this Mac's Keychain and shown only by its host.\(net == .ethereum ? " Ethereum's transactions still go out through MEV Blocker, out of the public mempool." : "")")
                     .foregroundStyle(.secondary)
             }

@@ -368,7 +368,7 @@ struct LockScreen: View {
                 .accessibilityHidden(true)
                 VStack(spacing: 8) {
                     Text(lock.codeOff ? "The code is off" : "ihatecrypto is locked").font(.ui(24, .semibold))
-                    Text(lock.codeOff ? "5 wrong tries. Only your Mac password opens ihatecrypto now; then make a new code in Settings › Wallet."
+                    Text(lock.codeOff ? "5 wrong tries. Only your Mac password opens ihatecrypto now. Then make a new code in Settings › Wallet."
                                       : "Balances, chat and history stay hidden until you unlock.")
                         .font(.ui(14.5)).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: 440)
                 }
@@ -573,7 +573,7 @@ struct PasscodeSettings: View {
 
     private var info: String {
         "6 digits, checked by the separate signer: five wrong in a row turn it off, and then only your Mac password opens the app. "
-            + (Presence.touchID ? "Touch ID opens it too; moves still sign with Touch ID."
+            + (Presence.touchID ? "Touch ID opens it too, and moves still sign with Touch ID."
                                 : "On this Mac it also signs moves instead of the Mac password. Adding an address or changing wallets still asks for the Mac password: a code seen by something on the Mac can't send money anywhere new.")
     }
 }

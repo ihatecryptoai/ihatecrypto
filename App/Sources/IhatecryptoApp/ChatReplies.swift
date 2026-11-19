@@ -331,8 +331,8 @@ struct Answers: View {
                             .font(.ui(11, .semibold)).labelStyle(.titleAndIcon)
                     }
                     .buttonStyle(.plain).foregroundStyle(.secondary).pointerStyle(.link)
-                    .help(live ? ws.say("Fold the cards; they stay pickable when opened", "Свернуть варианты; раскрытые снова можно выбрать",
-                                        "Plegar las opciones; abiertas se pueden elegir")
+                    .help(live ? ws.say("Fold the cards, they stay pickable when opened", "Свернуть варианты, раскрытые снова можно выбрать",
+                                        "Plegar las opciones, las abiertas se pueden elegir")
                           : ws.say("Offered earlier: a newer message or 30 minutes have passed, so their numbers may be old",
                                    "Предлагались раньше: был новый вопрос или прошло 30 минут, цифры в них могли устареть",
                                    "Ofrecidas antes: llegó un mensaje nuevo o pasaron 30 minutos, sus cifras pueden ser viejas"))

@@ -815,7 +815,7 @@ struct InTransit: View {
                     .accessibilityLabel("In transit: \(Self.what(e.note))")
                     if open.contains(e.id) { TransitDetails(entry: e) }
                 }
-                .help("Signed at \(Fmt.date(e.at)); it shows here until the bridge says it landed or went back. Click for details.")
+                .help("Signed at \(Fmt.date(e.at)). It shows here until the bridge says it landed or went back. Click for details.")
             }
         }
         .padding(.horizontal, 11).padding(.vertical, 9)

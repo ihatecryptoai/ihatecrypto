@@ -20,7 +20,7 @@ struct AgentKeySection: View {
         SettingsSection(icon: "person.badge.key", title: "Agent wallet key", line: "An agent wallet on NEAR Intents: tasks spend within rules you sign.") {
             SettingsGroup {
                 SettingsRow(set ? "Agent API: your partner key" : "Agent API: no key", icon: "person.badge.key", logo: "near",
-                            info: "NEAR Intents keeps an agent wallet under a policy your NEAR key signs — what it may do, how much a day, to which addresses — and refuses anything else. The partner key only lets this app talk to that service; it can't move money.") {
+                            info: "NEAR Intents keeps an agent wallet under a policy your NEAR key signs — what it may do, how much a day, to which addresses — and refuses anything else. The partner key only lets this app talk to that service, it can't move money.") {
                     HStack(spacing: 8) {
                         if set { Button("Remove") { NodeStore.agentKey = nil; set = false } }
                         Button(set ? "Change…" : "Add your key…") { adding = true }
@@ -146,7 +146,7 @@ extension Workspace {
             let signed = try await XPCTradeSigner().signAgentDelegate(payload: g.payload, nonce: context.nonce, maxBlockHeight: context.maxBlockHeight, policy: policy)
             return Data(#"{"standard":"nep366","payload":"#.utf8) + g.payload
                 + AgentAPI.json(["signed_delegate": signed.base64EncodedString()]).dropFirst().prefixingComma()
-        default: throw ExecutionError("The Agent API asked for a «\(g.standard)» signature; this wallet signs NEAR's.")
+        default: throw ExecutionError("The Agent API asked for a «\(g.standard)» signature, and this wallet signs NEAR's.")
         }
     }
 
@@ -207,7 +207,7 @@ extension Workspace {
                 throw ExecutionError("There's already an agent wallet (\(a.agentID.prefix(8))…) with $\(Fmt.num(a.dailyUSD)) a day.")
             }
             try await agentGrant()
-            return "Agent wallet \(a.agentID.prefix(8))… was already made; this Mac now has its grant: at most $\(Fmt.num(a.dailyUSD)) a day, within your rules."
+            return "Agent wallet \(a.agentID.prefix(8))… was already made. This Mac now has its grant: at most $\(Fmt.num(a.dailyUSD)) a day, within your rules."
         }
         let s = try await agentOwnerIntent(["type": "agent_create", "name": "ihatecrypto", "owner": ["type": "near", "account_id": owner.account, "public_key": owner.publicKey],
                                             "policy": agentPolicy(dailyUSD: dailyUSD, owner: owner.account)], owner: owner)
@@ -244,7 +244,7 @@ extension Workspace {
     func agentFund(_ usdc: Decimal) async throws -> String {
         try NodeStore.agentAPIReady()
         let (a, _) = try await ownAgent()
-        guard let account = a.account else { throw ExecutionError("The agent wallet's own account isn't known yet; try again in a minute.") }
+        guard let account = a.account else { throw ExecutionError("The agent wallet's own account isn't known yet, try again in a minute.") }
         guard let wallet = previewWallet else { throw ExecutionError("No wallet.") }
         let units = Self.agentUnits(usdc)
         let data = try await AgentAPI.call("POST", "/v1/agents/\(a.agentID)/deposit", body: AgentAPI.json(["origin_asset": Self.agentUSDC.solana, "amount": "\(units)"]),
@@ -321,7 +321,7 @@ extension Workspace {
         }
         if entry.network == .solana { return (entry.name, entry.label, "sol", entry.address) }
         if entry.network.rawValue == "base", AddressCheck.isEVM(entry.address) { return (entry.name, entry.label, "base", entry.address.lowercased()) }
-        throw ExecutionError("The agent wallet pays a saved Solana or Base address; “\(entry.name)” is on \(entry.network.title).")
+        throw ExecutionError("The agent wallet pays a saved Solana or Base address, but “\(entry.name)” is on \(entry.network.title).")
     }
 
     func agentFreeze(_ on: Bool) async throws -> String {

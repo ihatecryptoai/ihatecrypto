@@ -24,7 +24,7 @@ enum SignerSelfTest {
             let status = try await signer.send(.status)
             check(status.ok, "signer responds")
             if status.hasWallet == true, status.solanaAddress != PublicTestWallet.solana {
-                print("✗ secure storage holds another wallet; the self-test leaves it alone")
+                print("✗ secure storage holds another wallet, so the self-test leaves it alone")
                 return false
             }
 
@@ -61,7 +61,7 @@ enum SignerSelfTest {
             let refused = try await signer.send(.signSolana(wire: toScam, accounts: keys, recipients: [], tokenOwners: [:]))
             check(!refused.ok && refused.signedWire == nil && !refused.problems.isEmpty, "transfer to a foreign address not signed: \(refused.problems.first ?? "")")
             let approved = try await signer.send(.signSolana(wire: toScam, accounts: keys, recipients: [scam], tokenOwners: [:]))
-            check(approved.ok && verifies(approved.signedWire, owner: owner), "transfer to an approved address signed; the signature verifies with the wallet key")
+            check(approved.ok && verifies(approved.signedWire, owner: owner), "transfer to an approved address signed, and the signature verifies with the wallet key")
 
             // USDC to a stranger's token account that the app claims is ours: the signer re-derives and refuses.
             let usdc = SolanaMint.usdc

@@ -159,7 +159,7 @@ public enum Safe {
         switch EVMCall.decode(e.data) {
         case .plain where e.data.isEmpty: return nil
         case .transfer where e.value.allSatisfy({ $0 == 0 }): return nil
-        default: return "A multisig move ihatecrypto signs is a plain payment of a coin or a token; this one calls the contract \(e.to)."
+        default: return "A multisig move ihatecrypto signs is a plain payment of a coin or a token. This one calls the contract \(e.to)."
         }
     }
 
@@ -186,7 +186,7 @@ public enum Safe {
         switch call {
         case .plain where m.data.isEmpty: break
         case .transfer where m.value == 0: break
-        default: return "A multisig move ihatecrypto signs is a plain payment of a coin or a token; this one calls the contract \(m.to)."
+        default: return "A multisig move ihatecrypto signs is a plain payment of a coin or a token. This one calls the contract \(m.to)."
         }
         for payee in call.payees(to: m.to, value: m.value, chainId: m.chainId) where !approved.contains(payee.lowercased()) {
             return "Money from the multisig goes to an unapproved address \(payee)."

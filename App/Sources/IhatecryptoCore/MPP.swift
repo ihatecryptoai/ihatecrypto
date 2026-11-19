@@ -145,10 +145,10 @@ public enum MPP {
         }
         let details = request["methodDetails"] as? [String: Any] ?? [:]
         guard let amount = (request["amount"] as? String).flatMap({ UInt64($0) }), amount > 0 else {
-            return .failure(Refusal("The service asks for a zero-amount proof or an amount that can't be read; ihatecrypto only pays real charges."))
+            return .failure(Refusal("The service asks for a zero-amount proof or an amount that can't be read, but ihatecrypto only pays real charges."))
         }
         guard (request["currency"] as? String)?.lowercased() == usdc else {
-            return .failure(Refusal("The service charges in \(request["currency"] as? String ?? "an unknown token"); ihatecrypto pays in USDC on Tempo."))
+            return .failure(Refusal("The service charges in \(request["currency"] as? String ?? "an unknown token"), but ihatecrypto pays in USDC on Tempo."))
         }
         if let chain = (details["chainId"] as? NSNumber)?.uint64Value, chain != chainId {
             return .failure(Refusal("The service wants payment on network \(chain), not Tempo mainnet."))
@@ -157,13 +157,13 @@ public enum MPP {
             return .failure(Refusal("The service's payee isn't an address."))
         }
         if let splits = details["splits"] as? [Any], !splits.isEmpty {
-            return .failure(Refusal("The service splits the payment between several payees; ihatecrypto pays one."))
+            return .failure(Refusal("The service splits the payment between several payees, but ihatecrypto pays one."))
         }
         if let modes = details["supportedModes"] as? [String], !modes.contains("push") {
-            return .failure(Refusal("The service takes only a transaction it sends itself (pull mode); ihatecrypto sends its own and proves it with the hash."))
+            return .failure(Refusal("The service takes only a transaction it sends itself (pull mode), but ihatecrypto sends its own and proves it with the hash."))
         }
         if details["feePayer"] as? Bool == true {
-            return .failure(Refusal("The service pays the fee itself (sponsored mode), which needs a transaction it sends; ihatecrypto sends its own."))
+            return .failure(Refusal("The service pays the fee itself (sponsored mode), which needs a transaction it sends, but ihatecrypto sends its own."))
         }
         var memo: Data?
         if let m = details["memo"] as? String {
@@ -173,7 +173,7 @@ public enum MPP {
             memo = d
         }
         let expires = p["expires"].flatMap(date)
-        if let expires, expires <= now { return .failure(Refusal("The service's price quote has expired; ask again.")) }
+        if let expires, expires <= now { return .failure(Refusal("The service's price quote has expired. Ask again.")) }
         return .success(Challenge(params: p, amount: amount, payee: payee, memo: memo, expires: expires))
     }
 
@@ -514,7 +514,7 @@ public enum MPP {
             let price: String = if let a = (pay?["amount"] as? String).flatMap({ Decimal(string: $0) }), a > 0 {
                 "$" + Fmt.num(a / 1_000_000, maxFraction: 6)
             } else if let hint = pay?["amountHint"] as? String {
-                "priced by use (\(hint)); the 402 names the most it charges"
+                "priced by use (\(hint)), the 402 names the most it charges"
             } else if pay?["intent"] as? String == "session" { "per use (session: ihatecrypto can't pay these yet)" } else if pay == nil { "free" } else { "price in its 402 answer" }
             return "  \(e["method"] as? String ?? "GET") \(base)\(e["path"] as? String ?? "") — \(e["description"] as? String ?? ""), \(price)"
         }

@@ -98,8 +98,8 @@ extension Executor {
         guard q.arrives <= units, units - q.arrives <= units / 200 else {
             throw ExecutionError("The USDT0 bridge would land \(show(q.arrives)) of \(show(units)) USDT. Nothing was signed.")
         }
-        report("USDT0 on LayerZero: \(show(units)) USDT from \(from.name) → \(show(q.arrives)) on \(to.name), its message fee \(Self.cost(q.feeUSD)) in \(from.gasCoin); "
-               + "it lands in \(USDT0.wait(a.minutes)).")
+        report("USDT0 on LayerZero: \(show(units)) USDT from \(from.name) → \(show(q.arrives)) on \(to.name), its message fee \(Self.cost(q.feeUSD)) in \(from.gasCoin). "
+               + "It lands in \(USDT0.wait(a.minutes)).")
         // The fee is coins sent with the call, which a send never tops up by itself: gas comes over first when it's short.
         if try await rpc.balance(me) < q.fee + from.gasFloor {
             report("Not enough \(from.gasCoin) on \(from.name) for LayerZero's fee and the gas: bringing some first.")

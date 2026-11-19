@@ -384,7 +384,7 @@ public enum Plan {
                 + (i.twapRandomize == true ? ", sizes randomized ±20%." : ", equal sizes.") }
                 ?? (i.entryPx == nil
                 ? "\(Fmt.num(s.size, maxFraction: m.szDecimals)) \(m.name) at ≈ \(Fmt.price(s.entry)) (mark)."
-                : "Limit: \(Fmt.num(s.size, maxFraction: m.szDecimals)) \(m.name) at \(Fmt.price(s.entry)), now \(Fmt.price(m.markPx)). Waiting; stop and take-profit start after entry."),
+                : "Limit: \(Fmt.num(s.size, maxFraction: m.szDecimals)) \(m.name) at \(Fmt.price(s.entry)), now \(Fmt.price(m.markPx)). Waiting. Stop and take-profit start after entry."),
             "Notional \(Fmt.usd(s.notional)), margin \(Fmt.usd(s.margin)) at \(Fmt.num(i.leverage ?? 1))× leverage\(i.leverage == nil ? " (default)" : "").",
             "Liquidation ≈ \(Fmt.price(s.liquidationPrice))\(i.twapMinutes == nil ? "" : " if its parts fill 3% worse"), isolated margin.",
             i.twapMinutes == nil ? "Fees per side: \(fees)."
@@ -438,7 +438,7 @@ public enum Plan {
             lines.append("If the stop or take fires while the TWAP still buys, ihatecrypto stops it and closes what it bought after. "
                 + "The Mac stays awake for that while the TWAP runs. A closed lid, a quit app or a locked trading key leave it buying unwatched.")
         }
-        lines.append("Triggers on mark price; a market exit may fill worse.")
+        lines.append("Triggers on mark price. A market exit may fill worse.")
         return Block(id: "protection", label: label, title: "Stop & take-profit", lines: lines, status: e.problem == nil ? .ready : .blocked)
     }
 }

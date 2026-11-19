@@ -430,7 +430,7 @@ public actor Executor {
         if let o = opening {
             let send = Decimal(o.units) / 1_000_000
             steps.append("NEAR Intents opens your Hyperliquid account: \(Fmt.num(send)) USDC from Solana → ≈ \(Fmt.num(o.arriving)) USDC on Hyperliquid, "
-                         + "fee \(Fmt.usd(send - o.arriving)), no opening fee. Usually 2–4 min; the trade waits for it and re-checks the price.")
+                         + "fee \(Fmt.usd(send - o.arriving)), no opening fee. Usually 2–4 min, the trade waits for it and re-checks the price.")
             changes.append("Solana USDC: \(Fmt.num(solanaUSDC)) → \(Fmt.num(solanaUSDC - send)) (−\(Fmt.num(send))).")
         }
         let arriving = bridge?.arriving ?? fund?.quote.amountOut ?? opening?.arriving ?? 0
@@ -465,7 +465,7 @@ public actor Executor {
                 ? "Stop \(Fmt.pct(intent.stopPct ?? 0)) above the entry price, on the exchange: it only closes the hedge before liquidation. No take-profit."
                 : "Stop \(Fmt.pct(intent.stopPct ?? 0))\(intent.takePct.map { " and take-profit \(Fmt.pct($0))" } ?? "") from the entry price (\(intent.side == .long ? "stop below, take above" : "stop above, take below")), on the exchange.")
         }
-        if intent.partialTake == true, intent.entryPx == nil { steps.append("Partial take-profit: half the position at 1R, as a separate order on the exchange; then the stop moves to breakeven.") }
+        if intent.partialTake == true, intent.entryPx == nil { steps.append("Partial take-profit: half the position at 1R, as a separate order on the exchange, then the stop moves to breakeven.") }
         if let trail = intent.trailingPct {
             steps.append(intent.entryPx == nil
                 ? "Trailing stop \(Fmt.pct(trail)) on the exchange after the entry, reduce-only: Hyperliquid moves it behind the best price, with ihatecrypto closed too."
@@ -473,7 +473,7 @@ public actor Executor {
         }
         changes.append("Hyperliquid, free: \(Fmt.usd(hl.withdrawable)) → ≈ \(Fmt.usd(hl.withdrawable + arriving - sizing.margin - sizing.feesUSD / 2)) (margin \(Fmt.usd(sizing.margin)) goes into the position).")
         changes.append(intent.isHedge
-            ? "Position: short \(Fmt.num(sizing.size, maxFraction: market.szDecimals)) \(market.name), a hedge of the \(market.name) the wallet holds; net of them it costs ≈ \(Fmt.usd(sizing.feesUSD)) in fees."
+            ? "Position: short \(Fmt.num(sizing.size, maxFraction: market.szDecimals)) \(market.name), a hedge of the \(market.name) the wallet holds. Net of them it costs ≈ \(Fmt.usd(sizing.feesUSD)) in fees."
             : "Position: \(side.lowercased()) \(Fmt.num(sizing.size, maxFraction: market.szDecimals)) \(market.name), at the stop ≈ −\(Fmt.usd(sizing.lossAtStopUSD))\(sizing.profitAtTakeUSD.map { ", at the take ≈ +\(Fmt.usd($0))" } ?? "").")
         var p = Prepared(intent: intent, market: market, sizing: sizing, leverage: leverage, bridge: bridge,
                          changes: changes, steps: steps, preparedAt: Date())
@@ -494,11 +494,11 @@ public actor Executor {
         case .arrive: try await Bridge.oneClickQuote(amount).amountIn
         }
         guard send <= solanaUSDC else {
-            throw ExecutionError("Solana has \(Fmt.num(solanaUSDC)) USDC; opening through NEAR Intents needs \(Fmt.num(send)). Nothing was signed.")
+            throw ExecutionError("Solana has \(Fmt.num(solanaUSDC)) USDC, opening through NEAR Intents needs \(Fmt.num(send)). Nothing was signed.")
         }
         let units = NSDecimalNumber(decimal: (send * 1_000_000).rounded(0, .up)).uint64Value
         guard let q = await oneClickQuote(from: nil, to: "hyperliquid", units: units), let out = Decimal(string: q.amountOutFormatted), out > 0 else {
-            throw ExecutionError("NEAR Intents didn't quote Solana → Hyperliquid just now. Nothing was signed; Relay can open it instead.")
+            throw ExecutionError("NEAR Intents didn't quote Solana → Hyperliquid just now. Nothing was signed, Relay can open it instead.")
         }
         return (units, out)
     }
@@ -521,7 +521,7 @@ public actor Executor {
             // Minutes have passed: the entry goes in only at the price confirmed.
             market = try await Hyperliquid.markets()[p.market.name] ?? market
             guard abs(market.markPx - p.market.markPx) / p.market.markPx <= Self.slippage else {
-                throw ExecutionError("\(market.name) moved more than 1% while the USDC travelled. No trade; the money is on your Hyperliquid balance.")
+                throw ExecutionError("\(market.name) moved more than 1% while the USDC travelled. No trade, the money is on your Hyperliquid balance.")
             }
         }
         if let f = p.fundFrom {
@@ -572,7 +572,7 @@ public actor Executor {
             }
         }
         guard case .filled(let size, let avgPx) = entry else {
-            throw ExecutionError("The entry didn't fill (\(entry)). No position; the money is on your Hyperliquid balance.")
+            throw ExecutionError("The entry didn't fill (\(entry)). No position, the money is on your Hyperliquid balance.")
         }
         report("\(long ? "Long" : "Short") \(Fmt.num(size, maxFraction: market.szDecimals)) \(market.name) at \(Fmt.price(avgPx)).")
 
@@ -781,9 +781,9 @@ public actor Executor {
     /// The half at 1R right after an entry filled: a failure is said, and the position keeps its stop and take.
     private func partialTakeAfterEntry(_ market: Market, long: Bool, size: Decimal, entry: Decimal, stop: Decimal) async -> Decimal? {
         do { return try await placePartialTake(market: market, long: long, size: size, entry: entry, stop: stop) } catch is NoReply {
-            report("Partial take-profit: the exchange's reply didn't come, so it may or may not be on. The stop and full take-profit are in place; look for a take at 1R among Hyperliquid's open orders.")
+            report("Partial take-profit: the exchange's reply didn't come, so it may or may not be on. The stop and full take-profit are in place, look for a take at 1R among Hyperliquid's open orders.")
         } catch {
-            report("Partial take-profit didn't go through (\(error.localizedDescription)); the stop and full take-profit are still in place.")
+            report("Partial take-profit didn't go through (\(error.localizedDescription)), the stop and full take-profit are still in place.")
         }
         return nil
     }
@@ -897,7 +897,7 @@ public actor Executor {
         if let why = unconfirmed {
             opened = try await protectFilledLimit(market, long: long, stop: stop, take: take, why: why)
         } else {
-            report("The limit filled at once: \(Fmt.num(filled.size, maxFraction: market.szDecimals)) \(market.name) at \(Fmt.price(filled.avgPx)); stop and take-profit are on the exchange.")
+            report("The limit filled at once: \(Fmt.num(filled.size, maxFraction: market.szDecimals)) \(market.name) at \(Fmt.price(filled.avgPx)), stop and take-profit are on the exchange.")
             opened = Opened(asset: market.name, size: filled.size, entry: filled.avgPx, stop: stop, take: take)
         }
         // Filled in part, its stop turned down and its entry not cancelled (the cancel failed, or the book never listed
@@ -955,7 +955,7 @@ public actor Executor {
         guard let position = try await HyperliquidAccount.positions(wallet.evm).first(where: { $0.coin == asset && $0.size != 0 }) else {
             let rest = orders.filter { !entries.contains($0) }
             if !rest.isEmpty { _ = try await post(HLAction.cancel(rest.map { (market.index, $0.oid) }), label: "cancel orders") }
-            let line = orders.isEmpty ? "No open \(asset) position." : "\(asset) orders cancelled (\(orders.count)); there was no position."
+            let line = orders.isEmpty ? "No open \(asset) position." : "\(asset) orders cancelled (\(orders.count)), there was no position."
             report(line)
             return line
         }
@@ -983,7 +983,7 @@ public actor Executor {
                 "It has no stop on the exchange."
             }
             let what = if let open, abs(open.size) < abs(position.size) {
-                "\(num(abs(position.size) - abs(open.size))) of \(num(abs(position.size))) \(asset) closed; \(num(abs(open.size))) is still open."
+                "\(num(abs(position.size) - abs(open.size))) of \(num(abs(position.size))) \(asset) closed. \(num(abs(open.size))) is still open."
             } else if open != nil {
                 "The \(asset) position is still open."
             } else {
@@ -992,7 +992,7 @@ public actor Executor {
             throw ExecutionError("The close didn't finish (\(result)). \(what) \(kept)")
         }
         var line = if case .filled(let size, let avgPx) = result {
-            "\(asset) position closed: \(num(size)) at \(Fmt.price(avgPx)); PnL before the close \(Fmt.usd(position.unrealizedPnl))."
+            "\(asset) position closed: \(num(size)) at \(Fmt.price(avgPx)), PnL before the close \(Fmt.usd(position.unrealizedPnl))."
         } else {
             "\(asset) position is closed (the close order: \(result)): its stop or take-profit may have filled first."
         }
@@ -1072,7 +1072,7 @@ public actor Executor {
         }
         if let twapProblem { report(twapProblem) }
         guard !entries.isEmpty else {
-            let line = "No \(asset) limit is waiting on the book; nothing was cancelled."
+            let line = "No \(asset) limit is waiting on the book, nothing was cancelled."
             report(line)
             return line
         }
@@ -1296,7 +1296,7 @@ public actor Executor {
             let step = 1 / pow(Decimal(10), szDecimals)
             throw ExecutionError("Closing \(Fmt.pct(fraction * 100)) of \(Fmt.num(abs(position), maxFraction: szDecimals)) \(asset) is "
                 + "\(Fmt.num(wanted, maxFraction: max(6, szDecimals + 3))) \(asset), less than the smallest step, \(Fmt.num(step, maxFraction: szDecimals)) \(asset). "
-                + "Nothing was closed; the stop and take-profit stay. Close a bigger share, or type «close» for the whole position.")
+                + "Nothing was closed, the stop and take-profit stay. Close a bigger share, or type «close» for the whole position.")
         }
         return size
     }
@@ -1485,7 +1485,7 @@ public actor Executor {
         try Self.checkLoss(spend - worth - (topupGasUSD ?? 0) - opening, paid: spend,
                            cap: min(max(worth * Decimal(string: "0.03")!, Decimal(string: "0.15")!), 1), what: swap ? "Relay's swap" : "Relay")
         let have = try await rpc.tokenBalance(owner: wallet.solana, mint: usdcMint)
-        guard have >= spendUnits else { throw ExecutionError("\(Fmt.num(Decimal(have) / 1_000_000)) USDC on Solana; the bridge needs \(Fmt.num(spend)).") }
+        guard have >= spendUnits else { throw ExecutionError("\(Fmt.num(Decimal(have) / 1_000_000)) USDC on Solana, the bridge needs \(Fmt.num(spend)).") }
 
         let (blockhash, lastValid) = try await rpc.latestBlockhash()
         let unsigned = SolanaTransaction.unsigned(try SolanaTransaction.compileMessage(quote.solanaInstructions, payer: wallet.solana, blockhash: blockhash))
@@ -1547,7 +1547,7 @@ public actor Executor {
         case .expired:
             try journal.append(.init(chain: "solana", id: signature, kind: .expired))
             try journal.append(.init(chain: "relay", id: b.requestId, kind: .expired))
-            throw ExecutionError("The bridge transaction didn't make it into a block. The money stayed on Solana; you can retry.")
+            throw ExecutionError("The bridge transaction didn't make it into a block. The money stayed on Solana, you can retry.")
         }
         while Date().timeIntervalSince(started) < 180 {
             let status = try await Relay.status(requestId: b.requestId).status
@@ -1572,7 +1572,7 @@ public actor Executor {
             }
             try await Task.sleep(for: .seconds(1))
         }
-        throw ExecutionError("Relay didn't credit the USDC within 4 minutes. Order \(b.requestId) is in the journal; the trade wasn't opened.")
+        throw ExecutionError("Relay didn't credit the USDC within 4 minutes. Order \(b.requestId) is in the journal, the trade wasn't opened.")
     }
 }
 

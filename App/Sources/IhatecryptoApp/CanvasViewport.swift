@@ -468,6 +468,6 @@ extension ExitRules {
             out.append(movedToBreakeven ? "Stop is already at breakeven (\(Fmt.price(entry)))." : "After the first half, moves the stop to breakeven (\(Fmt.price(entry))).")
         }
         if let t = trailingPct { out.append("Trailing \(Fmt.pct(t)): the stop follows the best price, now \(Fmt.price(peak)).") }
-        return out.isEmpty ? ["Stop and take-profit sit on the exchange; ihatecrypto doesn't move anything."] : out
+        return out.isEmpty ? ["Stop and take-profit sit on the exchange. ihatecrypto doesn't move anything."] : out
     }
 }

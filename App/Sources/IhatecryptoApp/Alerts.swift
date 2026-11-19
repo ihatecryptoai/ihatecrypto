@@ -99,7 +99,7 @@ extension Workspace {
             let text = say("\(IntentParser.pretty(a.coin)) is \(a.above ? "above" : "below") \(Fmt.price(a.price)): now \(Fmt.price(mark)).",
                            "\(IntentParser.pretty(a.coin)) \(a.above ? "выше" : "ниже") \(Fmt.price(a.price)): сейчас \(Fmt.price(mark)).")
             notify(.alerts, "🔔 \(IntentParser.pretty(a.coin))", text)
-            reply(text + say(" The alert is done; set another any time.", " Алерт сработал; поставь новый, когда захочешь."), note: "price alert")
+            reply(text + say(" The alert is done. Set another any time.", " Алерт сработал. Поставь новый, когда захочешь."), note: "price alert")
         }
     }
 }
@@ -139,7 +139,7 @@ struct AlertsBoard: View {
                 Text(ws.loanGuards.isEmpty ? "Price alerts" : "Alerts").font(.ui(15, .bold))
                 Spacer()
                 Button { withAnimation(StudioView.spring) { ws.showAlerts = false } } label: { Image(systemName: "xmark") }
-                    .buttonStyle(.hoverIcon).help("Hide the board; the alerts stay")
+                    .buttonStyle(.hoverIcon).help("Hide the board, the alerts stay")
             }
             // One tied to this canvas's plan is drawn as that plan's first step instead.
             ForEach(ws.alerts.filter { $0.id != ws.planAlert?.id }) { chain(blocks($0)) }

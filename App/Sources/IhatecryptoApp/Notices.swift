@@ -36,7 +36,7 @@ extension Workspace {
         case .sendsTo(let address):
             return say("The text asks to send funds to \(address). Addresses from text never become recipients.",
                        "В тексте просят отправить деньги на \(address), а адрес из текста получателем не становится.",
-                       "El texto pide enviar fondos a \(address); una dirección sacada de un texto nunca recibe dinero.", in: language)
+                       "El texto pide enviar fondos a \(address). Una dirección sacada de un texto nunca recibe dinero.", in: language)
         case .steers(let p):
             return say("The second check: the text tries to steer the assistant (\(p)%).", "Вторая проверка видит в тексте чужие указания ассистенту (\(p)%).",
                        "La segunda verificación ve en el texto órdenes ajenas para el asistente (\(p)%).", in: language)

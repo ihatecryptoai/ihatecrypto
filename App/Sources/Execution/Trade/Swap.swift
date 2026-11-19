@@ -224,7 +224,7 @@ extension Executor {
 
     /// What the refusal says when the picked way has no quote: the other one is still there to choose.
     private static func unquoted(_ prefer: String?, _ what: String) -> String? {
-        prefer.map { "\($0 == "relay" ? "Relay's swap" : "Relay's bridge + an exchange") doesn't quote \(what) right now. Nothing was signed; pick «The best one» on the route's step to take the other way." }
+        prefer.map { "\($0 == "relay" ? "Relay's swap" : "Relay's bridge + an exchange") doesn't quote \(what) right now. Nothing was signed. Pick «The best one» on the route's step to take the other way." }
     }
 
     /// Both ways of a buy (`usdc`) or a sale (`sell`, nil = all) quoted now for the route's card, the one that leaves
@@ -278,7 +278,7 @@ extension Executor {
             }
         }
         guard let shown, plain(shown) != plain(taken) else { return }
-        throw ExecutionError("The card showed \(name(shown)), but \(name(taken)) leaves more now. Nothing was signed; Refresh the card (or ask again) to see it.")
+        throw ExecutionError("The card showed \(name(shown)), but \(name(taken)) leaves more now. Nothing was signed. Refresh the card (or ask again) to see it.")
     }
 
     /// Buys a token on an EVM network for `usdc`: with the USDC already there when it holds enough (or `from` names it),
@@ -323,7 +323,7 @@ extension Executor {
         try Self.holdsShownWay(Self.wayKey(way), shown: shown)
         let plan = way.name == "bridge" ? bridged : nil
         if let plan { try await holdsPairImpact(net, plan.pair) }
-        report("\(Fmt.num(usdc)) USDC → \(token.symbol) on \(net.name). " + ways.map(\.line).joined(separator: "; ") + ". Taking \(plan.map { "the bridge and \($0.pair.title)" } ?? "Relay's swap")\(prefer == nil ? "" : ", as picked").")
+        report("\(Fmt.num(usdc)) USDC → \(token.symbol) on \(net.name). " + ways.map(\.line).joined(separator: ". ") + ". Taking \(plan.map { "the bridge and \($0.pair.title)" } ?? "Relay's swap")\(prefer == nil ? "" : ", as picked").")
         if let plan {
             // The USDC over the bridge (gas rides along when there's none), then the same exchange there, quoted again
             // with the money in place (buyThere): the price may have moved while the bridge ran.
@@ -363,8 +363,8 @@ extension Executor {
         if let best { return (best, src) }
         guard from != nil else { return nil }
         throw ExecutionError(there < units
-            ? "\(Fmt.num(Decimal(there) / 1_000_000)) USDC on \((src ?? net).name); the buy needs \(want). Nothing was signed."
-            : "No exchange on \(net.name) quotes \(token.symbol) for USDC now; "
+            ? "\(Fmt.num(Decimal(there) / 1_000_000)) USDC on \((src ?? net).name). The buy needs \(want). Nothing was signed."
+            : "No exchange on \(net.name) quotes \(token.symbol) for USDC now. "
                 + "“buy \(token.symbol) on \(net.key) for \(want) USDC from solana” takes Relay's swap. Nothing was signed.")
     }
 
@@ -380,11 +380,11 @@ extension Executor {
         // card would run the whole buy again, bridge and all.
         let pair: PairSwap?
         do { pair = units > 0 ? try await bestPair(net, uni, Self.usdcToken(net), token, units: net.raw(units), uniswap: allowedWays(net).uniswap, only: only) : nil }
-        catch let stop as CostlyMove { throw ExecutionError("\(stop.localizedDescription.replacingOccurrences(of: " Nothing was signed.", with: "")) The USDC stays on \(net.name); nothing was swapped.") }
+        catch let stop as CostlyMove { throw ExecutionError("\(stop.localizedDescription.replacingOccurrences(of: " Nothing was signed.", with: "")) The USDC stays on \(net.name). Nothing was swapped.") }
         guard let best = pair else {
-            throw ExecutionError("No exchange on \(net.name) quotes \(token.symbol) now; the USDC stays there. Nothing was swapped.")
+            throw ExecutionError("No exchange on \(net.name) quotes \(token.symbol) now. The USDC stays there. Nothing was swapped.")
         }
-        try await holdsPairImpact(net, best, signed: "The USDC stays on \(net.name); nothing was swapped.")
+        try await holdsPairImpact(net, best, signed: "The USDC stays on \(net.name). Nothing was swapped.")
         report("\(usdc) USDC on \(net.name) → \(token.symbol) on \(best.title): ≈ \(amount(best.out))\(best.impactText).")
         // Gas only: the USDC is there.
         try await ensureEVM(net, usdc: units)
@@ -456,8 +456,8 @@ extension Executor {
         func tokens(_ raw: Decimal) -> String { "\(Fmt.num(raw / scale, maxFraction: 6)) \(token.symbol)" }
         if keep {
             guard let best = try await bestPair(net, uni, token, Self.usdcToken(net), units: units, uniswap: allowedWays(net).uniswap) else {
-                throw ExecutionError("No exchange on \(net.name) quotes \(token.symbol) for USDC now; "
-                                     + "without «keep», Relay's swap sells it for USDC on Solana. Nothing was signed.")
+                throw ExecutionError("No exchange on \(net.name) quotes \(token.symbol) for USDC now. "
+                                     + "Without «keep», Relay's swap sells it for USDC on Solana. Nothing was signed.")
             }
             try Self.holdsShownWay("here:" + best.title, shown: shown)
             try await holdsPairImpact(net, best)
@@ -479,14 +479,14 @@ extension Executor {
         if plan == nil, await relayWorthIn(net, token, units: units, relayUSD: way.inUSD) <= 0 {
             try Self.holdsRelaySale(worthIn: 0, arriving: way.out / 1_000_000, symbol: token.symbol, network: net.name)
         }
-        report("\(tokens(units)) on \(net.name) → USDC on Solana. " + ways.map(\.line).joined(separator: "; ") + ". Taking \(plan.map { "\($0.title) and the bridge" } ?? "Relay's swap")\(prefer == nil ? "" : ", as picked").")
+        report("\(tokens(units)) on \(net.name) → USDC on Solana. " + ways.map(\.line).joined(separator: ". ") + ". Taking \(plan.map { "\($0.title) and the bridge" } ?? "Relay's swap")\(prefer == nil ? "" : ", as picked").")
         // Both ways sign on the chain: ETH for gas first (a top-up from Solana when there's none).
         try await ensureEVM(net, usdc: 0)
 
         if let plan {
             // Quoted again now on the same exchange: the gas top-up may have taken a while.
             let fresh = try await bestPair(net, uni, token, Self.usdcToken(net), units: units, uniswap: allowedWays(net).uniswap, only: [Self.family(plan.title)]) ?? plan
-            try await holdsPairImpact(net, fresh, signed: "\(token.symbol) stays on \(net.name); nothing was swapped.")
+            try await holdsPairImpact(net, fresh, signed: "\(token.symbol) stays on \(net.name). Nothing was swapped.")
             let sold = try await sellThere(net, fresh, uni)
             report(sold.text)
             traded?("\(net.key):\(token.address.lowercased())", -units / scale, sold.got)
@@ -766,7 +766,7 @@ extension Executor {
     static func holdsRelaySale(worthIn: Decimal, arriving: Decimal, symbol: String, network: String) throws {
         guard worthIn > 0 else {
             throw ExecutionError("Neither Relay nor DefiLlama prices \(symbol) on \(network) now, so what Relay's swap keeps can't be checked. "
-                                 + "\(symbol) stays on \(network); nothing was swapped. Pick «Relay bridge + the best exchange» on the route's step.")
+                                 + "\(symbol) stays on \(network). Nothing was swapped. Pick «Relay bridge + the best exchange» on the route's step.")
         }
         try checkLoss(worthIn - arriving, paid: worthIn, cap: max(worthIn * Decimal(string: "0.03")!, Decimal(string: "0.15")!), what: "Relay's swap")
     }

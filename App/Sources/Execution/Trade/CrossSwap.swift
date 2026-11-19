@@ -76,7 +76,7 @@ extension Executor {
         // A coin goes as one transaction's value, under 2⁶⁴ wei (the signer's UInt64): 18.44 coins.
         guard !origin.coin || units <= Decimal(UInt64.max) else { throw ExecutionError("At most 18 \(origin.symbol) at once. Nothing was signed.") }
         guard units <= held || !capped else {
-            throw ExecutionError("\(Fmt.num(held / scale, maxFraction: 8)) \(origin.symbol) on \(WalletCommand.placeName(from)); \(Fmt.num(amount, maxFraction: 8)) is more. Nothing was signed.")
+            throw ExecutionError("\(Fmt.num(held / scale, maxFraction: 8)) \(origin.symbol) on \(WalletCommand.placeName(from)). \(Fmt.num(amount, maxFraction: 8)) is more. Nothing was signed.")
         }
         let me = from == "solana" ? wallet.solana : wallet.evm, recipient = to == "solana" ? wallet.solana : wallet.evm
         let quote = try await relayQuote(user: me, recipient: recipient, originChain: origin.chain, destinationChain: destination.chain,
@@ -163,7 +163,7 @@ extension Executor {
         }
         let landed = try await Relay.status(requestId: quote.requestId).status == "success"
         return landed ? "Swapped \(sent) on \(fromName) for ≈ \(gets) on \(toName) through Relay, in \(Int(Date().timeIntervalSince(started))) s. \(link)"
-                      : "\(sent) left \(fromName); ≈ \(gets) is on its way to \(toName) (Relay order \(quote.requestId), in transit on the portfolio). \(link)"
+                      : "\(sent) left \(fromName), and ≈ \(gets) is on its way to \(toName) (Relay order \(quote.requestId), in transit on the portfolio). \(link)"
     }
 
     /// Solana's side: Relay's instructions compiled, checked by the guard (Relay's Depository only), simulated, then sent

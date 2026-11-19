@@ -152,7 +152,7 @@ struct ChatModelMenu: View {
         }
         .buttonStyle(.plain)
         .fixedSize()
-        .help("\(ws.provider.info.name) · \(ws.model). The model for this canvas; it never sees your wallet key.")
+        .help("\(ws.provider.info.name) · \(ws.model). The model for this canvas. It never sees your wallet key.")
         .popover(isPresented: $open, arrowEdge: .top) { menu }
         // The live list is read when the chip appears and after the menu closes — never while it's open, where a new list
         // swapped the rows under the pointer («модели прыгают»).
@@ -290,8 +290,8 @@ struct ChatModelMenu: View {
                     .padding(.leading, 28)
                     .disabled(off != nil || (absent && (!pullable || tooBig || loading != nil)))
                     .opacity(off != nil || (absent && (!pullable || tooBig)) ? 0.5 : 1)
-                    .help(tooBig ? "Needs about \(Fmt.num(Decimal((size ?? 0) * 1.2), maxFraction: 0)) GB of memory; this Mac has \(Int(OllamaModels.memoryGB.rounded())) GB."
-                          : pullable ? "Downloads \(id) into Ollama on this Mac; then pick it here." : absent ? "Not downloaded in \(info.name) yet." : off ?? id)
+                    .help(tooBig ? "Needs about \(Fmt.num(Decimal((size ?? 0) * 1.2), maxFraction: 0)) GB of memory. This Mac has \(Int(OllamaModels.memoryGB.rounded())) GB."
+                          : pullable ? "Downloads \(id) into Ollama on this Mac, then pick it here." : absent ? "Not downloaded in \(info.name) yet." : off ?? id)
             }
         }
     }

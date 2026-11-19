@@ -464,7 +464,7 @@ struct SavedBoard: View {
                             Label("Try again", systemImage: "arrow.clockwise").font(.ui(12, .semibold))
                         }
                         .buttonStyle(.bordered).controlSize(.small)
-                        .help("Lays the same move out again with fresh quotes; nothing moves until you Confirm. What the failed run already did stays done.")
+                        .help("Lays the same move out again with fresh quotes, nothing moves until you Confirm. What the failed run already did stays done.")
                     }
                 }
             } else {
@@ -982,7 +982,7 @@ extension Workspace {
 
     private func topUp(_ place: String) -> ChatRouter.Option {
         ChatRouter.Option(title: say("Top up first", "Сначала пополнить"),
-                          comment: say("Your addresses on the canvas; send the rest to \(place) and ask again.", "Адреса на холсте: пришли недостающее на \(place) и попроси снова."),
+                          comment: say("Your addresses on the canvas. Send the rest to \(place) and ask again.", "Адреса на холсте: пришли недостающее на \(place) и попроси снова."),
                           command: "top up", recommended: false)
     }
 
@@ -1348,12 +1348,12 @@ extension Workspace {
         reply(say("\(asset.symbol) over time can be bought two ways — pick one below.", "Покупать \(asset.symbol) регулярно можно двумя способами — выбери ниже."), note: note)
         offerCards([
                 ChatRouter.Option(title: say("Jupiter DCA: \(rounds) × \(each) USDC → \(asset.symbol)", "Jupiter DCA: \(rounds) × \(each) USDC → \(asset.symbol)"),
-                                  comment: say("On-chain: \(Fmt.num(total)) USDC goes in now and Jupiter buys every \(period), even with the app closed. From 100 USDC, 50 a round; 0.1% fee; cancel returns the rest.",
-                                               "На блокчейне: \(Fmt.num(total)) USDC вносятся сразу, Jupiter покупает раз в \(periodRU), даже при закрытом приложении. От 100 USDC, по 50 за раз; комиссия 0.1%; отмена вернёт остаток."),
+                                  comment: say("On-chain: \(Fmt.num(total)) USDC goes in now and Jupiter buys every \(period), even with the app closed. From 100 USDC, 50 a round, 0.1% fee, cancel returns the rest.",
+                                               "На блокчейне: \(Fmt.num(total)) USDC вносятся сразу, Jupiter покупает раз в \(periodRU), даже при закрытом приложении. От 100 USDC, по 50 за раз, комиссия 0.1%, отмена вернёт остаток."),
                                   command: jupiter.summary, recommended: usdc >= WalletCommand.jupiterDCAMinimum / 2),
                 ChatRouter.Option(title: say("In the app: \(Fmt.num(usdc)) USDC → \(asset.symbol) every \(period)", "В приложении: \(Fmt.num(usdc)) USDC → \(asset.symbol) раз в \(periodRU)"),
-                                  comment: say("The money stays in your wallet until each buy; no minimum. Buys while ihatecrypto runs (Keep running), each signed with \(Presence.name) or by the automation wallet.",
-                                               "Деньги лежат у тебя до каждой покупки; минимума нет. Покупает, пока ihatecrypto работает (Keep running); каждая покупка — с \(Presence.ruIns) или с кошелька автоматизации."),
+                                  comment: say("The money stays in your wallet until each buy, no minimum. Buys while ihatecrypto runs (Keep running), each signed with \(Presence.name) or by the automation wallet.",
+                                               "Деньги лежат у тебя до каждой покупки, минимума нет. Покупает, пока ihatecrypto работает (Keep running), каждая покупка — с \(Presence.ruIns) или с кошелька автоматизации."),
                                   command: app.summary, recommended: usdc < WalletCommand.jupiterDCAMinimum / 2),
         ])
     }

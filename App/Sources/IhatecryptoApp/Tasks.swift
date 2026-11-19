@@ -65,18 +65,18 @@ extension Workspace {
         scheduleItem = "task:\(task.id)"
         showSchedule = true
         let how = task.steps.allSatisfy({ AgentCheck.parse($0) != nil })
-            ? say(" I'll look myself each time and write only when it's met; what I suggest waits for your Confirm.",
-                  " Я буду смотреть сам и напишу, только когда условие выполнится; что предложу — будет ждать твоего Confirm.")
+            ? say(" I'll look myself each time and write only when it's met. What I suggest waits for your Confirm.",
+                  " Я буду смотреть сам и напишу, только когда условие выполнится. Что предложу — будет ждать твоего Confirm.")
             : task.sells && automationWallet != nil
             ? say(" A sale waits for your Confirm and \(Presence.name): what tasks buy lands on this wallet, and it sells from here.",
                   " Продажа будет ждать твоего Confirm и \(Presence.ruGen): купленное задачами лежит на этом кошельке, и продаётся оно отсюда.")
             : usesAutomation(task)
             ? say(" Its moves run by themselves from the automation wallet, no \(Presence.short)", " Движения пойдут сами с кошелька автоматизации, без \(Presence.ruGen)")
-                + (task.buysCoins ? say("; what it buys goes on to «\(activeWallet?.label ?? "your wallet")».", "; купленное придёт на «\(activeWallet?.label ?? "твой кошелёк")».") : ".")
+                + (task.buysCoins ? say(". What it buys goes on to «\(activeWallet?.label ?? "your wallet")».", ". Купленное придёт на «\(activeWallet?.label ?? "твой кошелёк")».") : ".")
                 + (automationShortForWeek.map { say(" With it, a week of the Schedule’s buys is \(Fmt.num($0)) USDC short: the Schedule has the top-up.",
                                                     " С ней на неделю покупок не хватает \(Fmt.num($0)) USDC: пополнить можно в Schedule.") } ?? "")
-            : say(" Its moves will wait for your Confirm; to run them by themselves, say «create an automation wallet».",
-                  " Движения будут ждать твоего Confirm; чтобы шли сами, скажи «создай кошелёк автоматизации».")
+            : say(" Its moves will wait for your Confirm. To run them by themselves, say «create an automation wallet».",
+                  " Движения будут ждать твоего Confirm. Чтобы шли сами, скажи «создай кошелёк автоматизации».")
         reply(paused ? say("Scheduled and paused: \(what) — \(task.when). It’s on the canvas.", "Запланировано, на паузе: \(what) — \(task.when). Это на канвасе.") + how
                         + say(" It starts only when you switch it on in the Schedule.", " Задача начнёт работать, только когда ты включишь её в Schedule.")
                      : say("Scheduled: \(what) — \(task.when). It’s on the canvas.", "Запланировано: \(what) — \(task.when). Это на канвасе.") + how, note: note)
@@ -268,7 +268,7 @@ extension Workspace {
         UserDefaults.standard.set(today, forKey: "topUpAsked")
         let main = activeWallet?.label ?? "Main"
         notify(.confirm, say("«\(w.label)» is short for the next buys", "На «\(w.label)» не хватит на ближайшие покупки"),
-               say("The buys in the next 24 hours need \(Fmt.num(need)) USDC; it has \(Fmt.num(total)). Top it up with \(Fmt.num(short)) USDC for the week from «\(main)»: Confirm and \(Presence.short) once, then they run by themselves.",
+               say("The buys in the next 24 hours need \(Fmt.num(need)) USDC. It has \(Fmt.num(total)). Top it up with \(Fmt.num(short)) USDC for the week from «\(main)»: Confirm and \(Presence.short) once, then they run by themselves.",
                    "Покупкам в ближайшие сутки нужно \(Fmt.num(need)) USDC, на нём \(Fmt.num(total)). Пополни его на \(Fmt.num(short)) USDC на неделю с «\(main)»: один раз Confirm и \(Presence.ru), дальше покупки пойдут сами."),
                record: false)
         if Self.userAway { showSchedule = true }
@@ -592,7 +592,7 @@ extension Workspace {
                                                 icon: .symbol("clock.arrow.circlepath"), source: "signer"))
             }
             reply(say("The automation wallet is made: scheduled tasks now spend only from it, without \(Presence.name). Put their budget on it — "
-                      + "keep only that there; if this Mac's keychain is lost, so is what's on it.",
+                      + "keep only that there. If this Mac's keychain is lost, so is what's on it.",
                       "Кошелёк автоматизации создан: задачи по расписанию тратят только с него, без \(Presence.ruGen). Положи туда их бюджет — "
                       + "и только его: если связка ключей этого Мака пропадёт, пропадёт и то, что на нём.")
                   + (held.isEmpty ? "" : say(" Tasks made before it would now spend from it by themselves, so they’re paused (\(held.count)): each starts only when you switch it on in the Schedule.",

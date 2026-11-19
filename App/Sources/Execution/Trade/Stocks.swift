@@ -145,11 +145,11 @@ extension Executor {
         func checkAgain(_ fresh: Decimal) throws {
             let now = fresh > 0 ? (Decimal(units) / 1_000_000) / (fresh / scale) : 0
             guard Self.offBand(now, q) else { return }
-            throw ExecutionError("Asked again with the USDG on Robinhood Chain, Uniswap's price \(Fmt.usd(now)) is more than 5% off \(band). The USDG waits there; nothing was swapped.")
+            throw ExecutionError("Asked again with the USDG on Robinhood Chain, Uniswap's price \(Fmt.usd(now)) is more than 5% off \(band). The USDG waits there, nothing was swapped.")
         }
         if useV4, let route = v4 {
             guard let fresh = await v4Quote(route.key, zeroForOne: route.zeroForOne, amount: Decimal(units)) else {
-                throw ExecutionError("Uniswap v4 no longer quotes \(symbol); the USDG waits on Robinhood Chain. Nothing was swapped.")
+                throw ExecutionError("Uniswap v4 no longer quotes \(symbol), the USDG waits on Robinhood Chain. Nothing was swapped.")
             }
             try checkAgain(fresh)
             quoted = fresh
@@ -236,7 +236,7 @@ extension Executor {
             if let drop = Self.worseByMoreThanTenPercent(first: first.out, now: q.out) {
                 throw ExecutionError("⚠️ Asked again, Relay gives \(Fmt.num(q.out, maxFraction: 2)) \(outSymbol) for \(Fmt.num(amountIn, maxFraction: 6)) \(inSymbol) instead of "
                                      + "\(Fmt.num(first.out, maxFraction: 2)) (−\(Fmt.num(drop))%): more than 10% worse, so nothing was swapped. "
-                                     + (batched ? "" : "The exact approve stays; ") + "say «do it» again to \(buy ? "buy" : "sell") at the new price.")
+                                     + (batched ? "" : "The exact approve stays. ") + "Say «do it» again to \(buy ? "buy" : "sell") at the new price.")
             }
             do {
                 hash = try await approveAndSend(rpc, token: tokenIn, spender: proxy, units: units, approveNote: approveNote, to: q.call.to, data: q.call.data,

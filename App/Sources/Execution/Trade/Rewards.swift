@@ -20,7 +20,7 @@ extension Executor {
             // Merkl moves its root every few hours: proofs for another one would revert.
             let root = try await Merkl.root(net.rpc)
             guard here.allSatisfy({ $0.root.lowercased() == root.lowercased() }) else {
-                lines.append("\(net.name): Merkl is updating its rewards right now; ask again in a few hours. Nothing was signed there.")
+                lines.append("\(net.name): Merkl is updating its rewards right now. Ask again in a few hours. Nothing was signed there.")
                 continue
             }
             // A claim is ≈ 265k gas for two tokens (Base, simulated 2026-09-30): Morpho's heavier floor covers it.

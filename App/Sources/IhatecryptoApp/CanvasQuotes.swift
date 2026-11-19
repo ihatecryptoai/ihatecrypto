@@ -76,11 +76,11 @@ extension Workspace {
         case .claimRewards, .sweepRewards: claimRoute()
         default: ends(command).map { from, to in
             let footer = if case .sellStock = command {
-                "Two Robinhood Chain transactions: an exact approve and the Uniswap swap, which may only pay this wallet. Press Confirm; Cancel or “cancel” drops it."
+                "Two Robinhood Chain transactions: an exact approve and the Uniswap swap, which may only pay this wallet. Press Confirm. Cancel or “cancel” drops it."
             } else if case .buy(let a, _) = command, a.ondo {
-                "One Solana signature, checked and simulated before it’s signed. " + Ondo.terms(russian: false) + " Press Confirm; Cancel or “cancel” drops it."
+                "One Solana signature, checked and simulated before it’s signed. " + Ondo.terms(russian: false) + " Press Confirm. Cancel or “cancel” drops it."
             } else {
-                "One Solana signature, checked and simulated before it’s signed. Press Confirm; Cancel or “cancel” drops it."
+                "One Solana signature, checked and simulated before it’s signed. Press Confirm. Cancel or “cancel” drops it."
             }
             // «Sell all USDT» reads as the amount its first step found held: «Sell 0.999604 USDT».
             // «all 0.034429 SPCX» (all, with its number) replaces it too: «all» alone never stands on a card.

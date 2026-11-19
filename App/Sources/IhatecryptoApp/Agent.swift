@@ -74,8 +74,8 @@ extension Workspace {
             }
             let kept = String(words.prefix(300))
             agentMemory = agentMemory.filter { $0.lowercased() != kept.lowercased() } + [kept]
-            reply(say("I'll keep in mind: «\(kept)». «What do you remember» lists it; «forget …» drops it.",
-                      "Запомнил: «\(kept)». «Что ты помнишь» — весь список; «забудь …» — убрать."), note: note)
+            reply(say("I'll keep in mind: «\(kept)». «What do you remember» lists it, «forget …» drops it.",
+                      "Запомнил: «\(kept)». «Что ты помнишь» — весь список, «забудь …» — убрать."), note: note)
         case .forget(let words):
             let before = agentMemory.count, w = words.lowercased()
             agentMemory = w == "all" ? [] : agentMemory.filter { !$0.lowercased().contains(w) }

@@ -15,7 +15,7 @@ extension Executor {
     public func rebalance(maxShare: Decimal = 50, execute: Bool) async throws -> (text: String, ready: Bool, plan: Rebalance.Plan) {
         let places = try await rebalancePlaces()
         let plan = Rebalance.plan(places: places, maxShare: maxShare)
-        var lines = ["USDC in \(places.filter { $0.amount > 0 }.count) places, at most \(Fmt.pct(maxShare)) per protocol; a move is made only if it pays back within 30 days:"]
+        var lines = ["USDC in \(places.filter { $0.amount > 0 }.count) places, at most \(Fmt.pct(maxShare)) per protocol. A move is made only if it pays back within 30 days:"]
         lines += plan.moves.map { "· \($0.from) → \($0.to): \(Fmt.num($0.amount, maxFraction: 2)) USDC, \(Fmt.num($0.fromAPY.rounded(2, .plain)))% → \(Fmt.num($0.toAPY.rounded(2, .plain)))%, +\(Fmt.usd($0.yearlyGain)) a year for ≈ \(Fmt.usd($0.cost))" }
         lines += plan.skipped.map { "· skipped \($0.move.from) → \($0.move.to): \($0.reason)" }
         lines += plan.notes.map { "· " + $0 }

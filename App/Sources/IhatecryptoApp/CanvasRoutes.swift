@@ -13,7 +13,7 @@ extension Workspace {
     /// Any wallet command without a drawn route still gets its card with Confirm: a pending move is never invisible.
     func fallbackRoute(_ command: WalletCommand) -> MoveRoute {
         MoveRoute(title: readable(Self.canvasTitle(command)),
-                  footer: "Checked and simulated before it’s signed. Press Confirm; Cancel or “cancel” drops it.", steps: [])
+                  footer: "Checked and simulated before it’s signed. Press Confirm. Cancel or “cancel” drops it.", steps: [])
     }
 
     /// USDC → native NEAR through NEAR Intents (1Click): from Solana, or from the EVM network holding it when Solana is
@@ -45,7 +45,7 @@ extension Workspace {
         let name = to.map(WalletCommand.placeName) ?? "Solana", logo = to.flatMap { ModuleNetwork(place: $0)?.logo } ?? "sol"
         let fill = to.flatMap { RouteFill(rawValue: $0) } ?? .solana
         return MoveRoute(title: "Sell \(Fmt.num(amount, maxFraction: 4)) NEAR for USDC on \(name)",
-                         footer: "One NEAR transaction: exactly this NEAR, wrapped and sent to the 1Click deposit address the quote names, checked before signing. USDC arrives at your own address on \(name) in ≈ 30–40 s; the card says each step of 1Click's as it goes. Press Confirm.",
+                         footer: "One NEAR transaction: exactly this NEAR, wrapped and sent to the 1Click deposit address the quote names, checked before signing. USDC arrives at your own address on \(name) in ≈ 30–40 s. The card says each step of 1Click's as it goes. Press Confirm.",
                          steps: [
             step("near", "FROM · NEAR", "\(Fmt.num(amount, maxFraction: 4)) NEAR", usd.map { "≈ \(Fmt.usd($0)) · ≈ 0.09 NEAR stays for storage and gas, most of it back after" } ?? "", .near,
                  money: nearMove(by: -amount)),
@@ -71,7 +71,7 @@ extension Workspace {
                          footer: (close
                             // Only NEAR itself moves with the account (Executor.nearCloseRefusal): «everything» was said over wNEAR too.
                             ? "One NEAR transaction: your NEAR account is deleted and NEAR sends all the NEAR on it to \(entry.name). wNEAR and other tokens don't go with it: while the account holds any, ihatecrypto won't close it. The \(Presence.short) prompt says it in plain words first, and buying NEAR later opens the account again. "
-                            : "One NEAR transfer, built and signed by the signer; only this saved address may receive it. ")
+                            : "One NEAR transfer, built and signed by the signer, and only this saved address may receive it. ")
                             + "Press Confirm.",
                          steps: [
             step("near", "FROM · NEAR", "\(Fmt.num(amount, maxFraction: 4)) NEAR",
@@ -111,13 +111,13 @@ extension Workspace {
         let saved = addressBook.first { $0.id == entry.id }
         let warnings = [
             hl.warning,
-            saved.flatMap { $0.network != net ? "Saved for \($0.network.title), sent on \(net.title) to the same address. Your own wallet has it there too; an exchange's deposit address may not — check that it takes \(net.title)." : nil },
+            saved.flatMap { $0.network != net ? "Saved for \($0.network.title), sent on \(net.title) to the same address. Your own wallet has it there too, but an exchange's deposit address may not — check that it takes \(net.title)." : nil },
             firstSendWarning(entry),
         ].compactMap { $0 }
         return MoveRoute(title: "Send \(Fmt.num(amount)) USDC to \(entry.name)",
                          footer: (isOwnWallet(entry.address) ? "To your own wallet «\(entry.name)», one transfer on \(net.title)."
                                   : "Only this saved address may receive the money: the guard and the signer check it, the simulation must show exactly \(Fmt.num(goes)) USDC leaving.")
-                            + (net == .ethereum ? " Ethereum mainnet: the fee is in ETH and can be dollars; it's bought for you if the wallet has none there." : "")
+                            + (net == .ethereum ? " Ethereum mainnet: the fee is in ETH and can be dollars. It's bought for you if the wallet has none there." : "")
                             + hl.footer + " Press Confirm.",
                          steps: [
             step(net.logo, "FROM · \(net.title.uppercased())", "\(Fmt.num(goes)) USDC", line, fill, money: bridged + moneyMove("USDC", on: net.rawValue, by: -goes)),
@@ -136,7 +136,7 @@ extension Workspace {
                     "\(name)’s Hyperliquid account is new: Hyperliquid keeps 1 USDC of the first transfer to it, so 1 more goes and the \(asked) asked arrive.",
                     " The signature is for \(Fmt.num(amount + 1)) USDC: \(asked) for \(name) and 1 that Hyperliquid keeps once.")
         case .unknown?:
-            return (0, nil, "", "Couldn’t ask Hyperliquid whether \(name)’s account is new; a new one keeps 1 USDC of the first transfer. "
+            return (0, nil, "", "Couldn’t ask Hyperliquid whether \(name)’s account is new. A new one keeps 1 USDC of the first transfer. "
                     + "It’s asked again at Confirm, and with no answer then, nothing is sent.", "")
         case .open?, .checking?, nil:
             return (0, nil, "", nil, "")
@@ -166,7 +166,7 @@ extension Workspace {
         let what = amount.map { "\(Fmt.num($0, maxFraction: 9)) \(held?.symbol ?? token)" } ?? held.map { "\(Fmt.num($0.amount, maxFraction: 9)) \($0.symbol)" } ?? "all \(token)"
         // All of a network's own coin: everything but the fee; on Solana the empty token accounts close and their rent goes too.
         let coin = token.uppercased() == (net == "solana" ? "SOL" : EVMNetwork.named(net)?.gasCoin)
-        let all = amount == nil && coin ? " All of it but the fee" + (net == "solana" ? "; the wallet's empty token accounts close and their rent goes too." : ".") : ""
+        let all = amount == nil && coin ? " All of it but the fee" + (net == "solana" ? ". The wallet's empty token accounts close and their rent goes too." : ".") : ""
         return MoveRoute(title: "Send \(what) to \(entry.name)",
                          footer: "One transfer on \(place?.title ?? net), the token as it is: only this saved address may receive it.\(all) Press Confirm.",
                          steps: [
@@ -181,7 +181,7 @@ extension Workspace {
         let free = hl?.withdrawable
         let amount = asked ?? free
         return MoveRoute(title: "Withdraw · \(amount.map { Fmt.num($0) } ?? "all") USDC to Solana",
-                         footer: "Signed with the main key — the trading key can’t withdraw. Press Confirm; Cancel or “cancel” drops it.", steps: [
+                         footer: "Signed with the main key — the trading key can’t withdraw. Press Confirm. Cancel or “cancel” drops it.", steps: [
             step("hype", "FROM · HYPERLIQUID", amount.map { "\(Fmt.num($0)) USDC" } ?? "—",
                  "position margin isn’t touched", .hyperliquid, money: amount.map { moneyMove("USDC", on: "hyperliquid", by: -$0) } ?? []),
             step("relay", "BRIDGE · RELAY", amount.map { "\(Fmt.num($0)) USDC" } ?? "—", "≈ 4 s · small Relay fee", .relay),
@@ -216,7 +216,7 @@ extension Workspace {
                             : step("aave", "AAVE V3 · BASE", "\(Fmt.num(amount)) USDC", apy, .aave, money: vaultMove("Aave", "USDC", was: base?.aave ?? 0, by: amount)))
         return MoveRoute(title: morpho ? "Morpho · deposit \(Fmt.num(amount)) USDC on Base" : "Aave · lend \(Fmt.num(amount)) USDC on Base",
                          footer: (bridging ? "One Solana signature for the bridge, then " : "")
-                            + "two on Base: approve exactly \(Fmt.num(amount)) USDC, then \(morpho ? "deposit; the shares come to this wallet only" : "supply"). "
+                            + "two on Base: approve exactly \(Fmt.num(amount)) USDC, then \(morpho ? "deposit, the shares coming to this wallet only" : "supply"). "
                             + "\(morpho ? "The vault’s asset is" : "Pool and rate are") re-read from Base first. Press Confirm.",
                          steps: steps)
     }
@@ -246,7 +246,7 @@ extension Workspace {
             let wallet = step(stockLogo(s), into ? "FROM · SOLANA" : "TO · SOLANA", what, into ? "" : "your wallet", .solana,
                               money: moved.map { moneyMove(s, on: "solana", by: into ? -$0 : $0) } ?? [])
             let kamino = step("kamino", into ? "COLLATERAL · KAMINO" : "FROM · KAMINO", what,
-                              into ? "Backpack market · earns nothing · borrow USDC against it" : "the collateral back; a loan on it is paid first", .kamino,
+                              into ? "Backpack market · earns nothing · borrow USDC against it" : "the collateral back, and a loan on it is paid first", .kamino,
                               money: moved.map { vaultMove("Kamino", s, was: kaminoLoan?.collateral.first { c in c.symbol == s }?.tokens ?? 0, by: into ? $0 : -$0) } ?? [])
             return into ? (wallet, kamino) : (kamino, wallet)
         case .kamino(true, let s, let x):
@@ -716,7 +716,7 @@ extension Workspace {
             }
             let footer = (src.map { "First Relay moves the USDC from \(WalletCommand.placeName($0)) to \(name): an exact approve and its deposit. Then two" } ?? "Two")
                 + " \(name) transactions: an exact approve and the swap on \(venueName), which may only pay this wallet"
-                + (usdc == nil ? "; the USDC stays on \(name)." : ".") + " Press Confirm."
+                + (usdc == nil ? ". The USDC stays on \(name)." : ".") + " Press Confirm."
             if let usdc {
                 return MoveRoute(title: "Buy \(label) · \(Fmt.num(usdc)) USDC on \(name)", footer: footer, steps: start + [
                     approve("\(Fmt.num(usdc)) USDC", for: venueName, logo: venueLogo, fill, line: src == nil ? nil : "what arrives · only \(venueName) may take it"),
@@ -785,7 +785,7 @@ extension Workspace {
         let logo = TokenLogo.name(forAsset: symbol) ?? "hyperliquid"
         if let usdc {
             return MoveRoute(title: "Buy \(symbol) · \(Fmt.num(usdc)) USDC on Hyperliquid spot",
-                             footer: "One spot order on Hyperliquid's book, IOC within 1% of the mid, less Hyperliquid's \(Fmt.pct(RiskCalc.spotTakerFee * 100)) fee; the spot USDC comes from your perp balance first when short (one more signature of yours). The exchange takes orders from 10 USDC. Press Confirm.",
+                             footer: "One spot order on Hyperliquid's book, IOC within 1% of the mid, less Hyperliquid's \(Fmt.pct(RiskCalc.spotTakerFee * 100)) fee. The spot USDC comes from your perp balance first when short (one more signature of yours). The exchange takes orders from 10 USDC. Press Confirm.",
                              steps: [step("hyperliquid", "FROM · HYPERLIQUID", "\(Fmt.num(usdc)) USDC", "spot balance · perp tops it up when short", .hyperliquid),
                                      step(logo, "BUY · SPOT ORDER", symbol,
                                           quotedGets(.hlSpotBuy(symbol: symbol, usdc: usdc)).map { "≈ \($0) · at most 1% over the mid" } ?? "IOC · at most 1% over the mid", .hyperliquid),
@@ -793,7 +793,7 @@ extension Workspace {
                                           money: Self.quotedAmount(quotedGets(.hlSpotBuy(symbol: symbol, usdc: usdc))).map { tokenMove(symbol, on: "hyperliquid", by: $0) } ?? [])])
         }
         return MoveRoute(title: "Sell \(amountOrAll(sell, symbol, on: "hyperliquid")) on Hyperliquid spot",
-                         footer: "One spot order on Hyperliquid's book, IOC within 1% of the mid; the USDC lands on your spot balance, less Hyperliquid's \(Fmt.pct(RiskCalc.spotTakerFee * 100)) and ihatecrypto's \(Fmt.pct(RiskCalc.builderFee * 100)). The exchange takes orders from 10 USDC. Press Confirm.",
+                         footer: "One spot order on Hyperliquid's book, IOC within 1% of the mid. The USDC lands on your spot balance, less Hyperliquid's \(Fmt.pct(RiskCalc.spotTakerFee * 100)) and ihatecrypto's \(Fmt.pct(RiskCalc.builderFee * 100)). The exchange takes orders from 10 USDC. Press Confirm.",
                          steps: [step(logo, "FROM · SPOT BALANCE", "\(sell.map { Fmt.num($0, maxFraction: 8) } ?? "all") \(symbol)", "on Hyperliquid", .hyperliquid,
                                       money: moneyMove(symbol, on: "hyperliquid", by: sell.map { -$0 })),
                                  step(logo, "SELL · SPOT ORDER", "→ USDC",
@@ -807,7 +807,7 @@ extension Workspace {
         let symbol = tokenSymbol(token) ?? "\(token.prefix(6))…\(token.suffix(4))"
         let who = EVMNetwork.named(place).flatMap { Executor.spenderName(spender, chainId: $0.rpc.chainId) } ?? "\(spender.prefix(6))…\(spender.suffix(4))"
         return MoveRoute(title: "Revoke \(who)'s approval of \(symbol) on \(name)",
-                         footer: "One \(name) transaction: \(permit2 ? "Permit2's own approve" : "the token's approve") set to zero for \(spender). Nothing is spent and nobody gains a right; only the gas is paid. Press Confirm.",
+                         footer: "One \(name) transaction: \(permit2 ? "Permit2's own approve" : "the token's approve") set to zero for \(spender). Nothing is spent and nobody gains a right, only the gas is paid. Press Confirm.",
                          steps: [step(ModuleNetwork(place: place)?.logo ?? place, "TOKEN · \(name.uppercased())", symbol, permit2 ? "through Permit2" : "its own approve", fill),
                                  step("shield", "REVOKE · TO ZERO", who, "\(spender.prefix(6))…\(spender.suffix(4)) can't spend it after", .check)])
     }
@@ -853,7 +853,7 @@ extension Workspace {
             // NEAR Intents on NEAR itself: NEAR (as wNEAR) to 1Click's deposit account, the other token back to this one.
             let moving = "\(amount.map { Fmt.num($0, maxFraction: 8) } ?? "all") \(from.uppercased())"
             return MoveRoute(title: "Swap \(moving) → \(to.uppercased()) on NEAR",
-                             footer: "One deposit to the 1Click address NEAR Intents binds to this quote — checked with 1Click before signing — and \(to.uppercased()) comes back to your own NEAR account; a refund goes there too. Press Confirm.",
+                             footer: "One deposit to the 1Click address NEAR Intents binds to this quote — checked with 1Click before signing — and \(to.uppercased()) comes back to your own NEAR account, and a refund goes there too. Press Confirm.",
                              steps: [step("near", "FROM · NEAR", moving, "your NEAR account", .near,
                                           money: from.uppercased() == "NEAR" ? nearMove(by: -(amount ?? near)) : []),
                                      step("near", "SWAP · NEAR INTENTS", to.uppercased(), gets ?? "quoting…", .near),
@@ -878,7 +878,7 @@ extension Workspace {
             let relay = quoted?.first?.way == "Relay's swap", via = relay ? "Relay" : "Tempo's exchange"
             let moving = amountOrAll(amount, from.uppercased() == "PATHUSD" ? "pathUSD" : Stablecoins.find(from, on: place)?.symbol ?? from.uppercased(), on: place)
             return MoveRoute(title: "Swap \(moving) → \(to.uppercased() == "PATHUSD" ? "pathUSD" : to.uppercased()) on Tempo",
-                             footer: "An exact approve to \(relay ? "Relay's swap on Tempo" : "Tempo's own exchange"), then the swap at no less than \(relay ? "Relay's checked quote" : "0.1% under its quote"), paying only this wallet; "
+                             footer: "An exact approve to \(relay ? "Relay's swap on Tempo" : "Tempo's own exchange"), then the swap at no less than \(relay ? "Relay's checked quote" : "0.1% under its quote"), paying only this wallet. "
                                 + "Tempo's fees come out of the USDC, a tenth of a cent each. Press Confirm.",
                              steps: [step(logo, "FROM · TEMPO", moving, amount == nil ? "all available · on Tempo" : "on Tempo", fill,
                                           money: moneyMove(from.uppercased() == "PATHUSD" ? "pathUSD" : Stablecoins.find(from, on: place)?.symbol ?? from.uppercased(), on: place, by: amount.map { -$0 })),
@@ -928,7 +928,7 @@ extension Workspace {
         // NEAR on a side, or a pair only 1Click quotes: one deposit to the address NEAR Intents binds to the quote.
         if from == "near" || to == "near" || quote?.first?.way.hasPrefix("NEAR Intents") == true {
             return MoveRoute(title: "Swap \(moving) on \(fromName) → \(routeTokenName(b)) on \(toName)",
-                             footer: "One deposit on \(fromName) to the 1Click address NEAR Intents binds to this quote — checked with 1Click before signing; that address needs \(Presence.name) the first time — and \(routeTokenName(b)) comes to your own address on \(toName); a refund comes back to \(fromName). Press Confirm.",
+                             footer: "One deposit on \(fromName) to the 1Click address NEAR Intents binds to this quote — checked with 1Click before signing, and that address needs \(Presence.name) the first time — and \(routeTokenName(b)) comes to your own address on \(toName), and a refund comes back to \(fromName). Press Confirm.",
                              steps: [step(logo(from), "FROM · \(fromName.uppercased())", moving, "your own address there", fill(from), money: crossOut),
                                      step("near", "SWAP ACROSS · NEAR INTENTS", routeTokenName(b),
                                           quote.map { $0.first.map { "≈ \($0.gets) · \($0.way)" } ?? "no quote now · asked again every 30 s" } ?? "quoting…", .near),
@@ -1009,7 +1009,7 @@ extension Workspace {
         switch command {
         case .agentCreate(let daily):
             return MoveRoute(title: "Create an agent wallet · $\(Fmt.num(daily)) a day",
-                             footer: "NEAR Intents' Agent API keeps the agent wallet; your NEAR key signs its rules on this Mac (\(Presence.name)). Tasks then spend from it without your key, and NEAR Intents refuses anything the rules don't allow. Press Confirm.",
+                             footer: "NEAR Intents' Agent API keeps the agent wallet. Your NEAR key signs its rules on this Mac (\(Presence.name)). Tasks then spend from it without your key, and NEAR Intents refuses anything the rules don't allow. Press Confirm.",
                              steps: [step("near", "OWNER · YOUR NEAR KEY", "Signs the rules", "NEP-366, sent on chain by NEAR Intents", .near),
                                      step("near", "RULES", "$\(Fmt.num(daily)) a day", "USDC only · to your own and saved addresses", .check),
                                      step("near", "GRANT · THIS MAC", "Acts within them", "30 days · NEP-413, revocable", .check)])
@@ -1058,8 +1058,8 @@ extension Workspace {
             : firstSendWarning(r.entry)
         return MoveRoute(title: "Send \(what) \(privateOn == nil ? "" : "privately ")to \(r.entry.name)",
                          footer: (privateOn == nil
-                            ? "NEAR Intents' 1Click turns USDC into \(r.symbol) on \(title) and pays this saved address exactly \(what); what's left of the USDC comes back. "
-                            : "NEAR Intents' Confidential Intents pays this saved address exactly \(what) on \(title). On chain your deposit and that payout can't be matched to each other; what's left of the USDC comes back. ")
+                            ? "NEAR Intents' 1Click turns USDC into \(r.symbol) on \(title) and pays this saved address exactly \(what). What's left of the USDC comes back. "
+                            : "NEAR Intents' Confidential Intents pays this saved address exactly \(what) on \(title). On chain your deposit and that payout can't be matched to each other. What's left of the USDC comes back. ")
                             + "Its deposit address is fresh: it needs \(Presence.name) before anything is sent. Press Confirm.",
                          steps: steps, warning: warning)
     }
@@ -1093,7 +1093,7 @@ extension Workspace {
         default:
             return MoveRoute(title: "Borrow \(what) USDC on Aave · \(name)",
                              footer: "One transaction: Aave lends \(what) USDC to this wallet against what it supplied there. If the health factor reaches 1, Aave sells "
-                                + "the collateral at a penalty; ihatecrypto won't borrow below 1.5. Pay it back with “repay all USDC on Aave”. Press Confirm.",
+                                + "the collateral at a penalty, and ihatecrypto won't borrow below 1.5. Pay it back with “repay all USDC on Aave”. Press Confirm.",
                              steps: [step("aave", "COLLATERAL · AAVE", line("collateral") ?? "reading…", "what you supplied on Aave on \(name)", .aave),
                                      step("aave", "BORROW · AAVE", "\(what) USDC", line("health").map { "health factor \($0)" } ?? "health factor: reading…", .aave),
                                      step(logo, "TO · \(name.uppercased())", "\(what) USDC", "your own address", fill, money: amount.map { moneyMove("USDC", on: net, by: $0) } ?? [])],

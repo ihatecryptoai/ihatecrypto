@@ -210,7 +210,7 @@ struct TakeChoices: View {
                 .buttonStyle(.plain)
                 .modifier(HoverLift(radius: 20))
             }
-            Text("The stop is the same in all three; only how the profit is taken changes.").font(.ui(10)).foregroundStyle(.secondary)
+            Text("The stop is the same in all three, only how the profit is taken changes.").font(.ui(10)).foregroundStyle(.secondary)
         }
     }
 }

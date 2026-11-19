@@ -674,8 +674,8 @@ extension Workspace {
                 schedule.advance()
                 let monthly = usdc * Decimal(30) / Decimal(days)
                 let every = days == 1 ? say("daily", "каждый день") : days == 7 ? say("weekly", "каждую неделю") : say("every \(ScheduleCanvas.period(days))", "раз в \(ScheduleCanvas.periodRU(days))")
-                reply(say("Scheduled purchases: \(asset.symbol) for \(Fmt.usd(usdc)) \(every) — ≈ \(Fmt.usd(monthly)) a month. The first one is on the canvas: its Confirm buys now and turns the schedule on, Cancel leaves none. The next ones start \(Fmt.date(schedule.next)) and run while ihatecrypto is open; each goes through the same checks and signing.",
-                          "Регулярные покупки: \(asset.symbol) на \(Fmt.usd(usdc)) \(every) — ≈ \(Fmt.usd(monthly)) в месяц. Первая — карточкой на холсте: Confirm купит сейчас и включит расписание, Cancel не оставит его. Следующие пойдут с \(Fmt.date(schedule.next)), пока ihatecrypto открыт; каждая проходит те же проверки и подпись."))
+                reply(say("Scheduled purchases: \(asset.symbol) for \(Fmt.usd(usdc)) \(every) — ≈ \(Fmt.usd(monthly)) a month. The first one is on the canvas: its Confirm buys now and turns the schedule on, Cancel leaves none. The next ones start \(Fmt.date(schedule.next)) and run while ihatecrypto is open. Each goes through the same checks and signing.",
+                          "Регулярные покупки: \(asset.symbol) на \(Fmt.usd(usdc)) \(every) — ≈ \(Fmt.usd(monthly)) в месяц. Первая — карточкой на холсте: Confirm купит сейчас и включит расписание, Cancel не оставит его. Следующие пойдут с \(Fmt.date(schedule.next)), пока ihatecrypto открыт. Каждая проходит те же проверки и подпись."))
                 await handleWallet(.buy(asset, usdc: usdc), quiet: true)
                 if case .wallet(.buy(let a, _))? = pendingAction, a.symbol == asset.symbol { firstBuyOf = schedule }
                 return
@@ -953,7 +953,7 @@ struct ConfirmSheet: View {
                     .padding(12).frame(maxWidth: .infinity, alignment: .leading)
                     .background(RoundedRectangle(cornerRadius: 12).fill(Brand.blockedTint))
                 if failed {
-                    Text("The plan may be out of date. Try again recalculates it from now — prices, balances and a new bridge quote — and prepares it again; nothing is signed.")
+                    Text("The plan may be out of date. Try again recalculates it from now — prices, balances and a new bridge quote — and prepares it again. Nothing is signed.")
                         .font(.ui(10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
@@ -963,7 +963,7 @@ struct ConfirmSheet: View {
                      ? "Signing is available in the app once the key is in secure storage. This is a preview only."
                      : ws.preparing && ws.prepared != nil
                      ? (refreshing ? "Sign opens once the new numbers are checked." : "Sign opens once the second check has read the signatures.")
-                     : "A separate process signs; the model and websites never see the key.")
+                     : "A separate process signs. The model and websites never see the key.")
                     .font(.ui(10)).foregroundStyle(.secondary)
                 Spacer()
                 Button(ws.signerWallet == nil ? "Close" : "Cancel") { ws.cancelPreparation() }

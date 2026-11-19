@@ -263,9 +263,9 @@ extension Workspace {
         if var r = reading, case .command(let c) = r.route, let doubt = r.doubt {
             r.options = [ChatRouter.Option(title: c, comment: doubt, command: c, recommended: true)]
             reading = r
-            reply(say("I read that as “\(c)”, but a second reading doesn't confirm it: \(doubt) Nothing ran. If that’s what you meant, pick the card; otherwise say it another way.",
+            reply(say("I read that as “\(c)”, but a second reading doesn't confirm it: \(doubt) Nothing ran. If that’s what you meant, pick the card, otherwise say it another way.",
                       "Я понял это как «\(c)», но вторая проверка этого не подтверждает: \(doubt) Я ничего не запускал. Если ты это и имел в виду — выбери карточку, иначе скажи по-другому.",
-                      "Lo entendí como «\(c)», pero la segunda verificación no lo confirma: \(doubt) No ejecuté nada. Si es lo que querías, elige la tarjeta; si no, dilo de otra forma."), note: note)
+                      "Lo entendí como «\(c)», pero la segunda verificación no lo confirma: \(doubt) No ejecuté nada. Si es lo que querías, elige la tarjeta, si no, dilo de otra forma."), note: note)
             return
         }
         // The model read an approval, but the second reading isn't sure: nothing is signed, the card keeps waiting.
@@ -281,8 +281,8 @@ extension Workspace {
             // a change in the message («add another 300», which Apple's model once read as a yes) is said to be one.
             let said = typed ?? text
             if ChatWords.mayChange(said) {
-                reply(say("That reads like a yes, but it has a number or a change in it, so nothing was signed and the card keeps waiting. If it's a change, say it as one («make it 800»); if not, press Confirm on the card.",
-                          "Похоже на «да», но в сообщении есть число или изменение — я ничего не подписывал, карточка ждёт. Если это изменение, скажи его так («сделай 800»); если нет — нажми Confirm на карточке."), note: note)
+                reply(say("That reads like a yes, but it has a number or a change in it, so nothing was signed and the card keeps waiting. If it's a change, say it as one («make it 800»), if not, press Confirm on the card.",
+                          "Похоже на «да», но в сообщении есть число или изменение — я ничего не подписывал, карточка ждёт. Если это изменение, скажи его так («сделай 800»), если нет — нажми Confirm на карточке."), note: note)
             } else if pendingAction != nil || pendingAllocation != nil {
                 reply(say("Press Confirm on the card to go ahead — a typed «yes» never moves money. The card keeps waiting.",
                           "Нажми Confirm на карточке — напечатанное «да» деньги не двигает. Карточка ждёт."), note: note)
@@ -499,8 +499,8 @@ extension Workspace {
         if let command = PnLCommand.parse(canonical, markets: pnlNames) { await showPnL(command, note: note); return true }
         if TakeStyle.asksForChoice(canonical), intent != TradeIntent() {
             takeChoices = TakeStyle.allCases
-            reply(say("Three ways to take profit are on the canvas. The stop stays the same; pick one.",
-                      "На холсте три способа взять прибыль. Стоп остаётся прежним; выбери один."), note: note)
+            reply(say("Three ways to take profit are on the canvas. The stop stays the same, pick one.",
+                      "На холсте три способа взять прибыль. Стоп остаётся прежним, выбери один."), note: note)
             return true
         }
         if let command = LoanGuardCommand.parse(canonical) {

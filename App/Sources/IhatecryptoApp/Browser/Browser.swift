@@ -764,7 +764,7 @@ final class Browser {
         func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { failed(error) }
 
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-            browser?.loadError = "The page process crashed; press Reload."
+            browser?.loadError = "The page process crashed. Press Reload."
             FileHandle.standardError.write(Data("ihatecrypto browser: web content process terminated\n".utf8))
         }
 
@@ -943,7 +943,7 @@ struct ApprovalSheet: View {
                 } else if !r.unknownPrograms.isEmpty {
                     let names = r.programs.filter { !$0.known }.map(\.name)
                     ask("\(list(names)) \(names.count == 1 ? "isn't" : "aren't") on ihatecrypto's list",
-                        "Signing calls \(names.count == 1 ? "it" : "them") the way the site built the transaction; the balances above are the simulated result.",
+                        "Signing calls \(names.count == 1 ? "it" : "them") the way the site built the transaction. The balances above are the simulated result.",
                         toggle: "Allow \(names.count == 1 ? "it" : "them") for this one transaction", isOn: $allowUnknown)
                 }
                 note(send ? "After signing, ihatecrypto sends the transaction to the network." : "The site gets the signed transaction and sends it itself.")

@@ -222,7 +222,7 @@ enum Signer {
             let nonce = UInt64(Date().timeIntervalSince1970 * 1000)
             // In person every time: an open Touch ID session from another move doesn't turn the key on (the 2026-10-24 review).
             try confirmAfresh("approve a Hyperliquid trading key: buys up to $\(Limits.current.agentOrder) an order without \(Presence.name) for \(agentDaysText), it can't withdraw money")
-            let (action, signature) = try withKey("evm", reason: "approve a trading key: orders without \(Presence.name); it can't withdraw money") {
+            let (action, signature) = try withKey("evm", reason: "approve a trading key: orders without \(Presence.name), and it can't withdraw money") {
                 try HLSigner.approveAgent(agent: agent, name: "ihatecrypto", nonce: nonce, privateKey: $0, mainnet: true)
             }
             // Kept only once its approval is signed: a Touch ID turned down leaves no key that Settings would call paused.
@@ -357,7 +357,7 @@ enum Signer {
         case .setActiveWallet(let id):
             guard let wallet = Wallets.all.first(where: { $0.id == id }) else { throw WalletError("No such wallet.") }
             // The automation wallet signs only a task's moves, through asWallet: on, it would sign any request directly.
-            guard !wallet.isAutomation else { throw WalletError("The automation wallet signs only scheduled tasks' moves; it can't be the wallet that's on.") }
+            guard !wallet.isAutomation else { throw WalletError("The automation wallet signs only scheduled tasks' moves. It can't be the wallet that's on.") }
             // Which wallet signs, and whose addresses ihatecrypto shows for deposits, is the user's call in person.
             if wallet.id != Wallets.active?.id {
                 try confirmInPerson("sign with the wallet «\(wallet.label)» from now on:\n\(addresses(wallet))")
@@ -444,7 +444,7 @@ enum Signer {
             let id = try ledgerAgentID(owner)
             guard HLSigner.isTrading(action) else {
                 var v = Verdict()
-                v.problems.append("The Ledger's trading key signs orders, cancels and leverage only; anything else is signed on the Ledger.")
+                v.problems.append("The Ledger's trading key signs orders, cancels and leverage only. Anything else is signed on the Ledger.")
                 return refused(v)
             }
             guard defaults.string(forKey: "agentActive-" + id) == "on", var agent = AgentStore.load(id: id) else {
@@ -480,7 +480,7 @@ enum Signer {
             }
             var r = SignerReply(ok: true)
             r.agentActive = false
-            r.checks = ["The \(Presence.short) session ended; the trading key is paused."]
+            r.checks = ["The \(Presence.short) session ended. The trading key is paused."]
             return r
 
         case .setSessionLength(let seconds):
@@ -748,7 +748,7 @@ enum Signer {
                 try Batch7702.signed(chainId: chainId, nonce: nonce, maxPriorityFee: maxPriorityFee, maxFee: maxFee, gasLimit: gasLimit,
                                      owner: owner, calls: calls, privateKey: $0).raw
             }
-            r.checks = ["Each call parsed by the signer and held to the one-call rules; the wallet runs only the audited batch account's code."]
+            r.checks = ["Each call parsed by the signer and held to the one-call rules. The wallet runs only the audited batch account's code."]
             return r
 
         case .signSolana(let wire, let accounts, let recipients, let tokenOwners, let extraPrograms, let sponsor):
@@ -938,7 +938,7 @@ enum Signer {
             // deposit that names it, after Confirm — never while a card is being prepared.
             RelayOrders.add(order)
             var r = SignerReply(ok: true)
-            r.checks = ["Relay order checked by the signer: it pays \(order.recipient) on \(order.outputChain); refunds come back to this wallet."]
+            r.checks = ["Relay order checked by the signer: it pays \(order.recipient) on \(order.outputChain). Refunds come back to this wallet."]
             return r
 
         case .signRelayNonceMapping(let wallet, let depositor, let id, let nonce):

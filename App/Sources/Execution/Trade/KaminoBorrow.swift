@@ -182,11 +182,11 @@ extension Executor {
                                  + "puts \(put) in as collateral and borrows against it" + (p.stock == nil ? "" : " at a health factor of 2") + ". Nothing was signed.")
         }
         guard usdc <= p.availableUSD else {
-            throw ExecutionError("\(place) lets this wallet borrow \(Fmt.usd(p.availableUSD)) more against \(Fmt.usd(p.collateralUSD)) of collateral; "
+            throw ExecutionError("\(place) lets this wallet borrow \(Fmt.usd(p.availableUSD)) more against \(Fmt.usd(p.collateralUSD)) of collateral. "
                                  + "\(Fmt.num(usdc)) USDC is past it. Borrow less, or put more up. Nothing was signed.")
         }
         guard let health = p.healthAfter, health >= Self.minimumHealth else {
-            throw ExecutionError("That would leave a health factor of \(Fmt.num(p.healthAfter ?? 0, maxFraction: 2)); ihatecrypto borrows only down to "
+            throw ExecutionError("That would leave a health factor of \(Fmt.num(p.healthAfter ?? 0, maxFraction: 2)). ihatecrypto borrows only down to "
                                  + "\(Self.minimumHealth) (Kamino liquidates at 1.0). Borrow less, or put more up. Nothing was signed.")
         }
         guard let usdcReserve = try await Kamino.reserves(market: p.market).first(where: { $0.symbol == "USDC" }) else {
@@ -208,7 +208,7 @@ extension Executor {
             let myUSDC = try SPL.associatedAccount(owner: wallet.solana, mint: usdcReserve.mint)
             let lastValid = try await rpc.latestBlockhash().lastValidBlockHeight
             report("\(place): \(Fmt.usd(p.collateralUSD)) of collateral, health factor \(p.healthNow.map { Fmt.num($0, maxFraction: 2) } ?? "∞") → \(Fmt.num(health, maxFraction: 2))"
-                   + (p.liquidationPrice.map { "; liquidation if \(p.stock ?? "the collateral") ≤ \(Fmt.usd($0))" } ?? "") + ".")
+                   + (p.liquidationPrice.map { ". Liquidation if \(p.stock ?? "the collateral") ≤ \(Fmt.usd($0))" } ?? "") + ".")
             // The first borrow also opens the position's account in Kamino's farm for the debt (init_obligation_farms_for_reserve):
             // ≈ 0.0053 SOL of rent on top of the fee (measured live 2026-10-28), so the floor is 0.012 SOL, not the usual 0.005.
             // The main market's USDC opens none (a first borrow there cost only the fee in simulation, 2026-11-05).
@@ -230,7 +230,7 @@ extension Executor {
             + "\(now?.health.map { Fmt.num($0, maxFraction: 2) } ?? Fmt.num(health, maxFraction: 2))"
             + (p.liquidationPrice.map { ", liquidation if \(p.stock ?? "the collateral") ≤ \(Fmt.usd($0))" } ?? "")
             + ", owed \(Fmt.num(max(Self.usdcOwed(now), usdc), maxFraction: 6)) USDC. "
-            + (p.market == Kamino.backpackMarket ? "Stock prices stand still while US markets are closed; a gap at the open can reach that line at once. " : "")
+            + (p.market == Kamino.backpackMarket ? "Stock prices stand still while US markets are closed, a gap at the open can reach that line at once. " : "")
             + "Say «repay all USDC on kamino\(p.market == Kamino.mainMarket ? " against SOL" : "")» to pay it back."
         report(line)
         return line
@@ -257,7 +257,7 @@ extension Executor {
         if usdc == nil, held < asked, held >= found.owed { asked = held }   // exactly the debt is enough
         let units = NSDecimalNumber(decimal: (asked * 1_000_000).rounded(0, .up)).uint64Value
         guard held >= asked else {
-            throw ExecutionError("Paying back \(Fmt.num(asked, maxFraction: 6)) USDC needs it on Solana; the wallet has \(Fmt.num(held)) USDC there. Nothing was signed.")
+            throw ExecutionError("Paying back \(Fmt.num(asked, maxFraction: 6)) USDC needs it on Solana, the wallet has \(Fmt.num(held)) USDC there. Nothing was signed.")
         }
         let wire = try await Kamino.repayTransaction(wallet: wallet.solana, reserve: usdcReserve.address, amount: asked, market: found.market)
         let myUSDC = try SPL.associatedAccount(owner: wallet.solana, mint: usdcReserve.mint)

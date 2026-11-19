@@ -165,7 +165,7 @@ extension Workspace {
 
     /// After Confirm: the multisig on each network the card named, then kept here.
     func runMultisigCreate(_ e: Executor) async throws -> String {
-        guard let d = multisigDraft else { throw ExecutionError("The multisig's card is gone; ask for it again.") }
+        guard let d = multisigDraft else { throw ExecutionError("The multisig's card is gone, ask for it again.") }
         if let problem = Safe.ownersProblem(d.keys.map(\.address), threshold: d.threshold) { throw ExecutionError(problem + " Nothing was signed.") }
         for key in d.keys where key.kind == "address" {
             for net in d.networks.compactMap(EVMNetwork.named) where try await Executor.isContract(key.address, on: net) {
@@ -186,8 +186,8 @@ extension Workspace {
         multisigDraft = nil
         withAnimation(StudioView.spring) { detail = "multisig" }
         let nets = made.map(WalletCommand.placeName).joined(separator: ", ")
-        return say("The multisig \(address) is made on \(nets): any \(d.threshold) of its \(d.keys.count) keys move its money. Put money in with «send 10 USDC on \(made.first ?? "base") to Multisig»; it's on the canvas.",
-                   "Мультисиг \(address) создан в \(nets): деньги двигают любые \(d.threshold) из \(d.keys.count) ключей. Положить деньги: «отправь 10 USDC на \(made.first ?? "base") на Multisig»; он на холсте.")
+        return say("The multisig \(address) is made on \(nets): any \(d.threshold) of its \(d.keys.count) keys move its money. Put money in with «send 10 USDC on \(made.first ?? "base") to Multisig». It's on the canvas.",
+                   "Мультисиг \(address) создан в \(nets): деньги двигают любые \(d.threshold) из \(d.keys.count) ключей. Положить деньги: «отправь 10 USDC на \(made.first ?? "base") на Multisig». Он на холсте.")
     }
 
     /// The multisig as an address-book entry: «send 10 USDC on base to Multisig». Only on a network it's made on; the
@@ -235,7 +235,7 @@ extension Workspace {
         guard let owners = (try? await net.rpc.read(m.address, Safe.ownersCall)).flatMap(Safe.owners(in:)),
               let threshold = (try? await net.rpc.read(m.address, Safe.thresholdCall)).flatMap({ ABI.uint(in: $0, word: 0) }),
               let raw = coin ? (try? await net.rpc.balance(m.address)).map(Decimal.init) : (try? await net.rpc.read(contract, ERC20.balanceOf(m.address))).flatMap({ ABI.decimal(in: $0, word: 0) }) else {
-            reply(say("\(net.name)'s node didn't answer for the multisig; try again in a moment.", "Нода \(net.name) не ответила по мультисигу; попробуй через минуту."), note: note)
+            reply(say("\(net.name)'s node didn't answer for the multisig, try again in a moment.", "Нода \(net.name) не ответила по мультисигу, попробуй через минуту."), note: note)
             return
         }
         let scale = pow(Decimal(10), decimals), held = raw / scale
@@ -266,7 +266,7 @@ extension Workspace {
     /// After Confirm: each key here signs the move, then this wallet sends it.
     func runMultisigSend(_ command: WalletCommand, _ e: Executor) async throws -> String {
         guard let p = multisigPayment, p.command == command, let net = EVMNetwork.named(p.net) else {
-            throw ExecutionError("The multisig payment's check is gone; ask for it again.")
+            throw ExecutionError("The multisig payment's check is gone, ask for it again.")
         }
         multisigPayment = nil
         let cosigners: [any TradeSigner] = p.signers.compactMap { k in
@@ -309,7 +309,7 @@ extension Workspace {
                                fill: RouteFill(rawValue: net.key) ?? .check)
             }
             return MoveRoute(title: "Multisig · any \(d.threshold) of \(d.keys.count) keys",
-                             footer: "One transaction per network from this Mac to Safe's factory (Safe 1.4.1, the same contracts and the same address on each). The keys and how many must sign are set in it; ihatecrypto never changes them. Press Confirm.",
+                             footer: "One transaction per network from this Mac to Safe's factory (Safe 1.4.1: the same contracts and the same address on each). The keys and how many must sign are set in it. ihatecrypto never changes them. Press Confirm.",
                              steps: [check] + nets)
         case .multisigSend:
             guard let p = multisigPayment, p.command == command, let net = EVMNetwork.named(p.net) else { return nil }
@@ -324,7 +324,7 @@ extension Workspace {
                                         money: [MoneyMove(place: "Multisig", symbol: p.symbol, was: p.held, after: p.held - p.amount)],
                                         address: p.to.address))
             return MoveRoute(title: "\(amount) from the multisig to \(p.to.name)",
-                             footer: "Each key signs the same move: a plain payment, money only to \(p.to.name). Then this Mac sends it with the signatures and pays the gas; the multisig needs no \(net.gasCoin). Press Confirm.",
+                             footer: "Each key signs the same move: a plain payment, money only to \(p.to.name). Then this Mac sends it with the signatures and pays the gas, and the multisig needs no \(net.gasCoin). Press Confirm.",
                              steps: steps)
         default: return nil
         }
@@ -551,7 +551,7 @@ struct MultisigSetupCard: View {
     func foot(_ d: MultisigDraft) -> String {
         func names(_ keys: ArraySlice<Multisig.Key>) -> String { keys.map { $0.kind == "mac" ? "\(Presence.short) on this Mac" : $0.kind == "ledger" ? "the Ledger" : $0.name }.joined(separator: " and ") }
         let spare = d.keys.dropFirst(d.threshold)
-        return "Every send: \(names(d.keys.prefix(d.threshold)))." + (spare.isEmpty ? "" : " Spare: \(names(spare)).") + " Making it costs only the network fee; Safe takes nothing."
+        return "Every send: \(names(d.keys.prefix(d.threshold)))." + (spare.isEmpty ? "" : " Spare: \(names(spare)).") + " Making it costs only the network fee. Safe takes nothing."
     }
 }
 

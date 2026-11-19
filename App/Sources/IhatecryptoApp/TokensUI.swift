@@ -516,7 +516,7 @@ struct AddFavoriteButton: View {
                 Spacer()
                 Button { close(); saveAddress(a) } label: { Label("Name it and save…", systemImage: Presence.icon) }
                     .buttonStyle(.borderedProminent).disabled(own || same != nil)
-                    .help("A name, its network; the \(Presence.short) prompt shows the whole address before it's saved")
+                    .help("A name, its network. The \(Presence.short) prompt shows the whole address before it's saved")
             }
         }
     }

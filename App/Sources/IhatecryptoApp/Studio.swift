@@ -331,8 +331,11 @@ struct StudioCanvas: View {
                         if ws.thinking || ws.busy || ws.executing || ws.preparing || ws.managesPosition,
                            let last = ws.canvases.first(where: { $0.id == ws.canvasID }), !last.bubbles.isEmpty {
                             SavedBoard(canvas: last).blockMenu(ws.readable(last.title), radius: nil)
-                        } else if ws.currentScheduleKey == nil, !(ws.showAlerts && (!ws.alerts.isEmpty || !ws.loanGuards.isEmpty)) {
-                            // The alerts board is the canvas's answer then: no starter blocks under it.
+                        } else if ws.currentScheduleKey == nil, !(ws.showAlerts && (!ws.alerts.isEmpty || !ws.loanGuards.isEmpty)),
+                                  ws.detail == nil, ws.noteCard == nil, !ws.showReceive, !ws.showFavorites, !ws.showHistory, !ws.showMovers,
+                                  !(PnLBoardState.shared.command != nil && PnLBoardState.shared.canvas == ws.canvasID) {
+                            // A board above (alerts, a token, Top up, a note, Favorites, History, Movers, P/L) is the canvas's
+                            // answer then: the starter blocks are for an empty canvas only.
                             placeholder
                         }
                     }
@@ -509,7 +512,7 @@ struct StudioNode: Identifiable {
                 || ws.blocks.contains { $0.id == "bridge" && $0.status != .info && $0.status != .needsInput }
             if bridging {
                 lines.append(ws.fundingNet.map { "\($0.key == "robinhood" ? "USDG" : "USDC") on \($0.name): \($0.usdc.prefix(6))…\($0.usdc.suffix(4))." } ?? "USDC: Circle's token on Solana, EPjF…Dt1v.")
-                lines.append("Bridge: \(ws.quote?.provider ?? "Relay"), its program on the allowed list; each signature is checked again at Execute.")
+                lines.append("Bridge: \(ws.quote?.provider ?? "Relay"), its program on the allowed list, and each signature is checked again at Execute.")
             }
             if AddressCheck.isEVM(ws.hlAddress) { lines.append("To: your own Hyperliquid account \(ws.hlAddress)") }
             if ws.market != nil { lines.append("Market: \(IntentParser.pretty(ws.intent.asset)) on Hyperliquid.") }
@@ -752,7 +755,7 @@ struct ChatActions: View {
                 if !ready, !ws.preparing, !ws.executing {
                     HStack(spacing: 8) {
                         Label(ws.missingDetails.map { "Execute needs \($0)." }
-                              ?? ws.planBlocker.map { $0.sentence + (ws.planFix == nil ? "" : ws.say(" The button above changes that; then Execute.", " Кнопка выше это исправит, потом Execute.")) }
+                              ?? ws.planBlocker.map { $0.sentence + (ws.planFix == nil ? "" : ws.say(" The button above changes that, then Execute.", " Кнопка выше это исправит, потом Execute.")) }
                               ?? "A rule on the canvas stops this plan.", systemImage: "lock.fill")
                             .font(.ui(10, .semibold)).foregroundStyle(.orange)
                         Spacer(minLength: 4)
@@ -1053,7 +1056,7 @@ struct ChatComposer: View {
                     Label("Refresh", systemImage: "arrow.clockwise").font(.ui(12.5, .bold)).foregroundStyle(Brand.onAccent)
                         .padding(.horizontal, 14).frame(height: 32).background(Capsule().fill(Brand.accent)).contentShape(Capsule())
                 }
-                .buttonStyle(.plain).pointerStyle(.link).help("Ask for the price again; Confirm comes back for 15 s")
+                .buttonStyle(.plain).pointerStyle(.link).help("Ask for the price again, Confirm comes back for 15 s")
             case .quoting:
                 Label("Quoting…", systemImage: "hourglass").font(.ui(12.5, .bold)).foregroundStyle(.secondary)
                     .padding(.horizontal, 14).frame(height: 32).background(Capsule().fill(Color.primary.opacity(0.08)))
