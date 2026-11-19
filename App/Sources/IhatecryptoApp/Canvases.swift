@@ -1334,7 +1334,7 @@ extension Workspace {
                       "Карточка на холсте — нажми Confirm",
                       "Está en el lienzo: confírmalo")
                   // One line: Cancel is on the card. Without a model any next message cancels it, which needs saying.
-                  + (llmClient() == nil ? say(", or say anything else to cancel.", " или напиши что-нибудь другое, чтобы отменить.", ", o di otra cosa para cancelar.") : "."), note: note)
+                  + (llmClient() == nil ? say(", or say anything else to cancel.", ", любое другое сообщение её отменит.", ", o di otra cosa para cancelar.") : "."), note: note)
         }
     }
 

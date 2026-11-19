@@ -242,9 +242,9 @@ struct ReceiveBoard: View {
                     Spacer(minLength: 4)
                     if w == .browser { Self.best }
                 }
-                Text(detail).font(.ui(10.5)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
+                Text(detail).font(.ui(10.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Text(cost).font(.ui(10.5, .semibold)).foregroundStyle(w == .exchange ? AnyShapeStyle(.secondary) : AnyShapeStyle(Brand.profit))
-                    .lineLimit(1).minimumScaleFactor(0.85)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .padding(10)
             .frame(maxWidth: .infinity, alignment: .leading)

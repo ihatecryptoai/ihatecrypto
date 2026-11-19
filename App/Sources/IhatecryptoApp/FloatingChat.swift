@@ -136,7 +136,11 @@ struct FloatingChat: View {
                 // Their own message always brings the end back.
                 .onChange(of: ws.messages.count) {
                     if ws.messages.last?.fromUser == true { follow = true }
-                    if follow { proxy.scrollTo(ChatHistory.end, anchor: .bottom) }
+                    guard follow else { return }
+                    proxy.scrollTo(ChatHistory.end, anchor: .bottom)
+                    // Again once the new message is laid out: a finished reply replacing its draft grew after this turn's
+                    // scroll and left its last line under the field (seen 2026-11-19), as cards did (below).
+                    DispatchQueue.main.async { proxy.scrollTo(ChatHistory.end, anchor: .bottom) }
                 }
                 // Cards come under a reply already shown: in view with it, and when they don't all fit, the question
                 // they answer stays in view from its top (a reply grouped into steps has no id here: the end it is).

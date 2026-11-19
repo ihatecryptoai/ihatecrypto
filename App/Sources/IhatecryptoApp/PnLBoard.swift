@@ -186,7 +186,8 @@ struct PnLBoard: View {
                         Text(masked("realized after fees \(signed(r.realized)) · funding \(signed(r.funding))") + " · \(r.closedTrades) closed, \(r.wins) in profit")
                             .font(.ui(10)).foregroundStyle(.secondary)
                     }
-                    line("Open positions now", r.unrealized, detail: "not realized yet")
+                    // Only with something open: a «+$0.00» row says nothing.
+                    if r.unrealized != 0 { line("Open positions now", r.unrealized, detail: "not realized yet") }
                 }
                 if !state.held.isEmpty { heldSection }
                 if command.coin == nil {
@@ -198,7 +199,8 @@ struct PnLBoard: View {
                             .font(.ui(10)).foregroundStyle(.secondary)
                     }
                 }
-                if !r.byAsset.isEmpty {
+                // One market is the headline again: the list starts at two.
+                if r.byAsset.count > 1 {
                     VStack(alignment: .leading, spacing: 6) {
                         Text("BY MARKET").font(.ui(10, .heavy)).tracking(0.6).foregroundStyle(.secondary)
                         ForEach(r.byAsset.prefix(6), id: \.coin) { a in
@@ -216,7 +218,7 @@ struct PnLBoard: View {
                 if let best = r.best, best.realized > 0 { trade("Best", best) }
                 if let worst = r.worst, worst.realized < 0 { trade("Worst", worst) }
                 Text(onlyHeld ? "The cost is what the wallet paid in stablecoins in the same transaction, read from the network (on Solana: swaps made here). A token that came some other way has no cost."
-                     : "Trading comes from Hyperliquid itself. Lending yield isn't counted separately: it's inside the portfolio change. Money that arrived while the app was closed can look like gain.")
+                     : "Trading comes from Hyperliquid itself. Lending yield is inside the portfolio change. Money that came in while the app was closed may look like a gain.")
                     .font(.ui(10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .padding(16)

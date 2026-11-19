@@ -1086,8 +1086,9 @@ struct ChatComposer: View {
     private func receiptRow(_ r: Receipt, state: Workspace.QuoteState, choice: PrivacyChoice?, buttons: some View) -> some View {
         func cell(_ c: (label: String, value: String, note: String)) -> some View {
             VStack(alignment: .leading, spacing: 2) {
-                Text(c.label).font(.ui(9.5, .semibold)).kerning(0.6).foregroundStyle(.secondary).lineLimit(1)
-                Text(c.value).font(.ui(13, .semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.75)
+                // A second line, never «…» and never under 11 pt: a third of the chat is narrow for «BLOCKCHAIN FEES».
+                Text(c.label).font(.ui(9.5, .semibold)).kerning(0.6).foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(c.value).font(.ui(13, .semibold)).monospacedDigit().lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 if !c.note.isEmpty {
                     Text(c.note).font(.ui(10.5)).foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
@@ -1160,10 +1161,13 @@ struct ChatComposer: View {
             // «$SOL» shows as the token's chip (ComposerField); Shift-Return breaks the line, Return sends.
             ZStack(alignment: .topLeading) {
                 if ws.draft.isEmpty {
-                    Text(waiting ? "Ask about it, change it («make it 0.02»), or something else"
-                         : ws.attached.isEmpty ? "What should we do? / blocks, @ names, $ tokens"
-                         : ws.attached.count == 1 ? "Ask about it, or say what to do with it…" : "Ask about these \(ws.attached.count), or say what to do with them…")
-                        .font(.ui(14)).foregroundStyle(.tertiary).lineLimit(1)
+                    // The long hint where it fits, the short one where it doesn't: never cut with «…».
+                    let hint: (long: String, short: String) = waiting ? ("Ask about it, change it («make it 0.02»), or something else", "Ask or change it")
+                        : ws.attached.isEmpty ? ("What should we do? / blocks, @ names, $ tokens", "What should we do?")
+                        : ws.attached.count == 1 ? ("Ask about it, or say what to do with it", "Ask about it")
+                        : ("Ask about these \(ws.attached.count), or say what to do with them", "Ask about these \(ws.attached.count)")
+                    ViewThatFits(in: .horizontal) { Text(hint.long).fixedSize(); Text(hint.short).fixedSize() }
+                        .font(.ui(14)).foregroundStyle(.tertiary)
                         .padding(.vertical, ComposerField.inset.height).padding(.leading, 5)
                         .allowsHitTesting(false)
                 }
@@ -1485,7 +1489,7 @@ struct Receipt {
         to = sent.name
         chip = "on \(WalletCommand.placeName(r.network))"
         cells = [("YOU PAY", "≈ \(Fmt.num(r.pays)) USDC", "from \(r.from)"),
-                 ("BLOCKCHAIN FEES", fee.map { "≈ \(Fmt.usd($0)) · \(Fmt.num($0 / r.pays * 100, maxFraction: 0))%" } ?? "—", "NEAR Intents + gas, none to us"),
+                 ("FEES", fee.map { "≈ \(Fmt.usd($0)) · \(Fmt.num($0 / r.pays * 100, maxFraction: 0))%" } ?? "—", "NEAR Intents + gas, none to us"),
                  ("ARRIVES", r.seconds.map { $0 >= 120 ? "in ≈ \($0 / 60) min" : "in ≈ \($0) s" } ?? "in a few minutes", r.worth.map { "worth \(Fmt.usd($0))" } ?? "")]
         self.then = then
     }
@@ -1552,9 +1556,10 @@ struct Receipt {
         line = fee == nil ? c.flatMap { ws.swapLine($0) } : nil
         cells = [(!first.label.hasPrefix("FROM") ? first.label : fromNetwork ? "YOU PAY" : "FROM \(payer)",
                   out.map { "\(Fmt.num($0.0, maxFraction: 6)) \($0.1)" } ?? ws.readable(first.title), note(first)),
-                 ("BLOCKCHAIN FEES", fee.map { f in "≈ \(Fmt.usd(f))" + (paid.map { p in " · \(Fmt.num(f / p * 100, maxFraction: 1))%" } ?? "") } ?? "network gas",
+                 ("FEES", fee.map { f in "≈ \(Fmt.usd(f))" + (paid.map { p in " · \(Fmt.num(f / p * 100, maxFraction: 1))%" } ?? "") } ?? "network gas",
                   Self.ours(c) ? "plus our 0.05% on the order" : "none to us"),
-                 (last.label.hasPrefix("TO") ? "ARRIVES" : last.label, ws.readable(last.title), note(last))]
+                 // The kind alone («INTO», «BUY»): the receipt's header names the place, and a third of the chat can't hold both.
+                 (last.label.hasPrefix("TO") ? "ARRIVES" : last.label.components(separatedBy: " · ").first ?? last.label, ws.readable(last.title), note(last))]
     }
 
     /// A send through NEAR Intents: who gets how much, and whether privately.

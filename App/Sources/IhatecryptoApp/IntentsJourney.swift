@@ -434,7 +434,7 @@ struct PrivacyChoiceRows: View {
                             Text(row.value).font(.ui(12, .semibold)).monospacedDigit().lineLimit(1)
                         }
                         Spacer(minLength: 6)
-                        Text(row.note).font(.ui(11)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
+                        Text(row.note).font(.ui(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
             }
@@ -449,7 +449,7 @@ struct PrivacyChoiceRows: View {
                     if isPrivate { Image(systemName: "lock.fill").font(.system(size: 10, weight: .bold)).foregroundStyle(Brand.privacyInk) }
                     Text(title).font(.ui(12.5, .semibold)).foregroundStyle(on ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
                 }
-                Text(line).font(.ui(10.5)).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.85)
+                Text(line).font(.ui(10.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 9).padding(.vertical, 6)

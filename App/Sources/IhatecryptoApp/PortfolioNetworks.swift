@@ -364,7 +364,7 @@ struct NetworkCard: View {
                 .map { name, kind in (name, lines.filter { $0.kind == kind }.reduce(Decimal(0)) { $0 + $1.usd } + (kind == .idle ? stables : 0)) }
                 .filter { $0.1 >= Decimal(string: "0.01")! }.sorted { $0.1 > $1.1 }
             // No count of tokens: the rows under it show them (the user: «убери слово 5 tokens»).
-            if !sums.isEmpty { return sums.map { "\($0.0)\u{00A0}\(masked(Fmt.usd($0.1)))" }.joined(separator: " · ") }   // a no-break space: a word stays with its amount
+            if !sums.isEmpty { return sums.map { "\($0.0)\u{00A0}\(masked(Fmt.usd($0.1)))" }.joined(separator: "\u{00A0}· ") }   // no-break spaces: a word stays with its amount, a «·» with what it follows
             return tokens ? nil : "nothing here yet"
         }
     }
@@ -532,7 +532,7 @@ struct DepositTile: View {
                 HStack(alignment: .top, spacing: 5) {
                     ForEach(stats, id: \.label) { s in
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(masked(s.value)).font(.ui(11, .bold)).foregroundStyle(style.accent).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                            Text(masked(s.value)).font(.ui(11, .bold)).foregroundStyle(style.accent).monospacedDigit().fixedSize()
                             // The app's small text size, not smaller: 7.5 pt read as fine print (the design review).
                             Text(s.label).font(.ui(9)).foregroundStyle(Color(hex: 0xB8C2CC)).lineLimit(1)
                         }

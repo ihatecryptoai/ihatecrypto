@@ -156,7 +156,7 @@ struct AlertsBoard: View {
 
     private func blocks(_ a: PriceAlert) -> [Block] {
         let name = IntentParser.pretty(a.coin).components(separatedBy: " (").first ?? a.coin
-        let now = (ws.markets[a.coin]?.markPx).map { "now \(Fmt.price($0)) · \(Fmt.num(abs(((a.price - $0) / $0 * 100).rounded(1, .plain))))% away" }
+        let now = (ws.markets[a.coin]?.markPx).map { "now\u{00A0}\(Fmt.price($0))\u{00A0}· \(Fmt.num(abs(((a.price - $0) / $0 * 100).rounded(1, .plain))))% away" }
         let markets = Set(ws.markets.keys)
         let steps = (a.steps ?? []).enumerated().map { k, step -> Block in
             // A trade plan reads as the plan it becomes; anything else as the command it is.

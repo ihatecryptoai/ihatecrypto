@@ -533,7 +533,7 @@ struct HeldRow: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 8) {
-                Text(heading).font(.ui(9.5, .semibold)).tracking(0.5).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                Text(heading).font(.ui(9.5, .semibold)).tracking(0.5).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Spacer(minLength: 4)
                 if let today, today != 0 {
                     Text("Today \(masked(signed(today)))").font(.ui(11, .semibold)).foregroundStyle(today < 0 ? Brand.loss : Brand.profit).fixedSize()

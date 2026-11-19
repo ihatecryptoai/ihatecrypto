@@ -1177,7 +1177,7 @@ struct ScheduleItemBoard: View {
         return HStack(alignment: .top, spacing: 10) {
             ForEach(facts + [signs]) { f in
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(f.label).font(.ui(9.5, .semibold)).tracking(1.1).foregroundStyle(.secondary).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(f.label).font(.ui(9.5, .semibold)).tracking(1.1).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     if pick, f.label == "PAYS FROM", let t = task, let a = ws.automationWallet {
                         Menu {
                             Button("«\(a.label)» · by itself, no \(Presence.short)") { ws.setFromActive(key, false) }
