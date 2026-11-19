@@ -1,3 +1,4 @@
+import WalletCore
 import Foundation
 
 /// The five biggest dollar stablecoins — USDT ($184B), USDC ($74B), USDS ($7.1B), USDe ($4.9B), DAI ($4.8B) by DefiLlama on
@@ -20,7 +21,7 @@ public enum Stablecoins {
     static let usdt0 = ["USDT0", "USD₮0"]
 
     public static let byNetwork: [String: [Coin]] = [
-        "solana": [Coin(symbol: "USDC", address: "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v", decimals: 6),
+        "solana": [Coin(symbol: "USDC", address: SolanaMint.usdc, decimals: 6),
                    Coin(symbol: "USDT", address: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", decimals: 6),
                    Coin(symbol: "USDS", address: "USDSwr9ApdHk5bvJKMjzff41FfuX8bSxdKcR81vTwcA", decimals: 6),
                    Coin(symbol: "USDe", address: "DEkqHyPN7GMRJ5cArtQFAWefqbZb33Hyf6s5iCwjEonT", decimals: 9)],
