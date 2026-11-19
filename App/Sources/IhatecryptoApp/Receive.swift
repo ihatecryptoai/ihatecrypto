@@ -150,7 +150,7 @@ struct ReceiveBoard: View {
             }
             HStack(spacing: 6) {
                 if o.coin == .any {
-                    Text("Any token on \(o.network.title) lands at this wallet's address: \(o.network.usdcSymbol), \(o.network.coin ?? "stablecoins"), memecoins…")
+                    Text("Any token on \(o.network.title) lands at this wallet's address: \(o.network.usdcSymbol), \(o.network.coin ?? "stablecoins"), memecoins and the rest.")
                         .font(.ui(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 } else {
                     let presets = Self.presets(o.coin == .usdc ? nil : o.network.coin)
@@ -235,7 +235,7 @@ struct ReceiveBoard: View {
         case .browser: ("macwindow", "Browser wallet", browserNeeds(o).map { "Needs a coin and an amount: \($0)" }
                             ?? (solana ? "Phantom, Solflare, Backpack" : "MetaMask, Rabby, Phantom"), o.network.cost)
         case .phone: ("qrcode.viewfinder", "Phone wallet", o.units != nil ? "scan, the amount is filled in" : "scan, the wallet asks how much", o.network.cost)
-        case .exchange: ("building.columns", "Exchange", "Binance, OKX, Bybit… by address", "the exchange's withdrawal fee")
+        case .exchange: ("building.columns", "Exchange", "Binance, OKX, Bybit and more", "the exchange's withdrawal fee")
         }
         let on = way == w
         return Button { way = w } label: {

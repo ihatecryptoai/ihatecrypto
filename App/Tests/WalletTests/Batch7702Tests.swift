@@ -513,18 +513,18 @@ func forkSwapsTokenForToken() async throws {
     // (2026-11-19, on bcda8742 too). Here only routes through pools.
     KyberSwap.excludesRFQ = true
     defer { KyberSwap.excludesRFQ = false }
-    let usdc0 = try await rpc.tokenBalance(net.usdc, owner: me)
+    let usdc0 = try await rpc.tokenBalance(net.usdc, owner: me), aeroStart = try await held(aero)
     print(try await e.swapOn(net, from: "USDC", to: degen, amount: 2))
     #expect(try await rpc.tokenBalance(net.usdc, owner: me) == usdc0 - 2_000_000)
     #expect(try await held(degen) > 0)
     print(try await e.swapOn(net, from: degen, to: "AERO", amount: nil))
     #expect(try await held(degen) == 0)
-    #expect(try await held(aero) > 0)
+    let aero0 = try await held(aero)
+    #expect(aero0 > aeroStart)
     // 2. ETH → AERO.
     let eth0 = try await rpc.balance(me)
     print(try await e.swapOn(net, from: "ETH", to: "AERO", amount: Decimal(string: "0.001")!))
-    let aero1 = try await held(aero)
-    #expect(aero1 > 0)
+    #expect(try await held(aero) > aero0)
     #expect(try await rpc.balance(me) < eth0 - 1_000_000_000_000_000 + 1)            // the 0.001 ETH and the fees
     #expect(try await held(weth) == weth0)                                          // nothing left wrapped
     // 3. All the AERO back to ETH (the DEGEN leg's too).
