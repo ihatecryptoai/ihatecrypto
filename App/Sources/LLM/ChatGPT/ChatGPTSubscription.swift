@@ -166,12 +166,7 @@ actor ChatGPTClient: LLMClient {
             ],
             timeout: 120
         )
-        let (bytes, response) = try await URLSession.shared.bytes(for: request)
-        if (response as? HTTPURLResponse)?.statusCode != 200 {
-            var body = Data()
-            for try await byte in bytes.prefix(600) { body.append(byte) }
-            try HTTP.check(response, body: body)
-        }
+        let bytes = try await HTTP.stream(request)
         var stream = CodexStream()
         for try await line in bytes.lines {
             let before = stream.text.count

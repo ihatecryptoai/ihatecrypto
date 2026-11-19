@@ -1,3 +1,4 @@
+import WalletCore
 import Foundation
 
 /// Profit and loss, from what is known for sure and what is only approximate:
@@ -308,7 +309,7 @@ public struct CostBasis: Codable, Equatable, Sendable {
         }
     }
 
-    public static let wsol = "So11111111111111111111111111111111111111112"
+    public static let wsol = SolanaMint.wsol
 
     /// A Solana wallet's changes in `mint` from its own transactions, oldest first: tokens in against dollars (Solana's
     /// stablecoins) out in the same transaction, or else SOL out (wrapped too) at `solPrice` then, were bought; with

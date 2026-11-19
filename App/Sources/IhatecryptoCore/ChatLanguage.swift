@@ -1,4 +1,5 @@
 import Foundation
+import WalletCore
 
 /// The language of ihatecrypto's own chat replies: the user's pick in Settings, or on «auto» the language of what they last
 /// wrote themselves. The model is told the same language, so its replies match.
@@ -91,7 +92,7 @@ public enum TokenMentions {
 
     /// A contract or a mint rather than a ticker.
     public static func isAddress(_ token: String) -> Bool {
-        token.wholeMatch(of: /0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44}/) != nil
+        AddressCheck.isEVM(token) || AddressCheck.isSolana(token)
     }
 
     /// The contracts and mints mentioned, to look up.

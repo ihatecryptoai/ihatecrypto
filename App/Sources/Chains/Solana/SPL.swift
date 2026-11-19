@@ -4,9 +4,9 @@ import WalletCore
 
 /// SPL tokens: the address of a token account (ATA) and a checked transfer.
 public enum SPL {
-    public static let tokenProgram = "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+    public static let tokenProgram = SolanaProgram.token
     public static let associatedTokenProgram = "ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL"
-    public static let token2022Program = "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"
+    public static let token2022Program = SolanaProgram.token2022
 
     /// The associated token account of `owner` for `mint`: a program-derived address, off the ed25519 curve. A Token-2022
     /// mint's accounts derive from that program.

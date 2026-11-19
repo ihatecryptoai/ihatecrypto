@@ -143,7 +143,7 @@ public enum TokenResearch {
         let tags = t["tags"] as? [String] ?? []
         let verified = t["isVerified"] as? Bool == true || tags.contains("verified")
         return SolanaToken(name: Holding.plain(t["name"] as? String ?? "?", max: 32), symbol: Holding.plain(t["symbol"] as? String ?? "?"), decimals: decimals,
-                           token2022: t["tokenProgram"] as? String == "TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb" || tags.contains("token-2022"),
+                           token2022: t["tokenProgram"] as? String == SolanaProgram.token2022 || tags.contains("token-2022"),
                            verified: verified, liquidityUSD: dec(t["liquidity"]), freezable: audit["freezeAuthorityDisabled"] as? Bool == false,
                            mintable: audit["mintAuthorityDisabled"] as? Bool == false, topHolders: dec(audit["topHoldersPercentage"]))
     }

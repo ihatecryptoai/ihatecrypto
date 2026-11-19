@@ -78,7 +78,7 @@ public struct SpotAsset: Equatable, Sendable {
 
     /// Checked 2026-09-25 against Jupiter's verified list (isVerified true).
     public static let all = [
-        SpotAsset(symbol: "SOL", mint: "So11111111111111111111111111111111111111112", decimals: 9),
+        SpotAsset(symbol: "SOL", mint: SolanaMint.wsol, decimals: 9),
         SpotAsset(symbol: "BTC", mint: "cbbtcf3aa214zXHbiAZQwf4122FBYbraNdFqgw4iMij", decimals: 8),   // Coinbase Wrapped BTC
         SpotAsset(symbol: "ETH", mint: "7vfCXTUXx5WJV5JADk17DUJ4ksgau7utNKj4b963voxs", decimals: 8),   // Ether (Portal)
         SpotAsset(symbol: "JUP", mint: "JUPyiwrYJFskUPiHa7hkeR8VUtAeFoSYbKedZNsDvCN", decimals: 6),

@@ -22,7 +22,7 @@ public enum Stablecoins {
 
     public static let byNetwork: [String: [Coin]] = [
         "solana": [Coin(symbol: "USDC", address: SolanaMint.usdc, decimals: 6),
-                   Coin(symbol: "USDT", address: "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB", decimals: 6),
+                   Coin(symbol: "USDT", address: SolanaMint.usdt, decimals: 6),
                    Coin(symbol: "USDS", address: "USDSwr9ApdHk5bvJKMjzff41FfuX8bSxdKcR81vTwcA", decimals: 6),
                    Coin(symbol: "USDe", address: "DEkqHyPN7GMRJ5cArtQFAWefqbZb33Hyf6s5iCwjEonT", decimals: 9)],
         "ethereum": [Coin(symbol: "USDC", address: "0xa0b86991c6218b36c1d19d4a2e9eb0ce3606eb48", decimals: 6),

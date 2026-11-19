@@ -93,12 +93,7 @@ public struct OllamaChatClient: LLMClient {
     private func stream(_ r: LLMRequest, think: Bool, partial: @escaping @Sendable (String) -> Void) async throws -> String {
         let request = try HTTP.request(base + "/api/chat", method: "POST", body: try JSONSerialization.data(withJSONObject: body(r, stream: true, think: think)),
                                        contentType: "application/json", headers: [:], timeout: 300)
-        let (bytes, response) = try await URLSession.shared.bytes(for: request)
-        if !(200..<300).contains((response as? HTTPURLResponse)?.statusCode ?? 0) {
-            var body = Data()
-            for try await byte in bytes.prefix(600) { body.append(byte) }
-            try HTTP.check(response, body: body)
-        }
+        let bytes = try await HTTP.stream(request)
         var text = ""
         for try await line in bytes.lines {
             guard let event = (try? JSONSerialization.jsonObject(with: Data(line.utf8))) as? [String: Any] else { continue }
@@ -189,12 +184,7 @@ public struct OpenAIChatClient: LLMClient {
         let request = try HTTP.request(baseURL + "/chat/completions", method: "POST", body: try JSONSerialization.data(withJSONObject: b),
                                        contentType: "application/json", headers: headers.merging(["Accept": "text/event-stream"]) { mine, _ in mine },
                                        timeout: r.thinking ? 180 : 90)
-        let (bytes, response) = try await URLSession.shared.bytes(for: request)
-        if !(200..<300).contains((response as? HTTPURLResponse)?.statusCode ?? 0) {
-            var body = Data()
-            for try await byte in bytes.prefix(600) { body.append(byte) }
-            try HTTP.check(response, body: body)
-        }
+        let bytes = try await HTTP.stream(request)
         var text = "", plain = "", usage: LLMUsage?
         for try await line in bytes.lines {
             // «: OPENROUTER PROCESSING» keep-alives are comments; a line that isn't an event is a plain answer's.

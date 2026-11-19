@@ -372,9 +372,7 @@ extension Workspace {
 
     /// The real dollars and wrapped ether where the app moves money: their tickers on any other contract are a fake.
     static let genuineContracts = Set(EVMNetwork.all.map { $0.usdc.lowercased() } + Stablecoins.byNetwork.values.joined().map { $0.address.lowercased() } + [
-        "0x4200000000000000000000000000000000000006",   // WETH · Base
-        "0x82af49447d8a07e3bd95bd0d56f35241523fbab1",   // WETH · Arbitrum
-        "0xc02aaa39b223fe8d0a0e5c4f27ead9083c756cc2",   // WETH · Ethereum
+        WrappedCoin.opStack, WrappedCoin.arbitrum, WrappedCoin.ethereum,   // WETH · Base, Arbitrum, Ethereum
         "0xdac17f958d2ee523a2206206994597c13d831ec7",   // USDT · Ethereum
         "0xfd086bc7cd5c481dcc9c85ebe478a1c0b69fcbb9",   // USDT · Arbitrum
     ])

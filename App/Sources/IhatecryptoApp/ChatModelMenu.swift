@@ -39,7 +39,7 @@ struct ComposerSuggestion: Identifiable, Equatable {
         let w = word(draft, caret: caret).text
         guard w.hasPrefix("@") || w.hasPrefix("$") else { return nil }
         let address = String(w.dropFirst())
-        return address.wholeMatch(of: /0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44}/) != nil ? address : nil
+        return AddressCheck.isEVM(address) || AddressCheck.isSolana(address) ? address : nil
     }
 
     static func `for`(_ draft: String, caret: Int?, ws: Workspace) -> [ComposerSuggestion] {

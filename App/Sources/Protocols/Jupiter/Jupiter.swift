@@ -6,7 +6,7 @@ import WalletCore
 /// that it is the fee payer and signs (`SolanaTransaction.sign`).
 public enum Jupiter {
     static let base = "https://api.jup.ag/swap/v1"
-    public static let solMint = "So11111111111111111111111111111111111111112"
+    public static let solMint = SolanaMint.wsol
     public static let usdcMint = SolanaMint.usdc
 
     public struct Quote: Sendable {

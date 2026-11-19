@@ -1,3 +1,4 @@
+import WalletCore
 import DeFiKamino
 import ExecutionCore
 import Foundation
@@ -127,7 +128,7 @@ extension Executor {
               let run = try? await rpc.simulate(wire, watch: [wallet.solana], sigVerify: false), run.error == nil,
               let after = run.after[wallet.solana]?.lamports else { return nil }
         let spent = (Decimal(before) - Decimal(after)) / 1_000_000_000
-        return reserve.mint == "So11111111111111111111111111111111111111112" ? spent - amount : spent
+        return reserve.mint == SolanaMint.wsol ? spent - amount : spent
     }
 
     /// The position once Kamino's API shows the move just made (`done`): it lags behind the chain — a first deposit

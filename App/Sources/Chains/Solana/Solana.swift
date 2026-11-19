@@ -442,7 +442,7 @@ extension SolanaNodes {
             guard let genesis = try await node.call("getGenesisHash", []) as? String else { return "The node didn't answer like a Solana node." }
             guard genesis == mainnetGenesis else { return "That node is on another Solana network (devnet or testnet), not mainnet." }
             _ = try await node.call("getTokenAccountsByOwner", ["11111111111111111111111111111111",
-                                                                ["programId": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"], ["encoding": "jsonParsed"]])
+                                                                ["programId": SolanaProgram.token], ["encoding": "jsonParsed"]])
             _ = try await node.call("getLatestBlockhash", [["commitment": "finalized"]])
             return nil
         } catch {

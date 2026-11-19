@@ -148,7 +148,7 @@ extension Executor {
         guard let vault = try await JupiterLend.vaults().first(where: { $0.assetSymbol.uppercased() == wanted }) else {
             throw ExecutionError("Jupiter Lend has no \(symbol) vault.")
         }
-        let native = vault.assetMint == "So11111111111111111111111111111111111111112"
+        let native = vault.assetMint == SolanaMint.wsol
         let name = native ? "SOL" : vault.assetSymbol
         let scale = Decimal(sign: .plus, exponent: vault.decimals, significand: 1)
         let myAsset = try SPL.associatedAccount(owner: wallet.solana, mint: vault.assetMint)
@@ -1027,7 +1027,7 @@ extension Executor {
         guard let reserve = try await Kamino.reserves(market: market).first(where: { $0.symbol.uppercased() == symbol.uppercased() }) else {
             throw ExecutionError("Kamino has no \(symbol) market.")
         }
-        let native = reserve.mint == "So11111111111111111111111111111111111111112"
+        let native = reserve.mint == SolanaMint.wsol
         let supply = try await rpc.call("getTokenSupply", [reserve.mint]) as? [String: Any]
         let decimals = ((supply?["value"] as? [String: Any])?["decimals"] as? NSNumber)?.intValue ?? 6
         let scale = Decimal(sign: .plus, exponent: decimals, significand: 1)

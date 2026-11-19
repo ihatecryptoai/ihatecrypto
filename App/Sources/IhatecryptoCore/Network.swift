@@ -206,8 +206,8 @@ public enum Solana {
             ["jsonrpc": "2.0", "id": 2, "method": "getTokenAccountsByOwner",
              "params": [owner, ["programId": program], ["encoding": "jsonParsed", "commitment": "finalized"]]]
         }
-        async let classicData = HTTP.post(rpc, json: accounts("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"))
-        async let token2022Data = HTTP.post(rpc, json: accounts("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb"))
+        async let classicData = HTTP.post(rpc, json: accounts(SolanaProgram.token))
+        async let token2022Data = HTTP.post(rpc, json: accounts(SolanaProgram.token2022))
         let lamports = try JSONDecoder().decode(Lamports.self, from: try await lamportsData)
         let classic = try JSONDecoder().decode(Tokens.self, from: try await classicData)
         let token2022 = try JSONDecoder().decode(Tokens.self, from: try await token2022Data)
@@ -355,7 +355,7 @@ public enum Near {
 
 public enum Bridge {
     // Dry quotes do not depend on addresses, so the user's own addresses are not sent.
-    static let placeholderRefund = "So11111111111111111111111111111111111111112"
+    static let placeholderRefund = SolanaMint.wsol
     public static let placeholderRecipient = "0x0000000000000000000000000000000000000001"
 
     /// `arrive` = exact USDC to land on HyperCore; `send` = exact USDC to spend from Solana.

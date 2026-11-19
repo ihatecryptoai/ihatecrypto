@@ -98,7 +98,7 @@ public enum SolanaGuard {
         "XzTT4XB8m7sLD2xi6snefSasaswsKCxx5Tifjondogm": "Ondo Global Markets", "KeccakSecp256k11111111111111111111111111111": "the secp256k1 check",
         "jupgfSgfuAXv4B6R2Uxu85Z1qdzgju79s6MfZekN6XS": "Jupiter's maker program",
     ]
-    static let wrappedSOL = "So11111111111111111111111111111111111111112"
+    static let wrappedSOL = SolanaMint.wsol
     /// Relay Depository (github.com/relayprotocol/relay-depository), Anchor program.
     public static let relayDepository = "99vQwtBwYtrqqD9YSXbdum3KBdxPAVxYTaQ3cfnJSrN2"
     public static let kaminoLend = "KLend2g3cP87fffoy8q1mQqGKjrxjC8boSyAYavgmjD"
@@ -237,9 +237,9 @@ public enum SolanaGuard {
     /// lite-api's /swap): sha256("global:route")[0..<8], sha256("global:shared_accounts_route")[0..<8].
     /// What the Touch ID prompt names a swap's output in; another mint shows its raw units.
     static let mintNames: [String: (symbol: String, decimals: Int)] = [
-        "So11111111111111111111111111111111111111112": ("SOL", 9),
+        SolanaMint.wsol: ("SOL", 9),
         SolanaMint.usdc: ("USDC", 6),
-        "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": ("USDT", 6),
+        SolanaMint.usdt: ("USDT", 6),
         // Backpack's stocks, Token-2022 (Kamino's Backpack market): a withdrawal of one names it.
         "SPCXxcqXj6e5dJDVNovHN8744zkbhM2bYudU45BimGb": ("SPCX", 6), "MUxEsUKSMACyw5fZf68wxf5FLnZVhtU9CwH8uNNGay1": ("MU", 6),
         "SKHYhSjuRWHgikq8eRKbtBbpABgJSkd7ytQV14i9EQ3": ("SKHY", 6), "SNDKbwMUQvZhnLnxLduradgLHG5KrPuKwpnrkkGRhfH": ("SNDK", 6),

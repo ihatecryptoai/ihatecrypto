@@ -106,12 +106,8 @@ struct AnthropicClient: LLMClient {
                                        body: try JSONSerialization.data(withJSONObject: body),
                                        contentType: "application/json", headers: sent,
                                        timeout: think ? 180 : 90)
-        let (bytes, response) = try await URLSession.shared.bytes(for: request)
-        if !(200..<300).contains((response as? HTTPURLResponse)?.statusCode ?? 0) {
-            var body = Data()
-            for try await byte in bytes.prefix(600) { body.append(byte) }
-            do { try HTTP.check(response, body: body) } catch { throw AnthropicAPI.explained(error) }
-        }
+        let bytes: URLSession.AsyncBytes
+        do { bytes = try await HTTP.stream(request) } catch { throw AnthropicAPI.explained(error) }
         var stream = AnthropicStream(), ended = false
         for try await line in bytes.lines {
             let before = stream.text.count

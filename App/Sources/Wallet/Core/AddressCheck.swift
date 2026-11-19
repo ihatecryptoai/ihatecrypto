@@ -6,6 +6,10 @@ import Foundation
 public enum AddressCheck {
     /// 0x and 40 hex characters: the shape of an EVM address (its checksum isn't checked here).
     public static func isEVM(_ s: String) -> Bool { s.wholeMatch(of: /0x[0-9a-fA-F]{40}/) != nil }
+    /// 32–44 base58 characters: the shape of a Solana address or mint (that it's a point on the curve isn't checked here).
+    public static func isSolana(_ s: String) -> Bool { s.wholeMatch(of: /[1-9A-HJ-NP-Za-km-z]{32,44}/) != nil }
+    /// Whether a text has an EVM or a Solana address anywhere in it.
+    public static func containsAddress(_ text: String) -> Bool { text.contains(/0x[0-9a-fA-F]{40}|[1-9A-HJ-NP-Za-km-z]{32,44}/) }
 
     public enum Network: String, Codable, CaseIterable, Sendable {
         case solana, hyperliquid, ethereum, arbitrum, base, robinhood, near, tempo, polygon, hyperevm, optimism, bnb

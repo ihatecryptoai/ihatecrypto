@@ -41,6 +41,17 @@ public enum HTTP {
         return data
     }
 
+    /// A streamed reply's bytes; a status outside 2xx throws as `check` does, with the start of its body.
+    public static func stream(_ request: URLRequest) async throws -> URLSession.AsyncBytes {
+        let (bytes, response) = try await URLSession.shared.bytes(for: request)
+        if !(200..<300).contains((response as? HTTPURLResponse)?.statusCode ?? 0) {
+            var body = Data()
+            for try await byte in bytes.prefix(600) { body.append(byte) }
+            try check(response, body: body)
+        }
+        return bytes
+    }
+
     public static func check(_ response: URLResponse, body: Data) throws {
         let code = (response as? HTTPURLResponse)?.statusCode ?? 0
         guard (200..<300).contains(code) else {

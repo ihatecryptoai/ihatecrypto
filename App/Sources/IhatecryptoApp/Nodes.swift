@@ -90,46 +90,38 @@ nonisolated enum NodeStore {
         guard AgentAPI.key != nil else { throw ExecutionError("Add the Agent API key first: Settings › General › Agent wallet key.") }
     }
 
+    /// A secret of this service in the Keychain (this device only, readable while unlocked); nil when there's none.
+    private static func secret(_ account: String) -> String? {
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account,
+                                kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+        return String(decoding: data, as: UTF8.self)
+    }
+
+    /// Replaces the secret; nil removes it.
+    private static func setSecret(_ account: String, _ value: String?) {
+        let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: account]
+        SecItemDelete(q as CFDictionary)
+        guard let value else { return }
+        var add = q
+        add[kSecValueData as String] = Data(value.utf8)
+        add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
+        SecItemAdd(add as CFDictionary, nil)
+    }
+
     /// The agent wallet's grant token (ngt_…): a bearer secret that lets this Mac act within the owner's policy.
     static var agentGrant: String? {
-        get {
-            let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: "agentgrant",
-                                    kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
-            var out: CFTypeRef?
-            guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
-            return String(decoding: data, as: UTF8.self)
-        }
-        set {
-            let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: "agentgrant"]
-            SecItemDelete(q as CFDictionary)
-            if let newValue {
-                var add = q
-                add[kSecValueData as String] = Data(newValue.utf8)
-                add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-                SecItemAdd(add as CFDictionary, nil)
-            }
-        }
+        get { secret("agentgrant") }
+        set { setSecret("agentgrant", newValue) }
     }
 
     /// NEAR Intents' Agent API partner key (naa_…), in the Keychain beside 1Click's; read at launch. Set, it goes on the
     /// Agent API's requests at once; nil removes it.
     static var agentKey: String? {
-        get {
-            let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: "agentapi",
-                                    kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
-            var out: CFTypeRef?
-            guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
-            return String(decoding: data, as: UTF8.self)
-        }
+        get { secret("agentapi") }
         set {
-            let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: "agentapi"]
-            SecItemDelete(q as CFDictionary)
-            if let newValue {
-                var add = q
-                add[kSecValueData as String] = Data(newValue.utf8)
-                add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-                SecItemAdd(add as CFDictionary, nil)
-            }
+            setSecret("agentapi", newValue)
             AgentAPI.key = newValue
         }
     }
@@ -137,22 +129,9 @@ nonisolated enum NodeStore {
     /// The NEAR Intents partner key (a JWT), in the Keychain beside the nodes; nil removes it. Set, it goes on 1Click's
     /// requests at once.
     static var oneClickKey: String? {
-        get {
-            let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: "1click",
-                                    kSecReturnData as String: true, kSecMatchLimit as String: kSecMatchLimitOne]
-            var out: CFTypeRef?
-            guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
-            return String(decoding: data, as: UTF8.self)
-        }
+        get { secret("1click") }
         set {
-            let q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service, kSecAttrAccount as String: "1click"]
-            SecItemDelete(q as CFDictionary)
-            if let newValue {
-                var add = q
-                add[kSecValueData as String] = Data(newValue.utf8)
-                add[kSecAttrAccessible as String] = kSecAttrAccessibleWhenUnlockedThisDeviceOnly
-                SecItemAdd(add as CFDictionary, nil)
-            }
+            setSecret("1click", newValue)
             OneClick.key = newValue
         }
     }

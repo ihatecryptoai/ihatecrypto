@@ -257,8 +257,8 @@ public enum Kamino {
         }
     }
 
-    static let symbols = [SolanaMint.usdc: "USDC", "Es9vMFrzaCERmJfrF4H2FYD4KCoNkY11McCe8BenwNYB": "USDT",
-                          "So11111111111111111111111111111111111111112": "SOL"]
+    static let symbols = [SolanaMint.usdc: "USDC", SolanaMint.usdt: "USDT",
+                          SolanaMint.wsol: "SOL"]
 
     static func dec(_ v: Any?) -> Decimal { (v as? String).flatMap { Decimal(string: $0) } ?? (v as? NSNumber)?.decimalValue ?? 0 }
 

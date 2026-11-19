@@ -104,9 +104,12 @@ public struct NearAI: LLMProvider {
     /// The reply's signature, fetched (it can lag a moment) and checked: the text must be the hashes of these exact
     /// bytes, the signer the attested model key (or the gateway's), the ed25519 signature valid.
     static func proof(id: String, model: String, request: Data, response: Data, verified v: NearAttestation.Verified, key: String) async -> ReplyProof {
-        var c = URLComponents(string: base + "/signature/" + id)!
+        // The id comes in the gateway's reply: escaped as one path segment, and a URL that still won't form is no proof.
+        guard let segment = id.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(.init(charactersIn: "-_."))),
+              var c = URLComponents(string: base + "/signature/" + segment) else { return .unverified("the reply's id isn't usable") }
         c.queryItems = [.init(name: "model", value: model), .init(name: "signing_algo", value: "ed25519")]
-        var u = URLRequest(url: c.url!, timeoutInterval: 20)
+        guard let url = c.url else { return .unverified("the reply's id isn't usable") }
+        var u = URLRequest(url: url, timeoutInterval: 20)
         u.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
         for attempt in 0..<4 {
             if attempt > 0 { try? await Task.sleep(for: .seconds(1)) }
