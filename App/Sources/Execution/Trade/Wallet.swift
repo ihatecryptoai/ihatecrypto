@@ -93,7 +93,7 @@ extension Executor {
         let free = try await Hyperliquid.balance(user: wallet.evm).withdrawable
         guard usdc <= free else { throw ExecutionError("\(Fmt.usd(free)) free on Hyperliquid; gas for \(net.name) needs \(Fmt.usd(usdc)).") }
         let quote = try await relayQuote(user: wallet.evm, recipient: wallet.evm, originChain: Relay.Chain.hyperliquid, destinationChain: net.relayChain,
-                                          originCurrency: Relay.Currency.hyperliquidUSDC, destinationCurrency: "0x0000000000000000000000000000000000000000",
+                                          originCurrency: Relay.Currency.hyperliquidUSDC, destinationCurrency: EVMAddress.zero,
                                           amount: units)
         let worth = Decimal(string: quote.amountOutUSD) ?? 0
         guard worth > 0 else { throw ExecutionError("Relay doesn't quote \(net.gasCoin) on \(net.name) from Hyperliquid now. Nothing was signed.") }

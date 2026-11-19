@@ -739,7 +739,7 @@ extension Executor {
         /// Relay's quote with every check: from and to this wallet, its call to the proxy after an exact approve, what it gives.
         func checked() async throws -> Relay.EVMStep {
             let quote = try await relayQuote(user: me, recipient: me, originChain: chain, destinationChain: chain, originCurrency: net.usdc,
-                                              destinationCurrency: "0x0000000000000000000000000000000000000000", amount: units, units: "\(net.raw(units))")
+                                              destinationCurrency: EVMAddress.zero, amount: units, units: "\(net.raw(units))")
             let binding = BindingGuard.check(["sender": quote.sender.lowercased(), "recipient": quote.recipient.lowercased()],
                                              expected: ["sender": me.lowercased(), "recipient": me.lowercased()], subject: "Relay quote")
             guard binding.ok else { throw GuardStop(binding.problems.joined(separator: " ")) }
