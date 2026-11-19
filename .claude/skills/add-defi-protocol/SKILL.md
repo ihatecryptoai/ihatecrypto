@@ -75,12 +75,12 @@ for a Solana lending protocol; JupiterZ/KyberSwap for a new swap way.
 - Build: the «switch must be exhaustive» errors list the rest of the places (Modules, LocalSigner, Canvases,
   Execution, Blocks, Browser, Wallets). Switches with a `default:` don't complain: grep for the neighbouring
   protocol's case (`grep -n 'aaveBorrow' -r App/Sources`) to find them.
-- `IhatecryptoApp/Execution.swift`: the dispatch to the executor; `refusalBeforeCard` for what the balances already
+- `IhatecryptoApp/Execution.swift`: the dispatch to the executor (`move`); `ExecutionSteps.swift`: `refusalBeforeCard` for what the balances already
   show can't work (nothing to borrow against, no debt to repay) — only once they've loaded (`solana != nil`), with
   the way that works in the reply, in English and Russian (`say(en, ru)`).
 - What the scenarios and the live run need to see goes into `/state` (`DebugAPI.swift` balances): uitest's
-  `only_if: {"balance": "<key>", "at_least" | "below": N}` picks the scenario that fits what the test wallet holds. `IhatecryptoApp/Canvases.swift`: the route card — steps FROM → protocol → TO, numbers quoted while
-  the card waits (the `swapQuote` loop, every 30 s), a warning line for the risk. Design rules: everything as cards
+  `only_if: {"balance": "<key>", "at_least" | "below": N}` picks the scenario that fits what the test wallet holds. `IhatecryptoApp/Canvases.swift` and `CanvasRoutes.swift`: the route card — steps FROM → protocol → TO, numbers quoted
+  while the card waits (`CanvasQuotes.swift`: the `swapQuote` loop, every 30 s), a warning line for the risk. Design rules: everything as cards
   in the chat, nothing disappears from the canvas.
 - The portfolio: money put into the protocol stays visible — `Workspace` refresh and `PortfolioNetworks` lines (a
   debt shown and subtracted, so the total stays true).
