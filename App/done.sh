@@ -48,7 +48,19 @@ if (( ! $#words )); then
 fi
 # Nothing changed since the last green and nothing asked for: nothing to check.
 if (( ! $#words && ! $#changed )); then echo "nothing in Sources, Tests or the UI tests changed since the last green: nothing to check"; exit 0; fi
-fail() { [[ -n $devpid ]] && wait $devpid 2>/dev/null; echo "\nNOT DONE: $1" >&2; echo "$(date '+%F %R')  ${words[*]}  failed: ${1%%:*}" >> $OUT/history; exit 1 }
+# For the owner's analytics: each stage's seconds, and one JSON line per run in runs.jsonl (it accumulates).
+zmodload zsh/datetime
+typeset -A took
+t0=$EPOCHSECONDS stage_at=$EPOCHSECONDS stage_name=
+tier=$( (( ! $#words )) && echo build || { (( model )) && echo chat || echo ui } )
+stage() { [[ -n $stage_name ]] && took[$stage_name]=$(( EPOCHSECONDS - stage_at )); stage_name=$1 stage_at=$EPOCHSECONDS; [[ -n $1 ]] && echo "── $1" }
+record() {  # $1 = green | failed: <what>
+  stage ""
+  local times="" k; for k in ${(k)took}; do times+="${times:+, }\"$k\": ${took[$k]}"; done
+  print -r -- "{\"at\": \"$(date '+%FT%T%z')\", \"head\": \"$(git rev-parse --short HEAD)\", \"tier\": \"$tier\", \"model\": $(( model && $#words ? 1 : 0 )), \"words\": \"${words[*]}\", \"result\": \"${1//\"/'}\", \"seconds\": $(( EPOCHSECONDS - t0 )), \"stages\": {$times}}" >> $OUT/runs.jsonl
+  echo "$(date '+%F %R')  ${words[*]}  $1  ($tier, $(( EPOCHSECONDS - t0 )) s)" >> $OUT/history
+}
+fail() { [[ -n $devpid ]] && wait $devpid 2>/dev/null; echo "\nNOT DONE: $1" >&2; record "failed: ${1%%:*}"; exit 1 }
 # One run at a time per checkout: a second one would wipe this one's pictures and drive the same Dev window at once.
 zmodload zsh/system
 : >> $OUT/lock   # flock doesn't create it
@@ -57,7 +69,7 @@ zsystem flock -t 0 -f lock $OUT/lock 2>/dev/null \
 rm -rf $OUT/*.log(N) $OUT/shots $OUT/small $OUT/review $OUT/summary.json
 touch $OUT/started   # after the lock: a run waiting for it mustn't move this one's start
 
-echo "── build"
+stage build
 { swift build && swift build --build-tests } > $OUT/build.log 2>&1 \
   || { grep -m 20 'error:' $OUT/build.log || tail -20 $OUT/build.log; fail "swift build: $PWD/$OUT/build.log" }
 
@@ -75,7 +87,7 @@ if (( $#words )) && devstale; then
   devpid=$!
 fi
 
-echo "── tests"
+stage tests
 swift test --skip-build > $OUT/test.log 2>&1; rc=$?
 # Swift Testing: a «✘ Test … failed after» line per failed test, and a «Test run with N tests» line per run (several).
 failed=$(grep -E '^[^ ]+ Test .* failed after' $OUT/test.log | grep -vc ' Test run with ')
@@ -85,10 +97,10 @@ echo "$passed passed, $failed failed"
 (( rc == 0 )) || { grep -E '^[^ ]+ Test .* failed after|error:' $OUT/test.log | grep -v ' Test run with ' | head -20
                    fail "swift test ($failed failed): $PWD/$OUT/test.log" }
 
-echo "── lint"
+stage lint
 ./lint.sh > $OUT/lint.log 2>&1 || { head -30 $OUT/lint.log; fail "./lint.sh: $PWD/$OUT/lint.log" }
 
-echo "── UI"
+stage UI
 # The token is in the sandbox's container; a Dev from before the sandbox kept it outside.
 api() { curl -sf -m 3 -o /dev/null -H "Authorization: Bearer $(cat ~/Library/Containers/app.ihatecrypto.mac.dev/Data/Library/Application\ Support/ihatecrypto-dev/debug-token 2>/dev/null || cat ~/Library/Application\ Support/ihatecrypto-dev/debug-token 2>/dev/null)" http://127.0.0.1:51790/state }
 if [[ -n $devpid ]]; then
@@ -113,7 +125,7 @@ fi
 shots=($OUT/shots/*.png(N))
 if [[ $ui != skipped* ]]; then
   (( $#shots )) || fail "the UI step left no pictures: no scenario name contains «${words[*]}», all were skipped, or screencapture lacks the Screen Recording right"
-  echo "── design review"
+  stage "design review"
   read -r -d '' RULES <<'EOF'
 You are a strict design reviewer for ihatecrypto, a macOS wallet. The picture is its main window right after a UI test sent the chat message of the scenario named above. Layout: a wallet rail on the left, a canvas with framed boards and cards, a floating chat panel. The look is monochrome with one orange accent.
 
@@ -168,6 +180,7 @@ for line in sys.stdin:
   (( bad )) && fail "design review said «плохо» or didn't answer. Look at the pictures yourself ($PWD/$OUT/shots), fix, run again."
 fi
 
+record green
 python3 -I - $PWD/$OUT $passed $failed "$ui" $(git rev-parse --short HEAD) $words <<'EOF'
 import glob, json, os, sys, time
 out, passed, failed, ui, head, *words = sys.argv[1:]
@@ -178,10 +191,10 @@ for shot in sorted(glob.glob(os.path.join(out, "shots", "*.png"))):
 json.dump({"at": time.strftime("%Y-%m-%dT%H:%M:%S%z"), "head": head, "words": words,
            "ran": ["swift build", "swift build --build-tests", "swift test --skip-build", "./lint.sh"]
                   + ([] if ui.startswith("skipped") else ["Tools/uitest.py", "design review"]),
-           "tests": {"passed": int(passed), "failed": int(failed)}, "lint": "clean", "ui": ui, "reviews": reviews},
+           "tests": {"passed": int(passed), "failed": int(failed)}, "lint": "clean", "ui": ui, "reviews": reviews,
+           "run": json.loads(open(os.path.join(out, "runs.jsonl")).read().splitlines()[-1])},
           open(os.path.join(out, "summary.json"), "w"), ensure_ascii=False, indent=2)
 EOF
 # The start's time: what changed while this ran isn't checked. A --skip made meanwhile (newer) is kept, not undone.
 [[ $STAMP -nt $OUT/started ]] || touch -r $OUT/started $STAMP
-echo "$(date '+%F %R')  ${words[*]}  green" >> $OUT/history
-echo "\nDONE: green. $PWD/$OUT/summary.json"
+echo "\nDONE: green in $(( EPOCHSECONDS - t0 )) s ($tier). $PWD/$OUT/summary.json · every run: $PWD/$OUT/runs.jsonl"
