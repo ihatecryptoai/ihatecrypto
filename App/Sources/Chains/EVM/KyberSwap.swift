@@ -10,6 +10,9 @@ public enum KyberSwap {
     public static let chains: [UInt64: String] = [1: "ethereum", 10: "optimism", 56: "bsc", 137: "polygon", 999: "hyperevm",
                                                   8453: "base", 42161: "arbitrum"]
     static let api = "https://aggregator-api.kyberswap.com"
+    /// Fork tests only: routes without a market maker's signed quote (RFQ, e.g. Bebop). Such a quote is made for the live
+    /// chain and lives seconds; a cold anvil fork took minutes to mine the swap and it reverted. The app leaves it false.
+    public nonisolated(unsafe) static var excludesRFQ = false
 
     /// What a swap call does, as the router reads its descriptor (SwapDescriptionV2): the tokens in and out, how much goes
     /// in, the least that must come out, who gets it, who else takes a fee, and whether a permit rides along.
@@ -81,7 +84,7 @@ public enum KyberSwap {
     /// The route for `amount` (smallest units) of `from` into `to` on the network.
     public static func route(chainId: UInt64, from: String, to: String, amount: Decimal) async throws -> Route {
         guard let chain = chains[chainId] else { throw WalletError("KyberSwap doesn't serve network \(chainId).") }
-        let ask = request("/\(chain)/api/v1/routes?tokenIn=\(from)&tokenOut=\(to)&amountIn=\(NSDecimalNumber(decimal: amount).stringValue)")
+        let ask = request("/\(chain)/api/v1/routes?tokenIn=\(from)&tokenOut=\(to)&amountIn=\(NSDecimalNumber(decimal: amount).stringValue)\(excludesRFQ ? "&excludeRFQSources=true" : "")")
         return try await RPCRetry.run({ try await URLSession.shared.data(for: ask) }) { data, status in
             guard status == 200, let j = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any],
                   let d = j["data"] as? [String: Any], let s = d["routeSummary"] as? [String: Any],

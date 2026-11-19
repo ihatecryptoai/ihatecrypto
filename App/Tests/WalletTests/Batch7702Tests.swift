@@ -489,8 +489,8 @@ func forkV4SwapThroughAVouchedHook() async throws {
 }
 
 /// One token for another on an anvil fork of Base (NET=base Tools/fork7702.sh), through the executor's own swapOn on a copy
-/// of Base whose node is the fork: ETH → AERO (a v4 pool of ETH itself, or wrapped first, whichever gives more) and all
-/// of it back to ETH; USDC → DEGEN → AERO without ETH; ETH ↔ WETH as a wrap and an unwrap. No WETH is left behind, and the
+/// of Base whose node is the fork: USDC → DEGEN → AERO without ETH; ETH → AERO (a v4 pool of ETH itself, or wrapped first,
+/// whichever gives more) and all the AERO back to ETH; ETH ↔ WETH as a wrap and an unwrap. No WETH is left behind, and the
 /// signer's rules refuse coins sent to anything but the network's WETH or a v4 swap of them.
 @Test(.enabled(if: ProcessInfo.processInfo.environment["IHATECRYPTO_ANVIL_CHAIN"] == "8453"))
 func forkSwapsTokenForToken() async throws {
@@ -508,20 +508,11 @@ func forkSwapsTokenForToken() async throws {
     func held(_ t: String) async throws -> Decimal { try await e.balance(t, on: rpc) }
     let weth0 = try await held(weth)
 
-    // 1. ETH → AERO.
-    let eth0 = try await rpc.balance(me)
-    print(try await e.swapOn(net, from: "ETH", to: "AERO", amount: Decimal(string: "0.001")!))
-    let aero1 = try await held(aero)
-    #expect(aero1 > 0)
-    #expect(try await rpc.balance(me) < eth0 - 1_000_000_000_000_000 + 1)            // the 0.001 ETH and the fees
-    #expect(try await held(weth) == weth0)                                          // nothing left wrapped
-    // 2. All the AERO back to ETH.
-    let eth1 = try await rpc.balance(me)
-    print(try await e.swapOn(net, from: "AERO", to: "ETH", amount: nil))
-    #expect(try await held(aero) == 0)
-    #expect(try await rpc.balance(me) > eth1)
-    #expect(try await held(weth) == weth0)                                          // unwrapped, or never wrapped
-    // 3. Token for token without the coin: 2 USDC → DEGEN, then all the DEGEN → AERO.
+    // 1. Token for token without the coin: 2 USDC → DEGEN, then all the DEGEN → AERO. KyberSwap's best route was a market
+    // maker's signed quote (Bebop): it passed the dry run, then reverted once the cold fork had mined it minutes later
+    // (2026-11-19, on bcda8742 too). Here only routes through pools.
+    KyberSwap.excludesRFQ = true
+    defer { KyberSwap.excludesRFQ = false }
     let usdc0 = try await rpc.tokenBalance(net.usdc, owner: me)
     print(try await e.swapOn(net, from: "USDC", to: degen, amount: 2))
     #expect(try await rpc.tokenBalance(net.usdc, owner: me) == usdc0 - 2_000_000)
@@ -529,6 +520,19 @@ func forkSwapsTokenForToken() async throws {
     print(try await e.swapOn(net, from: degen, to: "AERO", amount: nil))
     #expect(try await held(degen) == 0)
     #expect(try await held(aero) > 0)
+    // 2. ETH → AERO.
+    let eth0 = try await rpc.balance(me)
+    print(try await e.swapOn(net, from: "ETH", to: "AERO", amount: Decimal(string: "0.001")!))
+    let aero1 = try await held(aero)
+    #expect(aero1 > 0)
+    #expect(try await rpc.balance(me) < eth0 - 1_000_000_000_000_000 + 1)            // the 0.001 ETH and the fees
+    #expect(try await held(weth) == weth0)                                          // nothing left wrapped
+    // 3. All the AERO back to ETH (the DEGEN leg's too).
+    let eth1 = try await rpc.balance(me)
+    print(try await e.swapOn(net, from: "AERO", to: "ETH", amount: nil))
+    #expect(try await held(aero) == 0)
+    #expect(try await rpc.balance(me) > eth1)
+    #expect(try await held(weth) == weth0)                                          // unwrapped, or never wrapped
     // 4. ETH ↔ WETH: a wrap, then an unwrap of all of it.
     print(try await e.swapOn(net, from: "ETH", to: "WETH", amount: Decimal(string: "0.0005")!))
     #expect(try await held(weth) == weth0 + 500_000_000_000_000)
