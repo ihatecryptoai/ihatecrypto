@@ -608,6 +608,7 @@ struct NextStepsBoard: View {
 /// with «Recommended», the comment. Once one is picked (`answered`) only the pick keeps the accent edge, with a check;
 /// while ↑↓ walk them (`keyed` not nil) only the one the keys are on has it, with a tint.
 struct OptionCard: View {
+    @Environment(Workspace.self) private var ws
     let option: ChatRouter.Option
     var icon: String?
     var compact = false
@@ -626,7 +627,8 @@ struct OptionCard: View {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(option.title).font(.ui(compact ? 13 : 14, .heavy)).fixedSize(horizontal: false, vertical: true)
                     if option.recommended {
-                        Text("Recommended").font(.ui(10, .bold)).foregroundStyle(Brand.onAccent).lineLimit(1).fixedSize()
+                        // In the chat's language, as the reply above it is.
+                        Text(ws.say("Recommended", "Рекомендую", "Recomendado")).font(.ui(10, .bold)).foregroundStyle(Brand.onAccent).lineLimit(1).fixedSize()
                             .padding(.horizontal, 7).padding(.vertical, 2)
                             .background(Capsule().fill(Brand.accent))
                     }

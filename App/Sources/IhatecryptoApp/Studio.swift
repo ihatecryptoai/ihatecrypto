@@ -1530,7 +1530,8 @@ struct Receipt {
         icon = Self.icon(header)
         amount = ws.readable(route.title)
         func moved(_ b: ActivityBubble) -> String? {
-            b.money?.first.map { "\(WalletCommand.placeName($0.place)) \(Fmt.num($0.was, maxFraction: 4)) → \(Fmt.num($0.after, maxFraction: 4))" }
+            // The same precision as the card's MONEY box (MoneyLine.amount): one balance, one figure.
+            b.money?.first.map { "\(WalletCommand.placeName($0.place)) \(MoneyLine.amount($0.was, $0.symbol)) → \(MoneyLine.amount($0.after, $0.symbol))" }
         }
         func note(_ b: ActivityBubble) -> String { moved(b) ?? b.lines.first.map(ws.readable) ?? "" }
         guard let last else {

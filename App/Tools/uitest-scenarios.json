@@ -320,13 +320,14 @@
     }
   },
   {
-    "name": "Russian in → Russian out: ihatecrypto's own «Understood» reply",
+    "name": "Russian in → Russian out: ihatecrypto's own «card on the canvas» reply, no English command in it",
     "send": [
       "положи 1 USDC в Jupiter"
     ],
     "expect": {
       "pending_kind": "wallet",
-      "reply_contains": "Понял"
+      "reply_contains": "Карточка на холсте",
+      "reply_lacks": "deposit"
     },
     "only_if": {
       "balance": "solanaUSDC",

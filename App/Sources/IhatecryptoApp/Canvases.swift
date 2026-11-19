@@ -1329,8 +1329,9 @@ extension Workspace {
             pendingText = readable(command.summary)
             if quiet { return }
             reply(say("Understood: \(readable(command.summary)). It’s on the canvas — Sign it",
-                      "Понял: \(readable(command.summary)). Карточка на холсте — нажми Confirm",
-                      "Entendido: \(readable(command.summary)). Está en el lienzo: confírmalo")
+                      // The command's form is English: in another language the card on the canvas names the move.
+                      "Карточка на холсте — нажми Confirm",
+                      "Está en el lienzo: confírmalo")
                   + orCancel(say(", or say anything else to cancel.", " или напиши что-нибудь другое, чтобы отменить.", ", o di otra cosa para cancelar.")), note: note)
         }
     }

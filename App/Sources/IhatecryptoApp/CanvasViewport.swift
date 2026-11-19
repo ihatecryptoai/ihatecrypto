@@ -290,7 +290,7 @@ struct StatusChip: View {
     let tint: Color
 
     var body: some View {
-        Text(text).font(.ui(10)).foregroundStyle(tint)
+        Text(text).font(.ui(11, .semibold)).foregroundStyle(tint)
             .padding(.horizontal, 9).padding(.vertical, 4)
             .background(Capsule().fill(tint.opacity(0.12)))
     }
