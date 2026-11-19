@@ -612,7 +612,7 @@ struct AssetActions: View {
                     pill(p.title, p.icon, help: "Puts “\(p.phrase)” into the chat") { ws.suggest(p.phrase) }
                 }
             }
-            if let source { Text(source).font(.ui(10)).foregroundStyle(.tertiary).lineLimit(1) }
+            if let source { Text(source).font(.ui(10)).foregroundStyle(.secondary).lineLimit(1) }
         }
     }
 

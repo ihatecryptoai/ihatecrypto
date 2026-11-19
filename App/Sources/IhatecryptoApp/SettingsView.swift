@@ -102,7 +102,7 @@ struct SettingsView: View {
             Spacer()
             #if DEBUG_API
             Divider().padding(.vertical, 8)
-            Text("DEVELOPER").font(.ui(10, .semibold)).tracking(1).foregroundStyle(.tertiary).padding(.leading, 10)
+            Text("DEVELOPER").font(.ui(10, .semibold)).tracking(1).foregroundStyle(.secondary).padding(.leading, 10)
             tabButton(.debugging)
             #endif
         }

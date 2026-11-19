@@ -419,7 +419,7 @@ struct ModelCompanyLogo: View {
                 Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fit)
             }
         } else {
-            Text(company.name.prefix(1)).font(.ui(size * 0.5, .bold)).foregroundStyle(.white)
+            Text(company.name.prefix(1)).font(.mark(size * 0.5, .bold)).foregroundStyle(.white)
         }
     }
 }

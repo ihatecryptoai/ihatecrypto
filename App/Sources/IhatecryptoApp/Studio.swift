@@ -1100,7 +1100,7 @@ struct ChatComposer: View {
         return VStack(alignment: .leading, spacing: 8) {
             // P3: the switch says which way it goes, so no header over it.
             if choice == nil {
-                Label(r.header, systemImage: r.icon).font(.ui(10.5, .semibold)).kerning(0.6).foregroundStyle(Brand.accentInk).lineLimit(1)
+                Label(r.header, systemImage: r.icon).font(.ui(10.5, .semibold)).kerning(0.6).foregroundStyle(.secondary).lineLimit(1)
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 if let to = r.to {
@@ -1259,7 +1259,7 @@ struct ChatComposer: View {
                 .onChange(of: keyedRow) { if let keyedRow { proxy.scrollTo(keyedRow) } }
             }
             Text(rows.count > 8 ? "\(rows.count) · scroll or ↑↓ · Return puts it in · Esc closes" : "↑↓ choose · Return puts it in · Esc closes")
-                .font(.ui(10)).foregroundStyle(.tertiary).padding(.horizontal, 9).padding(.top, 2)
+                .font(.ui(10)).foregroundStyle(.secondary).padding(.horizontal, 9).padding(.top, 2)
         }
         .padding(5)
         .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Brand.glassFill))
@@ -1422,7 +1422,8 @@ struct RailRound: ButtonStyle {
     }
 }
 
-/// How long the price on a card still holds: a ring that empties over `Workspace.quoteLife`, then «price over 15 s old».
+/// How long the price on a card still holds: a grey ring that empties over `Workspace.quoteLife`, then «price over 15 s old».
+/// Grey, as the receipt's kicker: orange is Confirm's and the frame's (the owner, 2026-11-19).
 private struct QuoteClock: View {
     let state: Workspace.QuoteState
 
@@ -1431,7 +1432,7 @@ private struct QuoteClock: View {
         case .fresh(let left):
             HStack(spacing: 5) {
                 Circle().stroke(Color.primary.opacity(0.14), lineWidth: 2.2)
-                    .overlay(Circle().trim(from: 0, to: min(1, Double(left) / Workspace.quoteLife)).stroke(Brand.accent, style: StrokeStyle(lineWidth: 2.2, lineCap: .round)).rotationEffect(.degrees(-90)))
+                    .overlay(Circle().trim(from: 0, to: min(1, Double(left) / Workspace.quoteLife)).stroke(Color.secondary, style: StrokeStyle(lineWidth: 2.2, lineCap: .round)).rotationEffect(.degrees(-90)))
                     .frame(width: 13, height: 13)
                 Text("price held \(left) s").monospacedDigit()
             }

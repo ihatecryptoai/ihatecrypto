@@ -39,7 +39,7 @@ struct CanvasList: View {
             }
             let items = ws.canvases.sorted { $0.updated > $1.updated }
             if items.isEmpty {
-                Text("Each conversation gets its own canvas and is kept here.").font(.ui(10)).foregroundStyle(.tertiary)
+                Text("Each conversation gets its own canvas and is kept here.").font(.ui(10)).foregroundStyle(.secondary)
             }
             // A canvas dropped anywhere but on a folder leaves its folder.
             ScrollView { rows(items) }.scrollIndicators(.never)
@@ -208,7 +208,7 @@ struct FolderRow: View {
                     }
                     Text(name).font(.ui(12.5, .semibold)).lineLimit(1)
                     Spacer(minLength: 0)
-                    Text("\(count)").font(.ui(10)).foregroundStyle(.tertiary).monospacedDigit()
+                    Text("\(count)").font(.ui(10)).foregroundStyle(.secondary).monospacedDigit()
                 }
                 .contentShape(Rectangle())
             }

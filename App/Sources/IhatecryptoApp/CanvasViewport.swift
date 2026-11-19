@@ -336,7 +336,7 @@ struct HoldingIcon: View {
                 TokenLogo(name: name, size: size, round: true)
             } else {
                 Circle().fill(Brand.solanaInk.opacity(0.15))
-                    .overlay(Text(token.symbol.prefix(1)).font(.ui(size * 0.45, .bold)).foregroundStyle(Brand.solanaInk))
+                    .overlay(Text(token.symbol.prefix(1)).font(.mark(size * 0.45, .bold)).foregroundStyle(Brand.solanaInk))
             }
         }
         .frame(width: size, height: size).clipShape(Circle())
@@ -423,7 +423,7 @@ struct StudioPortfolio: View {
                     if series.count > 2, let first = series.first, let last = series.last {
                         // Hours until a day is counted: the line starts fresh, and «1 d» over twenty minutes said too much.
                         let hours = last.at.timeIntervalSince(first.at) / 3_600
-                        Text("\(masked(signed(last.usd - first.usd))) · \(hours < 24 ? "\(max(1, Int(hours.rounded(.up)))) h" : "\(Int((hours / 24).rounded(.up))) d")")
+                        Text("\(masked(signed(last.usd - first.usd))) · \(hours < 24 ? "\(max(1, Int(hours.rounded(.up)))) h" : "\(Int((hours / 24).rounded(.up))) d") · prices")
                             .font(.ui(10, .semibold)).monospacedDigit()
                             .foregroundStyle(last.usd >= first.usd ? Brand.profit : Brand.loss)
                     }

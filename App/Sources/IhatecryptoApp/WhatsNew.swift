@@ -299,7 +299,7 @@ struct StoriesView: View {
                 HStack {
                     if let phrase = story.try { TryItButton(phrase: phrase, size: 13) { tryIt(phrase) } }
                     Spacer()
-                    Text("\(index + 1) of \(release.stories.count)").font(.ui(11)).foregroundStyle(.tertiary).monospacedDigit()
+                    Text("\(index + 1) of \(release.stories.count)").font(.ui(11)).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
             .padding(20)

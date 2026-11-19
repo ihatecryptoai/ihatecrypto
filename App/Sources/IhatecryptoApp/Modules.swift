@@ -262,7 +262,7 @@ struct MoversBoard: View {
                 column("DOWN", Array(list.suffix(6).reversed()), up: false)
             }
             Text("Hyperliquid markets with over $1M traded today: crypto, stocks, commodities. Tap one for its chart.")
-                .font(.ui(10)).foregroundStyle(.tertiary)
+                .font(.ui(10)).foregroundStyle(.secondary)
         }
         .padding(16)
         .frame(width: 470, alignment: .leading)

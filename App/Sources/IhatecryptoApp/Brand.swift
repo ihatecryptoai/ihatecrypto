@@ -26,11 +26,22 @@ nonisolated extension Color {
 
 extension Font {
     /// The interface face (Onest, in Fonts/); the system font under `swift run`, whose bundle has no fonts.
+    /// Nothing smaller than 11 pt: the owner's rule for anything a person reads (labels, captions, badges, axes;
+    /// done.sh's rule 9, picked again 2026-11-19).
+    static let minimumSize: CGFloat = 11
+
     static func ui(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
-        BrandFonts.ready ? .custom("Onest", size: size).weight(weight) : .system(size: size, weight: weight)
+        let size = max(size, minimumSize)
+        return BrandFonts.ready ? .custom("Onest", size: size).weight(weight) : .system(size: size, weight: weight)
     }
 
     /// The wordmark's face (DynaPuff): only the logo is cartoonish, the interface stays business-like.
+    /// A letter or emoji sized to fit a mark (a logo's fallback initial, a ticker drawn on a picture): no 11 pt floor,
+    /// it isn't text to read and must stay inside its shape.
+    static func mark(_ size: CGFloat, _ weight: Font.Weight = .regular) -> Font {
+        BrandFonts.ready ? .custom("Onest", size: size).weight(weight) : .system(size: size, weight: weight)
+    }
+
     static func brand(_ size: CGFloat) -> Font {
         BrandFonts.ready ? .custom("DynaPuff", size: size).weight(.bold) : .system(size: size, weight: .heavy, design: .rounded)
     }
@@ -116,7 +127,7 @@ struct TokenLogo: View {
             }
         } else {
             Circle().fill(.quaternary).frame(width: size, height: size)
-                .overlay(Text(name.prefix(1).uppercased()).font(.ui(size * 0.45, .bold)))
+                .overlay(Text(name.prefix(1).uppercased()).font(.mark(size * 0.45, .bold)))
         }
     }
 

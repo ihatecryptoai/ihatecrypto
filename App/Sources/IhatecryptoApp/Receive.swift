@@ -181,11 +181,9 @@ struct ReceiveBoard: View {
                     HStack(spacing: 6) {
                         TokenLogo(name: Self.logo(n), size: 16)
                         Text(n.title).font(.ui(12, .semibold))
-                        if n.chainId == nil { Self.best }
                     }
                     .padding(.horizontal, 10).padding(.vertical, 6)
-                    .background(Capsule().fill(Color.primary.opacity(0.05)))
-                    .overlay(Capsule().strokeBorder(o.network == n ? Brand.accent : .clear, lineWidth: 1.5))
+                    .modifier(Picked(on: o.network == n))
                     .contentShape(Capsule())
                 }
                 .buttonStyle(.plain).modifier(HoverLift(radius: 20))
@@ -210,13 +208,11 @@ struct ReceiveBoard: View {
 
     static func logo(_ n: TopUpOrder.Network) -> String { n.chainId == nil ? "sol" : HoldingRow.chainLogos[n.key] ?? n.key }
 
-    /// What's chosen has an orange border and nothing more: an orange tint under the text read worse (the owner, 2026-10-15).
     private func chip(_ title: String, on: Bool, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(.ui(11.5, .semibold)).monospacedDigit()
                 .padding(.horizontal, 9).padding(.vertical, 4)
-                .background(Capsule().fill(Color.primary.opacity(0.05)))
-                .overlay(Capsule().strokeBorder(on ? Brand.accent : .clear, lineWidth: 1.5))
+                .modifier(Picked(on: on))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain).modifier(HoverLift(radius: 20))
@@ -703,5 +699,17 @@ extension Workspace {
         offerCards(stuck.ways + [ChatRouter.Option(title: say("Top up \(stuck.coin)", "Пополнить \(stuck.coin)"),
                                                    comment: say("≈ \(add) from a browser wallet, your phone or an exchange", "≈ \(add) из кошелька в браузере, с телефона или с биржи"),
                                                    command: WalletCommand.receive.summary, recommended: stuck.ways.isEmpty)])
+    }
+}
+
+/// A chosen chip on the top-up board: a dark fill with light text. The orange edge and the one «BEST» are the way's
+/// alone, so the board has one accent (the owner, 2026-11-19, over the orange border of 2026-10-15).
+private struct Picked: ViewModifier {
+    let on: Bool
+    func body(content: Content) -> some View {
+        content
+            .foregroundStyle(on ? AnyShapeStyle(.background) : AnyShapeStyle(.primary))
+            .background(Capsule().fill(on ? AnyShapeStyle(.primary) : AnyShapeStyle(Color.primary.opacity(0.05))))
+            .contentShape(Capsule())
     }
 }

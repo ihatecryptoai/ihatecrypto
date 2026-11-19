@@ -176,7 +176,7 @@ struct TokenIcon: View {
         ZStack(alignment: .bottomTrailing) {
             RemoteIcon(url: token.image, size: size) {
                 Circle().fill(Brand.accent.opacity(0.14)).frame(width: size, height: size)
-                    .overlay(Text(token.symbol.prefix(2)).font(.ui(size * 0.36, .bold)).foregroundStyle(Brand.accentInk))
+                    .overlay(Text(token.symbol.prefix(2)).font(.mark(size * 0.36, .bold)).foregroundStyle(Brand.accentInk))
             }
             TokenLogo(name: token.chainLogo, size: size * 0.42).offset(x: 3, y: 3)
         }

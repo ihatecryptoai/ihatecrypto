@@ -141,16 +141,12 @@ extension Workspace {
         PnLBoardState.shared.canvas = canvasID
     }
 
-    /// The report in the chat's language; the model gets the English facts either way.
+    /// One line in the chat's language: the period's trading result, the rest on the board beside it (the owner, 2026-11-19:
+    /// the chat says one short line about the card it made). The model gets the full English facts either way (pnlFacts).
     private func pnlReply(_ r: PnL.Report) -> String {
         let period = ["day": "24 ч", "week": "7 дней", "month": "30 дней", "all": "всё время"][r.period.rawValue] ?? r.period.title
-        var ru = ["P/L за \(period)\(r.coin.map { " по \(IntentParser.pretty($0))" } ?? ""): торговля \(signed(r.trading)) (реализовано после комиссий \(signed(r.realized)), фандинг \(signed(r.funding))), закрыто сделок \(r.closedTrades), в плюсе \(r.wins), открытые позиции сейчас \(signed(r.unrealized))."]
-        if let c = r.change, let since = r.changeSince {
-            ru.append("Портфель: \(signed(c)) с \(Fmt.date(since)), без учёта \(signed(r.flows)) пополнений и выводов (сюда входят доход от лендинга и движение цен).")
-        }
-        if let b = r.best, b.realized > 0 { ru.append("Лучшая сделка: \(b.long ? "лонг" : "шорт") \(IntentParser.pretty(b.coin)) \(signed(b.realized)).") }
-        if let w = r.worst, w.realized < 0 { ru.append("Худшая сделка: \(w.long ? "лонг" : "шорт") \(IntentParser.pretty(w.coin)) \(signed(w.realized)).") }
-        return say(PnL.facts(r, pretty: IntentParser.pretty).joined(separator: " "), ru.joined(separator: " "))
+        return say("P/L \(r.period.title)\(r.coin.map { " on \(IntentParser.pretty($0))" } ?? ""): trading \(signed(r.trading)). The details are on the board.",
+                   "P/L за \(period)\(r.coin.map { " по \(IntentParser.pretty($0))" } ?? ""): торговля \(signed(r.trading)). Подробности — на доске.")
     }
 
     /// For the model's answers about money: the week and all time.

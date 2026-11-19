@@ -1001,7 +1001,7 @@ struct StepScene: View {
             stroke(circle(236, 80, 5), StrokeStyle(lineWidth: 2.5 * k))
             if let ticker {
                 // Four letters fill the tag at 24 pt; a longer ticker (NVDAon) gets smaller instead of running off it.
-                context.draw(Text(ticker).font(.ui(24 * k * min(1, 4 / CGFloat(max(ticker.count, 1))), .heavy)).foregroundStyle(look.tag), at: p(254, 80), anchor: .leading)
+                context.draw(Text(ticker).font(.mark(24 * k * min(1, 4 / CGFloat(max(ticker.count, 1))), .heavy)).foregroundStyle(look.tag), at: p(254, 80), anchor: .leading)
             }
         case (.swap, false):
             var arrows = Path()

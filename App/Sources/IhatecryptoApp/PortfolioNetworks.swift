@@ -354,7 +354,7 @@ struct NetworkCard: View {
     private func subtitle(_ lines: [NetworkLine], tokens: Bool) -> String? {
         switch network {
         case .hyperliquid:
-            return ws.hlMargin.map { masked("\(Fmt.usd($0)) · margin" + (ws.hlp.equity > 0 ? " · HLP \(Fmt.usd(ws.hlp.equity))" : "")) } ?? "no address"
+            return ws.hlMargin.map { masked("\(Fmt.usd($0))\u{00A0}·\u{00A0}margin" + (ws.hlp.equity > 0 ? " · HLP\u{00A0}\(Fmt.usd(ws.hlp.equity))" : "")) } ?? "no address"
         case .tempo:
             return "USDC for paid services"
         default:
@@ -364,7 +364,7 @@ struct NetworkCard: View {
                 .map { name, kind in (name, lines.filter { $0.kind == kind }.reduce(Decimal(0)) { $0 + $1.usd } + (kind == .idle ? stables : 0)) }
                 .filter { $0.1 >= Decimal(string: "0.01")! }.sorted { $0.1 > $1.1 }
             // No count of tokens: the rows under it show them (the user: «убери слово 5 tokens»).
-            if !sums.isEmpty { return sums.map { "\($0.0) \(masked(Fmt.usd($0.1)))" }.joined(separator: " · ") }
+            if !sums.isEmpty { return sums.map { "\($0.0)\u{00A0}\(masked(Fmt.usd($0.1)))" }.joined(separator: " · ") }   // a no-break space: a word stays with its amount
             return tokens ? nil : "nothing here yet"
         }
     }
@@ -501,7 +501,7 @@ struct DepositTile: View {
     private var stats: [(value: String, label: String)] {
         func plus(_ usd: Decimal) -> String { "+" + Fmt.usd(usd) }
         if let facts = line.facts { return facts }
-        let earned = line.earned.map { (plus($0), "earned so far") }
+        let earned = line.earned.map { (plus($0), "earned") }
         guard let apy = line.apy, apy > 0 else { return earned.map { [$0] } ?? [] }
         let year = line.usd * apy / 100
         return [(plus(year / 365), "a day"), (plus(year / 12), "a month"), earned ?? (plus(year), "a year")]
@@ -534,7 +534,7 @@ struct DepositTile: View {
                         VStack(alignment: .leading, spacing: 1) {
                             Text(masked(s.value)).font(.ui(11, .bold)).foregroundStyle(style.accent).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
                             // The app's small text size, not smaller: 7.5 pt read as fine print (the design review).
-                            Text(s.label).font(.ui(9)).foregroundStyle(Color(hex: 0x9AA5B1)).lineLimit(1)
+                            Text(s.label).font(.ui(9)).foregroundStyle(Color(hex: 0xB8C2CC)).lineLimit(1)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }

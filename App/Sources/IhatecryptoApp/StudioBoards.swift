@@ -108,7 +108,7 @@ struct TemplatesPanel: View {
         let steps = Self.steps[title] ?? []
         return VStack(alignment: .leading, spacing: 6) {
             Text("PREVIEW · \(title.uppercased())").font(.ui(10, .semibold)).tracking(1.2).foregroundStyle(.secondary)
-            Text("this is how the scheme will look").font(.ui(10)).foregroundStyle(.tertiary)
+            Text("this is how the scheme will look").font(.ui(10)).foregroundStyle(.secondary)
             ForEach(steps.indices, id: \.self) { i in
                 if i > 0 { Image(systemName: "arrow.down").font(.system(size: 9, weight: .bold)).foregroundStyle(.tertiary).padding(.leading, 14) }
                 HStack(spacing: 8) {

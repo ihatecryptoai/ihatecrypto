@@ -104,7 +104,7 @@ struct MessageRow: View {
                 HStack(alignment: .bottom, spacing: 8) {
                     Spacer(minLength: 80)
                     if let at = message.at {
-                        Text(ChatText.when(at)).font(.ui(10.5)).monospacedDigit().foregroundStyle(.tertiary).padding(.bottom, 5)
+                        Text(ChatText.when(at)).font(.ui(10.5)).monospacedDigit().foregroundStyle(.secondary).padding(.bottom, 5)
                     }
                     (message.shown.map(chipped) ?? Text(message.text))
                         .textSelection(.enabled)
@@ -120,7 +120,7 @@ struct MessageRow: View {
     }
 
     private var contextLabel: some View {
-        Label(ws.say("Context", "Контекст", "Contexto"), systemImage: "paperclip").font(.ui(10.5, .semibold)).foregroundStyle(.tertiary)
+        Label(ws.say("Context", "Контекст", "Contexto"), systemImage: "paperclip").font(.ui(10.5, .semibold)).foregroundStyle(.secondary)
     }
 
     /// The message as typed, each «$SOL» or «$<mint>» drawn as in the field: the token's chip, not a raw address.
@@ -413,7 +413,7 @@ struct StepsCard: View {
                 Image(systemName: "bolt.fill")
                 Text(running ? "EXECUTING" : "EXECUTED · \(steps.count) \(steps.count == 1 ? "STEP" : "STEPS")").tracking(0.6)
             }
-            .font(.ui(10, .semibold)).foregroundStyle(.tertiary)
+            .font(.ui(10, .semibold)).foregroundStyle(.secondary)
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(steps.indices, id: \.self) { i in
                     step(steps[i].text, last: i == steps.count - 1)

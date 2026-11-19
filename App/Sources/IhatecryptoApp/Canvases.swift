@@ -1275,9 +1275,10 @@ extension Workspace {
         if case .receive = command {
             withAnimation(StudioView.spring) { showReceive = true }
             // Short: the board holds the networks, the ways and the whole address (a cut «…» address read as one to copy).
-            reply(say("The top-up board is on the canvas: pick the network and the way, then send from an exchange or another wallet on that network. I’ll tell you when it arrives, usually within 30 s.",
-                      "Доска пополнения на холсте: выбери сеть и способ и отправь с биржи или другого кошелька именно в этой сети. Скажу, когда деньги придут, обычно за 30 с.",
-                      "El panel para recargar está en el lienzo: elige la red y la forma, y envía desde un exchange u otra billetera en esa red. Te aviso cuando llegue, normalmente en 30 s."), note: note)
+            // One line (the owner, 2026-11-19): the board says how; the chat says where it is and that it will report.
+            reply(say("The top-up board is on the canvas. I’ll tell you when the money arrives.",
+                      "Доска пополнения на холсте. Скажу, когда деньги придут.",
+                      "El panel para recargar está en el lienzo. Te aviso cuando llegue el dinero."), note: note)
             return
         }
         if let why = recipientRefusal(command) { reply(why, note: note); return }
@@ -1332,7 +1333,8 @@ extension Workspace {
                       // The command's form is English: in another language the card on the canvas names the move.
                       "Карточка на холсте — нажми Confirm",
                       "Está en el lienzo: confírmalo")
-                  + orCancel(say(", or say anything else to cancel.", " или напиши что-нибудь другое, чтобы отменить.", ", o di otra cosa para cancelar.")), note: note)
+                  // One line: Cancel is on the card. Without a model any next message cancels it, which needs saying.
+                  + (llmClient() == nil ? say(", or say anything else to cancel.", " или напиши что-нибудь другое, чтобы отменить.", ", o di otra cosa para cancelar.") : "."), note: note)
         }
     }
 

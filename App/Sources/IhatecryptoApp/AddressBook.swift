@@ -98,7 +98,7 @@ struct PickedIcon: View {
                 .overlay(Image(systemName: name).font(.system(size: size * 0.42, weight: .semibold)).foregroundStyle(Brand.accentInk))
         case .emoji(let e):
             Circle().fill(Brand.accent.opacity(0.1)).frame(width: size, height: size)
-                .overlay(Text(e).font(.ui(size * 0.56)))
+                .overlay(Text(e).font(.mark(size * 0.56)))
         case .image(let file):
             if let image = AddressIcons.image(file) {
                 Image(nsImage: image).resizable().scaledToFill().frame(width: size, height: size).clipShape(Circle())
@@ -110,7 +110,7 @@ struct PickedIcon: View {
 
     static func letter(_ name: String, size: CGFloat) -> some View {
         Circle().fill(Brand.accent.opacity(0.12)).frame(width: size, height: size)
-            .overlay(Text(name.prefix(1).uppercased()).font(.ui(size * 0.45, .bold)).foregroundStyle(Brand.accentInk))
+            .overlay(Text(name.prefix(1).uppercased()).font(.mark(size * 0.45, .bold)).foregroundStyle(Brand.accentInk))
     }
 }
 
@@ -831,7 +831,7 @@ struct IconPicker: View {
             HStack {
                 label(title)
                 Spacer()
-                Text("\(count)").font(.ui(10, .semibold)).foregroundStyle(.tertiary)
+                Text("\(count)").font(.ui(10, .semibold)).foregroundStyle(.secondary)
             }
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(32), spacing: 6), count: 9), alignment: .leading, spacing: 6) { items() }
         }

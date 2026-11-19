@@ -145,7 +145,7 @@ struct AlertsBoard: View {
             ForEach(ws.alerts.filter { $0.id != ws.planAlert?.id }) { chain(blocks($0)) }
             ForEach(ws.loanGuards) { chain(blocks($0)) }
             Text("Checked every 10 s while ihatecrypto is open or in the menu bar. Nothing moves until you confirm it.")
-                .font(.ui(10)).foregroundStyle(.tertiary)
+                .font(.ui(10)).foregroundStyle(.secondary)
         }
         .padding(16)
         .frame(width: 470, alignment: .leading)
