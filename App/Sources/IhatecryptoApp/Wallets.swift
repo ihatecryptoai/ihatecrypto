@@ -50,6 +50,9 @@ extension Workspace {
         bitcoinSats = .none
         bitcoinXpub = nil
         bitcoinWaiting = []
+        // The last wallet's positions: never the next one's «closed outside ihatecrypto».
+        vanishedDuringMove = []
+        closedByUs = [:]
         base = nil
         arbitrumUSDC = nil
         robinhood = nil

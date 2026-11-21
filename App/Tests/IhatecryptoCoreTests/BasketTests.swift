@@ -52,7 +52,7 @@ import Testing
         }
     }
 
-    @Test func whatCantBeDoneIsSaid() {
+    @Test func whatCantBeDoneIsSaid() throws {
         #expect(Basket.read("buy BTC, ETH and SOL for 300 USDC 50/50") == .problem(.counts(coins: 3, shares: 2)))
         #expect(Basket.read("buy BTC 60%, ETH 60% for 10 USDC") == .problem(.over(120)))
         #expect(Basket.read("купи BTC и ETH") == .problem(.howMuch(["BTC", "ETH"])))
@@ -60,6 +60,16 @@ import Testing
         // A coin left with nothing is said, never bought «for 0 USDC».
         #expect(Basket.read("buy BTC 60%, ETH 40% and SOL for 300 USDC") == .problem(.zero("SOL")))
         #expect(Basket.read("buy BTC, ETH and SOL for 300 USDC 100/0/0") == .problem(.zero("ETH")))
+        // «0/0» aims at nothing: said, never «sell everything».
+        #expect(Basket.read("rebalance BTC and SOL 0/0") == .problem(.notHundred(0)))
+        #expect(Basket.read("верни доли 0/0") == .problem(.notHundred(0)))
+        // A coin out of the basket is sold whole in the form that spends what's there when it runs.
+        let out = Basket(coins: [.init("SOL"), .init("BTC")], shares: [0, 100])
+        #expect(out.rebalance(held: [(1, 100), (0, 60_000)]).first == "sell all SOL")
+        if case .sell(let a, nil)? = WalletCommand.parse("sell all SOL") { #expect(a.symbol == "SOL") } else { Issue.record("sell all SOL") }
+        // NEAR is the NEAR account's own: bought, sold whole and counted there.
+        let (near, x) = try #require(buy("buy NEAR and SOL for 20 USDC evenly"))
+        #expect(near.steps(x) == ["buy NEAR for 10 USDC", "buy SOL for 10 USDC"] && near.coins[0].sellAll == "sell NEAR" && near.coins[0].label == "NEAR")
         // A rebalance may sell a coin whole.
         #expect(Basket.read("rebalance BTC and SOL 0/100") == .rebalance(coins: [.init("BTC"), .init("SOL")], shares: [0, 100]))
     }
@@ -84,6 +94,7 @@ import Testing
     }
 
     @Test func rebalance() throws {
+
         guard case .rebalance(let coins, let shares)? = Basket.read("rebalance BTC, ETH and SOL 40/30/30") else { Issue.record("not read"); return }
         #expect(coins?.map(\.symbol) == ["BTC", "ETH", "SOL"] && shares == [40, 30, 30])
         guard case .rebalance(nil, let back)? = Basket.read("верни доли 40/30/30") else { Issue.record("not read"); return }

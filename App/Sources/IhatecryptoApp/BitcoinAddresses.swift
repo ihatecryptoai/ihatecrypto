@@ -14,8 +14,9 @@ nonisolated struct BitcoinBook: Codable, Equatable, Sendable {
 /// Read once per file: LocalStore.load flushes and reads the disk, and the places are asked for every refresh.
 private var books: [String: BitcoinBook] = [:]
 private var derived: (key: String, places: [BitcoinPlace])?
-/// Wallets whose addresses past the used ones were looked at this launch (scanBitcoinGap).
+/// Wallets whose addresses past the used ones were looked at this launch, and the one being looked at now (scanBitcoinGap).
 private var scanned: Set<String> = []
+private var scanning: Set<String> = []
 
 extension Workspace {
     var bitcoinBook: BitcoinBook {
@@ -46,6 +47,8 @@ extension Workspace {
         let name = scoped("bitcoin-addresses", id)
         books[name] = nil
         derived = nil
+        // The same phrase imported again looks past its first address again.
+        scanned = []
         LocalStore.remove(name + ".json")
     }
 
@@ -89,7 +92,8 @@ extension Workspace {
     /// Once a launch per wallet: the addresses past the last used one, until ten in a row had nothing (BIP-44's gap, kept
     /// short). Another wallet with the same phrase (Sparrow, Electrum) may have handed them out.
     func scanBitcoinGap() async {
-        guard let xpub = bitcoinXpub.flatMap(BitcoinXpub.init(hex:)), !scanned.contains(xpub.hex) else { return }
+        guard let xpub = bitcoinXpub.flatMap(BitcoinXpub.init(hex:)), !scanned.contains(xpub.hex), scanning.insert(xpub.hex).inserted else { return }
+        defer { scanning.remove(xpub.hex) }
         var k = bitcoinBook.used, empty = 0, used = bitcoinBook.used
         while empty < 10, k < 1_000 {
             // A server that doesn't answer: tried again at the next refresh, the launch's scan not spent on it.

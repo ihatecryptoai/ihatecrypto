@@ -329,6 +329,7 @@ extension Workspace {
 
     func loadAutomationBudget() async {
         guard let w = automationWallet else { if automationBudget != nil { automationBudget = nil }; return }
+        let number = beginRead("automation")
         async let sol = Self.solanaBalance(w.solana)
         async let evm = Self.evmUSDC(w.evm)
         async let near = Self.nearUSDC(w.near)
@@ -338,7 +339,7 @@ extension Workspace {
         let budget = AutomationBudget(solana: solana?.usdc, sol: solana?.sol, evm: (automationBudget?.evm ?? [:]).merging(e) { $1 },
                                       near: n ?? automationBudget?.near, tokens: solana?.tokens.filter(\.looksReal) ?? [])
         // With the rest of a refresh: the balance is both wallets, read together.
-        land { [self] in if automationWallet?.id == w.id, budget != automationBudget { automationBudget = budget } }
+        land("automation", number, applies: { [self] in automationWallet?.id == w.id }) { [self] in if automationWallet?.id == w.id, budget != automationBudget { automationBudget = budget } }
     }
 
     private static func solanaBalance(_ address: String?) async -> Solana.Balance? {

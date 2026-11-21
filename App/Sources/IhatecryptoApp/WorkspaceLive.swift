@@ -27,8 +27,7 @@ extension Workspace {
         // «money arrived» (the old wallet's balances against the new one's) are dropped, not written into it.
         let wallet = (activeWalletID, solanaAddress, hlAddress)
         func same() -> Bool { wallet == (activeWalletID, solanaAddress, hlAddress) }
-        let before = (solana?.usdc, solana?.sol, base?.usdc)
-        defer { if updatedAt != nil, same() { announceIncoming(before: (before.0, before.1, before.2)) } }
+
         refreshesStarted += 1
         let read = RefreshReads(generation: refreshesStarted)
         // The first read of a wallet waits for every network, as before: the balance shows only once it's whole. After
@@ -52,7 +51,11 @@ extension Workspace {
         read.landed = true
         guard read.generation > newestLanded else { return }
         newestLanded = read.generation
+        // Money that came is what this refresh's numbers add to the ones on screen as it lands: two refreshes that overlap
+        // each tell only their own change, never the same money twice (P/L subtracted it twice).
+        let before = (solana?.usdc, solana?.sol, base?.usdc), wasRead = updatedAt != nil
         read.assigns.forEach { $0() }
+        if wasRead, same() { announceIncoming(before: before) }
         // A network past its limit keeps its last numbers (the first read of a wallet waits for all of them).
         if same() { updatedAt = Date(); recordEquity(); rememberBalance() }
         // Not waited for: a spammed address takes many pages, and the balances above shouldn't sit behind it.
@@ -116,23 +119,32 @@ extension Workspace {
         return done
     }
 
-    /// One network's read within `limit`, unless the last one is still going: then that one lands when it answers, and no
-    /// second copy starts on top of it (slow reads piled up as parallel copies, and each landed late into a newer refresh).
+    /// One network's read within `limit`, numbered: a read past its limit still lands, unless a later read of the same
+    /// network landed first (a refresh after a move reads again, and the read before the move can't land over it).
     func reading(_ network: String, _ limit: Duration, _ read: @escaping () async -> Void) async -> Bool {
-        guard networksReading.insert(network).inserted else { return false }
-        return await Self.limited(limit) { [self] in
-            await read()
-            networksReading.remove(network)
-        }
+        let number = networkReads.begin(network)
+        return await Self.$networkRead.withValue((network, number)) { await Self.limited(limit, read) }
     }
 
     /// Assigns now, or with the rest of the refresh it's part of. Its checks (still the same wallet?) go inside: they're
     /// made when it lands. A read that comes in after its refresh landed (past its time limit) assigns only while no
     /// newer refresh has landed: otherwise it's older than what's on screen, and goes.
-    func land(_ assign: @escaping () -> Void) {
-        guard let read = Self.landings else { assign(); return }
-        // Late: no newer read of this network started while it ran (`reading`), so it's still the newest of its own.
-        if !read.landed { read.assigns.append(assign) } else { assign() }
+    /// The number of the read of `network` beginning now: refresh()'s own (Workspace.reading), or the next one for a loader
+    /// called on its own (after a move), taken when it starts so reads are ordered by when they began.
+    func beginRead(_ network: String) -> Int {
+        Self.networkRead.flatMap { $0.network == network ? $0.number : nil } ?? networkReads.begin(network)
+    }
+
+    /// Read `number` of `network` lands only if no read of it that began later landed first, and counts as landed only
+    /// when `applies` (still the same wallet): a stale read of the last wallet never blocks the new one's.
+    func land(_ network: String, _ number: Int, applies: @escaping () -> Bool = { true }, _ assign: @escaping () -> Void) {
+        let gated: () -> Void = { [self] in
+            guard applies(), networkReads.may(network, number) else { return }
+            networkReads.landed(network, number)
+            assign()
+        }
+        guard let read = Self.landings else { gated(); return }
+        if !read.landed { read.assigns.append(gated) } else { gated() }
     }
 
     /// Every token on the other networks, read at once and assigned together (each assignment after an await is a
@@ -180,7 +192,7 @@ extension Workspace {
     /// Base balances at our EVM address and Aave's rate; quiet on errors (the rest of the portfolio still shows).
     func loadBase() async {
         guard AddressCheck.isEVM(hlAddress) else { return }
-        let rpc = EVMRPC.base, me = hlAddress
+        let rpc = EVMRPC.base, me = hlAddress, number = beginRead("base")
         async let usdc = rpc.tokenBalance(EVMRPC.baseUSDC, owner: me)
         async let supplied = rpc.tokenBalance(AaveV3.baseAUSDC, owner: me)
         async let vault = MorphoVault.value(me, MorphoVault.base)
@@ -191,7 +203,7 @@ extension Workspace {
         async let rates: (aave: Decimal?, morpho: Decimal?) = stale ? (try? await AaveV3.verify(AaveV3.base), await MorphoRates.netAPY(MorphoVault.base)) : (nil, nil)
         // Awaited first, assigned together: every assignment after an await is one more redraw of the window.
         let u = try? await usdc, a = try? await supplied, m = try? await vault, e = try? await eth, arbitrum = try? await arb, r = await rates
-        land { [self] in
+        land("base", number, applies: { [self] in me == hlAddress }) { [self] in
             guard me == hlAddress else { return }   // another wallet since: its own read follows
             if let u, let a, let e {
                 let b = (usdc: Decimal(u) / 1_000_000, aave: Decimal(a) / 1_000_000, morpho: Decimal(m ?? 0) / 1_000_000,
@@ -209,16 +221,17 @@ extension Workspace {
     }
 
     func loadMarkets() async {
+        let number = beginRead("markets")
         do {
             let read = try await Hyperliquid.markets()
-            land { [self] in
+            land("markets", number) { [self] in
                 markets = read
                 marketsError = nil
                 let names = Dictionary(uniqueKeysWithValues: Market.Group.allCases.map { g in (g, markets(g, limit: g == .crypto ? 25 : 30).map(\.name)) })
                 if names != marketNames { marketNames = names }
             }
         } catch {
-            land { [self] in marketsError = error.localizedDescription }
+            land("markets", number) { [self] in marketsError = error.localizedDescription }
         }
     }
 
@@ -230,6 +243,7 @@ extension Workspace {
             if !bitcoinWaiting.isEmpty { bitcoinWaiting = [] }
             return
         }
+        let number = beginRead("bitcoin")
         await scanBitcoinGap()
         let places = bitcoinPlaces, own = Set(places.map(\.address))
         // All addresses at once (a handful); one that doesn't answer keeps the last total.
@@ -249,7 +263,7 @@ extension Workspace {
         }
         let waiting = seen.values.sorted { $0.rate < $1.rate }
         let rate = waiting.isEmpty ? nil : try? await Esplora.feeRate()
-        land { [self] in
+        land("bitcoin", number, applies: { [self] in address == bitcoinAddress }) { [self] in
             guard address == bitcoinAddress else { return }
             if total != bitcoinSats { bitcoinSats = total }
             if waiting != bitcoinWaiting { bitcoinWaiting = waiting }
@@ -264,7 +278,7 @@ extension Workspace {
             return
         }
         // All at once, assigned together: every assignment after an await is one more redraw of the window.
-        let owner = solanaAddress, nearAccount = nearAddress
+        let owner = solanaAddress, nearAccount = nearAddress, number = beginRead("solana")
         async let balance = Solana.balance(owner: owner)
         async let lendPositions = try? JupiterLend.positions(user: owner)
         async let kaminoPositions = try? Kamino.positions(wallet: owner)
@@ -302,7 +316,7 @@ extension Workspace {
             if let k, !k.isEmpty {
                 do { main = (true, try await Kamino.loan(wallet: owner, market: Kamino.mainMarket)) } catch { main = (false, nil) }
             }
-            land { [self] in
+            land("solana", number, applies: current) { [self] in
                 guard current() else { return }
                 solana = s.pricing(from: solana?.tokens ?? [])
                 solanaError = nil
@@ -381,15 +395,15 @@ extension Workspace {
             orders = o
             if let v, hlp != (v.equity, v.lockedUntil) { hlp = (v.equity, v.lockedUntil) }
             // A position that vanished while we were not closing it was closed by its stop or take.
-            // A move of ours ended after this read began: what vanished is checked at the next read (its close of its own,
-            // read late, isn't one «outside ihatecrypto»; a stop that fired meanwhile still is, by its time).
+            // A move of ours ended after this read began: what vanished is checked at the next read. A close of ours is
+            // known by its coin (closedByUs); a stop that fired meanwhile is still told.
             let gone = before.subtracting(positions.map(\.coin))
             if executing || lastOwnMove >= readAt {
                 vanishedDuringMove.formUnion(gone)
             } else {
                 let checked = gone.union(vanishedDuringMove.subtracting(positions.map(\.coin)))
                 vanishedDuringMove = []
-                for coin in checked where user == hlAddress { await closedByExchange(coin, after: gone.contains(coin) ? nil : lastOwnMove) }
+                for coin in checked where user == hlAddress { await closedByExchange(coin) }
                 // A limit entry that became a position while nobody watched: it filled.
                 for p in positions where !before.contains(p.coin) && waitingEntries.contains(p.coin) {
                     notify(.orders, say("Limit filled: \(IntentParser.pretty(p.coin))", "Лимитка исполнилась: \(IntentParser.pretty(p.coin))"),

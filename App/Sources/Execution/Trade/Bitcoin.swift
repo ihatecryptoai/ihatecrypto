@@ -91,6 +91,15 @@ public enum Esplora {
     }
 
 
+    /// Whether an output of `txid` is spent by a transaction still waiting: replacing `txid` would cancel that one.
+    /// Asked of the server itself, so an address read that failed can't hide it.
+    public static func spentByWaiting(_ txid: String) async throws -> Bool {
+        guard let outs = try JSONSerialization.jsonObject(with: try await get("/tx/\(txid)/outspends")) as? [[String: Any]] else {
+            throw ExecutionError("The Bitcoin server's answer about \(txid)'s outputs isn't readable.")
+        }
+        return outs.contains { ($0["spent"] as? Bool) == true && (($0["status"] as? [String: Any])?["confirmed"] as? Bool) != true }
+    }
+
     /// Whether the address ever had a transaction, in a block or waiting: a receive address with one isn't handed out again.
     public static func used(_ address: String) async throws -> Bool {
         guard let j = try JSONSerialization.jsonObject(with: try await get("/address/\(address)")) as? [String: Any] else {
@@ -311,8 +320,11 @@ extension Executor {
         guard let first = places.first(where: { $0.index == 0 })?.address else { throw ExecutionError("This wallet's first Bitcoin address isn't known. Nothing was signed.") }
         let waiting = await Self.waiting(places)
         guard let found = waiting.first(where: { $0.id == txid && $0.ours }) else { throw ExecutionError("That send isn't waiting any more: it's in a block, or gone. Nothing was signed.") }
-        if waiting.contains(where: { $0.spends.contains(txid) }) {
+        if waiting.contains(where: { $0.ours && $0.spends.contains(txid) }) {
             throw ExecutionError("A later send spends this one's change: speeding this one up would cancel that one. Speed up the later send instead: miners take both for its fee. Nothing was signed.")
+        }
+        if try await Esplora.spentByWaiting(txid) {
+            throw ExecutionError("A transaction still waiting spends this one's output: replacing this one would cancel it. Nothing was signed.")
         }
         guard found.pays.contains(first) else { throw ExecutionError("That send has no change to pay a higher fee from: nothing was signed.") }
         guard rate > found.rate else { throw ExecutionError("The send pays \(found.rate) sat/vB already, not less than the \(rate) the card showed. Nothing was signed.") }
@@ -340,8 +352,10 @@ extension Executor {
         try journal.append(.init(chain: "bitcoin", id: tx.id, kind: .signed, note: "speed up \(txid)"))
         try await broadcastBitcoin(raw, id: tx.id)
         try journal.append(.init(chain: "bitcoin", id: txid, kind: .failed, note: "replaced by \(tx.id)"))
-        // A sale's deposit: 1Click is told the transaction that pays it now.
+        // A sale's deposit: 1Click is told the transaction that pays it now, and its entry names it (resolveTransit tells
+        // it again from there).
         if let entry = try? journal.inTransit().first(where: { $0.chain == "1click" && $0.note.contains(txid) }) {
+            try? journal.append(.init(chain: "1click", id: entry.id, kind: .signed, note: entry.note.replacingOccurrences(of: txid, with: tx.id)))
             try? await OneClick.submitDeposit(txHash: tx.id, depositAddress: entry.id)
         }
         return "Sped up: the send goes again at \(rate) sat/vB, the same recipients, the higher fee from its change. \(Explorer.bitcoinTx(tx.id))"
@@ -397,10 +411,12 @@ extension Executor {
         guard let address = places.first(where: { $0.index == 0 })?.address, let own = BitcoinAccount.script(paying: address) else {
             throw ExecutionError("This wallet's first Bitcoin address isn't known. Nothing was signed.")
         }
-        let coins = try await bitcoinCoins(places)
+        // An amount takes only the coins it needs (one address when it can): all of them would cost an input each and tie
+        // every deposit address together.
+        let rate = try await Esplora.feeRate()
+        let coins = try await bitcoinCoins(places, amount: try amount.map(Self.sats), feeRate: rate)
         let held = try BitcoinSpend.read(zip(coins, try Self.owners(coins, places)).map { ($0.transaction, $0.index, $1) })
         guard !held.isEmpty else { throw ExecutionError("There's no bitcoin at your address that can be sold yet: what arrived waits for its first confirmation. Nothing was signed.") }
-        let rate = try await Esplora.feeRate()
         // «All»: what's left after the fee of a spend to the largest output script there is (a taproot or P2WSH deposit),
         // as an exact amount 1Click quotes. A smaller deposit script leaves a few satoshis more to the fee.
         let sats: UInt64 = try amount.map(Self.sats) ?? BitcoinSpend.plan(coins: held, to: Data(count: 34), amount: nil, change: own, feeRate: rate).sent

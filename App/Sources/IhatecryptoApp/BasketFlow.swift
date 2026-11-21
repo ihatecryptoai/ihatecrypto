@@ -115,12 +115,14 @@ extension Workspace {
     func basketHeld(_ c: Basket.Coin) -> (amount: Decimal, price: Decimal)? {
         switch c.network {
         case nil, "solana"?:
-            if c.symbol == "SOL" { return coinPrice("SOL").map { (solana?.sol ?? 0, $0) } }
+            // 0.01 SOL stays for fees (the executor keeps it on any SOL sale): never part of the share.
+            if c.symbol == "SOL" { return coinPrice("SOL").map { (max(0, (solana?.sol ?? 0) - Decimal(string: "0.01")!), $0) } }
             let mint = SpotAsset.all.first { $0.symbol == c.symbol }?.mint
             let token = solana?.tokens.first { t in mint.map { t.contract == $0 } ?? (t.symbol.uppercased() == c.symbol.uppercased()) }
             return (token?.price ?? coinPrice(c.symbol)).map { (token?.amount ?? 0, $0) }
         case "near"?:
-            return coinPrice("NEAR").map { (near, $0) }
+            // Native NEAR only: what a sale of it sells (wNEAR on the account isn't in it).
+            return coinPrice("NEAR").map { (nearNative, $0) }
         case let net?:
             // A network's own coin is gas, kept apart from its tokens: Base's and Robinhood's ETH in their own reads.
             let own = ["base": "ETH", "arbitrum": "ETH", "ethereum": "ETH", "optimism": "ETH", "robinhood": "ETH", "polygon": "POL", "bnb": "BNB",

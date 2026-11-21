@@ -1858,7 +1858,7 @@
   },
   {
     "name": "receive from a network without a wallet → asks which address it comes from, then 1Click's deposit address with the refund going back there",
-    "smoke": true,
+    "smoke": false,
     "send": [
       "receive 30 USDC from sui",
       "0xabababababababababababababababababababababababababababababababab"

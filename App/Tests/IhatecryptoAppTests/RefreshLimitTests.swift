@@ -25,4 +25,17 @@ import Testing
         await Workspace.limited(.seconds(5)) { }
         #expect(ContinuousClock.now - start < .seconds(1))
     }
+
+    /// Two reads of one network overlapping: the later one landed first, so the earlier one, read before the move, never
+    /// lands over it; another network's read is its own.
+    @Test func anOlderReadNeverLandsOverANewerOne() {
+        let reads = NetworkReads()
+        let before = reads.begin("hyperliquid"), after = reads.begin("hyperliquid"), solana = reads.begin("solana")
+        #expect(reads.accept("hyperliquid", after))
+        #expect(!reads.accept("hyperliquid", before))
+        #expect(reads.accept("solana", solana))
+        // In order, each lands.
+        let next = reads.begin("hyperliquid")
+        #expect(reads.accept("hyperliquid", next))
+    }
 }

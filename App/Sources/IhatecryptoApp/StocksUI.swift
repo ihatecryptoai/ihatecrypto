@@ -29,7 +29,7 @@ extension Workspace {
     /// USDG, ETH for gas, the remembered Stock Tokens and the favorite tokens held on Robinhood Chain.
     func loadRobinhood() async {
         guard AddressCheck.isEVM(hlAddress) else { return }
-        let rpc = EVMRPC.robinhood, me = hlAddress
+        let rpc = EVMRPC.robinhood, me = hlAddress, number = beginRead("robinhood")
         guard let usdg = try? await rpc.tokenBalance(EVMRPC.robinhoodUSDG, owner: me), let eth = try? await rpc.balance(me) else { return }
         var holdings: [StockHolding] = []
         let symbols = UserDefaults.standard.stringArray(forKey: "stockTokens") ?? []
@@ -55,7 +55,7 @@ extension Workspace {
             }
             holdings.append(StockHolding(symbol: t.symbol, name: t.name, address: t.address, amount: amount, price: (found[t.id] ?? tokenInfo[t.id])?.priceUSD, logo: t.image))
         }
-        land { [self] in
+        land("robinhood", number, applies: { [self] in me == hlAddress }) { [self] in
             guard me == hlAddress else { return }
             tokenBalances.merge(held) { $1 }
             tokenInfo.merge(found) { $1 }

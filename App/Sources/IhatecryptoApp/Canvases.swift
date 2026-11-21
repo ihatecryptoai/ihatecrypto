@@ -1296,9 +1296,9 @@ extension Workspace {
             command = .sendBitcoin(name: entry.name, amount: amount)
         }
         // A speed-up names the very send and rate its card shows: the Confirm replaces that one at that rate (the review).
-        if case .bumpBitcoin(let id, nil) = command,
+        if case .bumpBitcoin(let id, let rate) = command, id == nil || rate == nil,
            let w = id.map({ id in bitcoinBumpable.first { $0.id == id } }) ?? bitcoinBumpable.first {
-            command = .bumpBitcoin(txid: w.id, rate: Executor.bumpRate(w, market: bitcoinFeeRate))
+            command = .bumpBitcoin(txid: w.id, rate: rate ?? Executor.bumpRate(w, market: bitcoinFeeRate))
         }
         if let why = recipientRefusal(command) { reply(why, note: note); return }
         if let question = command.amountQuestion {

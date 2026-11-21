@@ -47,7 +47,23 @@ public struct Basket: Equatable, Sendable, Codable {
             }
         }
 
-        public var label: String { network.map { $0 == "bitcoin" ? "\(symbol) on Bitcoin" : "\(symbol) on \($0.capitalized)" } ?? symbol }
+        /// The sale of all of it, in the form that spends what's there when it runs (SOL keeps its fee reserve).
+        public var sellAll: String {
+            switch network {
+            case "hyperliquid": "sell all \(symbol) on hyperliquid spot"
+            case nil, "solana": Basket.plain.contains(symbol) ? "sell all \(symbol)" : "sell all \(symbol) on solana"
+            case "near": "sell NEAR"
+            case let net?: networkCoin ? "swap all \(symbol) for USDC on \(net)" : "sell all \(symbol) on \(net)"
+            }
+        }
+
+        public var label: String {
+            switch network {
+            case nil, "near"?: symbol
+            case "bitcoin"?: "\(symbol) on Bitcoin"
+            case let net?: "\(symbol) on \(net.capitalized)"
+            }
+        }
     }
 
     public let coins: [Coin]
@@ -175,7 +191,8 @@ public struct Basket: Equatable, Sendable, Codable {
                 continue
             }
             if let symbol = coin(w) {
-                let c = Coin(symbol, on: symbol == "BTC" && real ? "bitcoin" : nil)
+                // NEAR is the NEAR account's own coin: bought there, sold and counted there.
+                let c = Coin(symbol, on: symbol == "BTC" && real ? "bitcoin" : symbol == "NEAR" ? "near" : nil)
                 if !coins.contains(c) { coins.append(c) }
                 real = false
             }
@@ -187,6 +204,7 @@ public struct Basket: Equatable, Sendable, Codable {
             if repeating { return .problem(.alone) }
             if !coins.isEmpty, let slashed, slashed.count != coins.count { return .problem(.counts(coins: coins.count, shares: slashed.count)) }
             if coins.contains(where: { $0.network == "bitcoin" }) { return .problem(.realBitcoin) }
+            if let slashed, nothing(slashed) { return .problem(.notHundred(0)) }
             if coins.isEmpty { return .rebalance(coins: nil, shares: slashed.map(normalized)) }
             // Shares that don't add up are said, never turned into even ones.
             // A 0 here is a coin sold whole: «rebalance BTC and SOL 0/100».
@@ -264,7 +282,10 @@ public struct Basket: Equatable, Sendable, Codable {
         var sells: [String] = [], buys: [String] = []
         for (k, coin) in coins.enumerated() {
             let gap = values[k] - total * shares[k] / 100
-            if gap > least, held[k].price > 0 {
+            if shares[k] <= 0, values[k] > least {
+                // Out of the basket: all of it, as spendable when it runs (an earlier sale's fee may have taken some SOL).
+                sells.append(coin.sellAll)
+            } else if gap > least, held[k].price > 0 {
                 sells.append(coin.sell(min(held[k].amount, Self.down(gap / held[k].price, places: 8))))
             } else if -gap > least {
                 buys.append(coin.buy(Self.cents(-gap * Decimal(string: "0.99")!)))   // down: never more than the sales bring
@@ -293,7 +314,10 @@ public struct Basket: Equatable, Sendable, Codable {
     }
 
     static func split(_ coins: [Coin], slashed: [Decimal]?, percent: [Coin: Decimal]) throws -> [Decimal] {
-        if let slashed { return normalized(slashed) }
+        if let slashed {
+            guard !nothing(slashed) else { throw Problem(trouble: .notHundred(0)) }
+            return normalized(slashed)
+        }
         let given = percent.values.reduce(0, +)
         guard given <= 100 else { throw Problem(trouble: .over(given)) }
         let without = coins.filter { percent[$0] == nil }
@@ -306,6 +330,9 @@ public struct Basket: Equatable, Sendable, Codable {
         let sum = parts.reduce(0, +)
         return sum > 0 ? parts.map { $0 / sum * 100 } : parts
     }
+
+    /// Shares said as «0/0»: nothing to aim at (it would sell every coin and buy none).
+    static func nothing(_ parts: [Decimal]) -> Bool { parts.reduce(0, +) <= 0 }
 
 
     /// A coin by its name: the usual ones in either language and case, any other as a ticker in capitals or with «$».

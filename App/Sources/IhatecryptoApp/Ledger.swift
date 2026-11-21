@@ -120,7 +120,7 @@ extension Workspace {
     /// The Ledger's Bitcoin account: read from its Bitcoin app the first time (the person opens it), then kept with the
     /// Ledger. Its first receive address takes the buys and the change, as a phrase wallet's does.
     func ledgerBitcoinAccount() async throws -> LedgerBitcoinAccount {
-        guard var saved = LedgerAccount.saved else { throw ExecutionError("Connect your Ledger first (“connect ledger”).") }
+        guard let saved = LedgerAccount.saved else { throw ExecutionError("Connect your Ledger first (“connect ledger”).") }
         if let known = saved.bitcoin { return known }
         SignerActivity.shared.ledger = "Open the Bitcoin app on your Ledger (allow it on the device if it asks)."
         defer { SignerActivity.shared.ledger = nil }
@@ -132,8 +132,12 @@ extension Workspace {
         }
         try await device.open("Bitcoin")
         let account = try await device.bitcoinAccount()
-        saved.bitcoin = account
-        LedgerAccount.saved = saved
+        // Written onto what's saved now: the Ledger forgotten or connected again while the device answered isn't undone.
+        guard var now = LedgerAccount.saved, now.evm?.lowercased() == evm.lowercased() else {
+            throw ExecutionError("The Ledger changed while it was read: connect it again (“connect ledger”).")
+        }
+        now.bitcoin = account
+        LedgerAccount.saved = now
         return account
     }
 

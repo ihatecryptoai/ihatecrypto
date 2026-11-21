@@ -236,6 +236,8 @@ extension Workspace {
                 reply("Done: \(opened.asset) \(Fmt.num(opened.size, maxFraction: 6)) at \(Fmt.price(opened.entry)), \(protection).")
             }
         } catch {
+            // The executor closes a position it opened when its stop doesn't go on: that close is ours too.
+            closedByUs[p.market.name] = Date()
             // An entry, a stop or a bridge signed with no outcome yet may be there: never «stopped» with the model's cards
             // to try it again, which would open the position twice (as in move() and manage()).
             let sent = unsettled(since: started)
@@ -517,7 +519,12 @@ extension Workspace {
             let amount = asked ?? sellable
             guard amount < Decimal(string: "0.05")! || amount > sellable else { return nil }
             return "You have \(Fmt.num(near, maxFraction: 4)) NEAR. A sale needs at least 0.05 NEAR, and ≈ 0.09 NEAR stays on the account for storage and gas while it is sent, so \(sellable < Decimal(string: "0.05")! ? "there is nothing to sell now" : "at most \(Fmt.num(sellable, maxFraction: 4)) NEAR can be sold")."
-        case .bumpBitcoin(let id, _):
+        case .bumpBitcoin(let id, let rate):
+            // A rate said in words: above the send's own, at most what the signer signs.
+            if let rate, let w = id.flatMap({ id in bitcoinBumpable.first { $0.id == id } }), rate <= w.rate || rate > BitcoinSpend.maxFeeRate {
+                return say("Speed it up at more than its own \(w.rate) sat/vB and at most \(BitcoinSpend.maxFeeRate).",
+                           "Ускорить можно ставкой выше его \(w.rate) сат/vB и не больше \(BitcoinSpend.maxFeeRate).")
+            }
             if let id, !bitcoinBumpable.contains(where: { $0.id == id }) {
                 if bitcoinWaiting.contains(where: { $0.spends.contains(id) }) {
                     return say("A later send spends this one's change: speeding this one up would cancel that one. Speed up the later send instead: miners take both for its fee.",
@@ -607,6 +614,8 @@ extension Workspace {
         }
         // The exchange trails it now: the app's own trailing for this coin would only move the fixed stop after it.
         if ok, case .trail = command, exitRules[coin]?.trailingPct != nil { exitRules[coin]?.trailingPct = nil }
+        // A whole close of ours went through: its fill is no stop or take «outside ihatecrypto» (PositionGuardian).
+        if ok, case .close(let share) = command, share >= 1 { closedByUs[coin] = Date() }
         if let shown {
             runningAction = nil
             finishedAction = (shown.title, CanvasOutcome(at: Date(), ok: ok, unknown: unknown ? true : nil), shown.steps)

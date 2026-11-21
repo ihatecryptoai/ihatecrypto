@@ -18,6 +18,8 @@ private struct ChatScroll: Equatable {
     var y: CGFloat
     var height: CGFloat
     var atEnd: Bool
+    /// How much of it shows: less when the receipt under it grows.
+    var visible: CGFloat = 0
 }
 
 struct FloatingChat: View {
@@ -126,8 +128,12 @@ struct FloatingChat: View {
                 // Up by the person (the content the same height): stop following; at the end again: follow. The chat
                 // growing or shrinking under a follower (a streamed answer, cards, a step line) keeps the end in view.
                 .onScrollGeometryChange(for: ChatScroll.self) { g in
-                    ChatScroll(y: g.contentOffset.y, height: g.contentSize.height, atEnd: g.visibleRect.maxY >= g.contentSize.height - 24)
+                    ChatScroll(y: g.contentOffset.y, height: g.contentSize.height, atEnd: g.visibleRect.maxY >= g.contentSize.height - 24,
+                               visible: g.visibleRect.height)
                 } action: { old, new in
+                    // The view itself got shorter (a chain's receipt under it grew): still at the end for a follower, or the
+                    // reply's last line sat under the model row (design review).
+                    if follow, new.visible != old.visible, new.height == old.height { proxy.scrollTo(ChatHistory.end, anchor: .bottom); return }
                     if new.atEnd { follow = true }
                     else if new.height == old.height, new.y < old.y - 1 { follow = false }
                     else if follow, new.height != old.height { proxy.scrollTo(ChatHistory.end, anchor: .bottom) }

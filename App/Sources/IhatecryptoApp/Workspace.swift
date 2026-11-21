@@ -1468,6 +1468,8 @@ final class Workspace {
     /// Set for refresh()'s own reads only (a task-local reaches its `async let` children, not a loader called elsewhere,
     /// which reads what it loaded right after).
     @TaskLocal static var landings: RefreshReads?
+    /// The network read running in this task and its number (Workspace.reading), for land().
+    @TaskLocal static var networkRead: (network: String, number: Int)?
     /// refresh() counts: how many started, and the newest whose numbers are on screen (RefreshReads.generation).
     @ObservationIgnored var refreshesStarted = 0
     @ObservationIgnored var newestLanded = 0
@@ -1477,8 +1479,11 @@ final class Workspace {
     /// Positions gone from a read that began before a move of ours ended: checked at the next read that began after it,
     /// so a stop that fired meanwhile is still told, and a close of ours isn't.
     @ObservationIgnored var vanishedDuringMove: Set<String> = []
-    /// The networks refresh() is reading now: a slow one isn't read again on top of itself.
-    @ObservationIgnored var networksReading: Set<String> = []
+    /// Positions ihatecrypto itself closed, and when: their disappearance is no stop or take «outside ihatecrypto».
+    @ObservationIgnored var closedByUs: [String: Date] = [:]
+    /// Each network's reads in the order they began: a read lands only when no read of that network that began after it
+    /// has landed (NetworkReads).
+    @ObservationIgnored var networkReads = NetworkReads()
     static let openVia = "open hyperliquid via "
 
 }
@@ -1558,5 +1563,31 @@ extension Workspace {
         }
         policy = p
         return nil
+    }
+}
+
+/// The order of each network's reads: `begin` numbers a read, `accept` lets its numbers land only when no later read of
+/// the same network landed first. A refresh after a move always reads again; the read it overtook can't land over it.
+final class NetworkReads {
+    private var started: [String: Int] = [:]
+    private var written: [String: Int] = [:]
+
+    func begin(_ network: String) -> Int {
+        started[network, default: 0] += 1
+        return started[network]!
+    }
+
+    /// Whether read `number` of `network` may land: no read of that network that began after it landed (equal: a second
+    /// landing of the same read).
+    func may(_ network: String, _ number: Int) -> Bool { number >= written[network] ?? 0 }
+
+    /// Read `number` landed: the ones that began before it can't any more.
+    func landed(_ network: String, _ number: Int) { written[network] = max(written[network] ?? 0, number) }
+
+    /// Both at once, for a read that always applies when it may.
+    func accept(_ network: String, _ number: Int) -> Bool {
+        guard may(network, number) else { return false }
+        landed(network, number)
+        return true
     }
 }

@@ -86,8 +86,10 @@ extension Workspace {
     /// The wallet's own waiting Bitcoin send again at a higher fee (replace-by-fee): the same recipients, the extra fee from
     /// its change. nil when no send of ours waits.
     func bumpBitcoinRoute(_ txid: String?, rate asked: UInt64?) -> MoveRoute? {
-        guard let w = txid.flatMap({ id in bitcoinBumpable.first { $0.id == id } }) ?? bitcoinBumpable.first else { return nil }
-        let rate = asked ?? Executor.bumpRate(w, market: bitcoinFeeRate), fee = max(rate * w.vsize, w.fee + w.vsize)
+        // A named send is that one or none: never another send's numbers under its Confirm.
+        guard let w = txid.map({ id in bitcoinBumpable.first { $0.id == id } }) ?? bitcoinBumpable.first else { return nil }
+        let rate = min(asked ?? Executor.bumpRate(w, market: bitcoinFeeRate), BitcoinSpend.maxFeeRate)
+        let fee = max(rate * w.vsize, w.fee + w.vsize)
         let extra = Decimal(fee - w.fee) / 100_000_000, usd = markets["BTC"].map { extra * $0.markPx }
         return MoveRoute(title: "Speed up the bitcoin send",
                          footer: "The same send again with a higher fee, built and signed by the signer: it checks it signed the waiting one itself, keeps every recipient and amount, and takes the extra fee from the change. Miners take the faster one, and the waiting one drops out. Press Confirm.",

@@ -188,13 +188,14 @@ extension Workspace {
     }
 
     /// A position closed outside ihatecrypto (its stop or take, or by hand elsewhere): say so in the chat and as a notification.
-    /// `after`: a close before then was a move of ours (the position vanished while one ran): not told.
-    func closedByExchange(_ coin: String, after: Date? = nil) async {
+    func closedByExchange(_ coin: String) async {
         // A TWAP may still be buying after its stop or take closed the position: its rules stay for the guardian, which
         // stops it and closes what it bought after. Dropped here, it bought 0.035 ETH on with no stop (live run 2026-11-05).
         if exitRules[coin]?.twapId == nil { exitRules[coin] = nil }
-        guard let close = try? await HyperliquidAccount.lastClose(hlAddress, coin: coin), Date().timeIntervalSince(close.time) < 600,
-              close.time > after ?? .distantPast else { return }
+        guard let close = try? await HyperliquidAccount.lastClose(hlAddress, coin: coin), Date().timeIntervalSince(close.time) < 600 else { return }
+        // ihatecrypto's own close, by its fill's time: a fill no later than our close returned is ours; a stop that fired
+        // after it is still told.
+        if let ours = closedByUs[coin], close.time <= ours.addingTimeInterval(5) { return }
         // HyperCore fills do not say whether a trigger or a person closed it; only that it was not ihatecrypto.
         let text = say("\(coin) position closed outside ihatecrypto (stop, take-profit or by hand) at \(Fmt.price(close.price)): \(close.pnl >= 0 ? "profit" : "loss") \(Fmt.usd(abs(close.pnl))).",
                        "Позиция \(coin) закрылась вне ihatecrypto (стоп, тейк или вручную) по \(Fmt.price(close.price)): \(close.pnl >= 0 ? "прибыль" : "убыток") \(Fmt.usd(abs(close.pnl))).")
@@ -245,7 +246,10 @@ extension Workspace {
         guard let wallet = signerWallet, let coin = position?.coin ?? pendingEntry?.coin else { return }
         executing = true
         defer { executing = false }
-        do { _ = try await executor(wallet).close(asset: coin) } catch {
+        do {
+            _ = try await executor(wallet).close(asset: coin)
+            closedByUs[coin] = Date()
+        } catch {
             reply("Couldn't close: \(error.localizedDescription)")
             noteFailure("Close \(IntentParser.pretty(coin))", error)
         }
