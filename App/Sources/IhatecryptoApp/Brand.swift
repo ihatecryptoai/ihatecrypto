@@ -79,6 +79,8 @@ enum Brand {
     static let dots = Color(light: 0xD3D7DC, dark: 0x26282D)
     static let card = Color(light: 0xFFFFFF, dark: 0x1B1E24)
     static let cardBorder = Color(light: 0xE1E4EC, dark: 0x2C3038)
+    /// Secondary text on the canvas's cards: ≈ 6:1 on white, ≈ 7:1 on a dark card (the system's grey is ≈ 3.9:1 on white).
+    static let secondaryInk = Color(light: 0x5B616B, dark: 0xA7ACB6)
     static let solanaTint = Color(light: 0xF4ECFF, dark: 0x2A2140)
     static let solanaInk = Color(light: 0x5B3AA8, dark: 0xC9B3FF)
     static let relay = Color(hex: 0x4615C8)

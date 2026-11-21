@@ -1,0 +1,28 @@
+import Foundation
+@testable import IhatecryptoApp
+import Testing
+
+/// refresh() waits for each network's read at most `Workspace.readLimit`: one hanging read used to hold every number
+/// on screen for minutes (2026-10-28).
+@Suite struct RefreshLimitTests {
+    @Test func aHangingReadIsLeftAfterItsLimitAndStillFinishes() async throws {
+        final class Box { var finished = false }
+        let box = Box(), start = ContinuousClock.now
+        await Workspace.limited(.milliseconds(100)) {
+            try? await Task.sleep(for: .seconds(3))
+            box.finished = true
+        }
+        // Generous: the main actor is shared with every other test running at once.
+        #expect(ContinuousClock.now - start < .seconds(2))
+        #expect(!box.finished)
+        // Not cancelled: it lands late (and land() decides whether it's still the newest).
+        for _ in 0..<60 where !box.finished { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(box.finished)
+    }
+
+    @Test func aQuickReadReturnsAtOnce() async {
+        let start = ContinuousClock.now
+        await Workspace.limited(.seconds(5)) { }
+        #expect(ContinuousClock.now - start < .seconds(1))
+    }
+}

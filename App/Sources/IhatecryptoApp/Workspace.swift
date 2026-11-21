@@ -94,6 +94,9 @@ final class Workspace {
         // router had read the message, stayed under the next one («через 2 минуты купи SOL») until the router answered.
         didSet { if !thinking, agentStep != nil { agentStep = nil } }
     }
+    /// What the model does after a reply that's already in the chat: the header says it instead of «Working on it», which
+    /// read as the finished answer still being worked on.
+    var followUp: String?
     /// The model's answer while it's still being written (ChatRouter's `draft`): shown in place of the dots, gone once the
     /// finished reply lands.
     var draftReply: String?
@@ -320,6 +323,8 @@ final class Workspace {
     var parkedPending: [UUID: (action: PendingAction, text: String?, at: Date)] = [:]
     /// A deposit or buy that came without an amount: the next reply that is just a number fills it.
     var awaitingAmount: WalletCommand?
+    /// «receive N X from <network>» waiting for the sender's address there, where 1Click returns what it can't swap.
+    var awaitingRefund: WalletCommand?
     /// The «Top up ihatecrypto» board on the canvas: our addresses and how balances update.
     var showReceive = false
     /// Bumped after a revoke: the approvals board reads them again.
@@ -670,8 +675,14 @@ final class Workspace {
     /// The phrase's own Bitcoin address (BIP-84, bc1q…) from the signer: nil for a key wallet or a Ledger, and for a phrase
     /// wallet added before Bitcoin until a Bitcoin command asks the signer for it (one unlock, then kept with the wallet).
     var bitcoinAddress: String?
-    /// Bitcoin there in satoshis: confirmed, on its way, and what can be spent now.
+    /// Its BIP-84 account's extended public key (BitcoinXpub.hex), from the signer: the next receive addresses come from it.
+    var bitcoinXpub: String?
+    /// Bitcoin at all its addresses in satoshis: confirmed, on its way, and what can be spent now.
     var bitcoinSats = Esplora.Balance.none
+    /// The wallet's own Bitcoin sends still waiting for a block: «In transit» offers «Speed up» on each.
+    var bitcoinWaiting: [Esplora.Waiting] = []
+    /// The network's fee rate for the next blocks (sat/vB), read while a send of ours waits: what «Speed up» offers.
+    var bitcoinFeeRate: UInt64?
     /// What a sale or a send can take now, in BTC.
     var bitcoinSpendable: Decimal { Decimal(bitcoinSats.spendable) / 100_000_000 }
     /// In BTC, the unconfirmed counted: what the card shows.
@@ -824,6 +835,11 @@ final class Workspace {
         guard solana != nil || hl != nil else { return nil }
         return (solana?.usdc ?? 0) + shownTokensUSD + (hl?.accountValue ?? 0) + lendUSD + dexBalances.values.reduce(0) { $0 + $1.accountValue }
             + (base.map { $0.usdc + $0.aave + $0.morpho } ?? 0) + lendingElsewhereUSD + (arbitrumUSDC ?? 0) + robinhoodTotal + kamino - (kaminoMainLoan?.debtUSD ?? 0) + kaminoLoanUSD + hlp.equity + nearUSD + protocolUSD
+    }
+    /// `equity` beyond the parts a trade's preparation reads again at Confirm (Hyperliquid's accounts, Solana's USDC): the
+    /// plan and the Confirm then measure the risk rules against one number.
+    var capitalElsewhere: Decimal? {
+        equity.map { $0 - (solana?.usdc ?? 0) - (hl?.accountValue ?? 0) - dexBalances.values.reduce(0) { $0 + $1.accountValue } }
     }
     /// The coins held, for the risk rules: a short of them adds no risk at its stop. Read only with a hedge planned or a
     /// short open, since the plan's numbers are asked for many times an update.
@@ -1038,6 +1054,25 @@ final class Workspace {
             }
             awaitingAmount = nil
         }
+        // The answer to «Which address will you send from?»: an address there, or a saved name. Anything else is a new request.
+        if let waiting = awaitingRefund, case .receiveAcross(let network, let token, let amount?) = waiting {
+            if declines {
+                awaitingRefund = nil
+                reply(say("OK, not doing that.", "Хорошо, не делаю."))
+                return
+            }
+            switch refundAnswer(text, network: network) {
+            case .success(let address)?:
+                awaitingRefund = nil
+                await prepareReceiveAcross(network, token, amount, refundTo: address, note: nil)
+                return
+            case .failure(let e)?:
+                reply(e.localizedDescription + say(" Paste the address again.", " Вставь адрес ещё раз."))
+                return
+            case nil:
+                awaitingRefund = nil
+            }
+        }
         if declines {
             withAnimation(StudioView.spring) { allocationPreview = nil; rebalancePlan = nil; yieldOptions = nil; takeChoices = nil }
             reply(say("OK — nothing was waiting, nothing moved.", "Хорошо — ничего не ждало подтверждения, ничего не ушло."))
@@ -1128,8 +1163,13 @@ final class Workspace {
             return
         }
         // No model connected: the local parsers read the message as typed.
+        if Basket.read(text) != nil || Basket.asSchedule(text) != nil { _ = await runCanonical(text, userText: text, before: before); return }
         if ScheduledTask.cancelsAll(text) { cancelTasks(); return }
-        if let task = ScheduledTask.parse(text) { schedule(task); return }
+        if let task = ScheduledTask.parse(text) {
+            if task.steps.contains(where: Basket.isRebalance) { reply(trouble(.alone)); return }
+            schedule(task)
+            return
+        }
         if case .pay? = WalletCommand.parse(text), let command = WalletCommand.parse(text) { await handleWallet(command); return }
         if let command = TokenCommand.parse(text) {
             await tokenCommand(command)
@@ -1428,6 +1468,17 @@ final class Workspace {
     /// Set for refresh()'s own reads only (a task-local reaches its `async let` children, not a loader called elsewhere,
     /// which reads what it loaded right after).
     @TaskLocal static var landings: RefreshReads?
+    /// refresh() counts: how many started, and the newest whose numbers are on screen (RefreshReads.generation).
+    @ObservationIgnored var refreshesStarted = 0
+    @ObservationIgnored var newestLanded = 0
+    /// loadHL's own count: it writes as soon as it reads, so a read never overwrites one that started after it.
+    @ObservationIgnored var hlReadsStarted = 0
+    @ObservationIgnored var hlNewestWritten = 0
+    /// Positions gone from a read that began before a move of ours ended: checked at the next read that began after it,
+    /// so a stop that fired meanwhile is still told, and a close of ours isn't.
+    @ObservationIgnored var vanishedDuringMove: Set<String> = []
+    /// The networks refresh() is reading now: a slow one isn't read again on top of itself.
+    @ObservationIgnored var networksReading: Set<String> = []
     static let openVia = "open hyperliquid via "
 
 }

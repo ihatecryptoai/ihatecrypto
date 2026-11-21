@@ -330,7 +330,7 @@ public struct Modules: Equatable, Sendable {
         case .sendSol: return refusal(network: .solana, ru: ru)
         // The wallet's own bitcoin: the Bitcoin switch; a buy and a sale go through 1Click and Solana's USDC too.
         case .buyBitcoin, .sellBitcoin: return refusal(network: .bitcoin, ru: ru) ?? r(.oneClick, via: [.solana])
-        case .sendBitcoin: return refusal(network: .bitcoin, ru: ru)
+        case .sendBitcoin, .bumpBitcoin: return refusal(network: .bitcoin, ru: ru)
         // With the Bitcoin switch off, «receive BTC» goes as before: 1Click's deposit address (prepareReceiveBitcoin).
         case .receiveBitcoin: return nil
         // BTC to a saved Bitcoin address goes from the wallet's own bitcoin only while the Bitcoin switch is on, else as

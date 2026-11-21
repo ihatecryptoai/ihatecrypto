@@ -164,7 +164,8 @@ extension Workspace {
         if let stop = missingTradingKey ?? tradeRefusal ?? twapRefusal { prepared = nil; executionError = stop; return }
         if openVia1Click == nil, let q = quote, q.opening, fundingNet == nil, q.alternativeFee != nil { prepared = nil; askOpeningRoute(q); return }
         do {
-            let p = try await executor(wallet).prepare(intent, policy: policy, openVia1Click: openVia1Click == true, spot: spotHoldings ?? [:])
+            let p = try await executor(wallet).prepare(intent, policy: policy, openVia1Click: openVia1Click == true, spot: spotHoldings ?? [:],
+                                                       capitalElsewhere: capitalElsewhere)
             guard run == preparation else { return }
             prepared = p
             if jevScreening, let key = jevKey {
@@ -516,6 +517,18 @@ extension Workspace {
             let amount = asked ?? sellable
             guard amount < Decimal(string: "0.05")! || amount > sellable else { return nil }
             return "You have \(Fmt.num(near, maxFraction: 4)) NEAR. A sale needs at least 0.05 NEAR, and ≈ 0.09 NEAR stays on the account for storage and gas while it is sent, so \(sellable < Decimal(string: "0.05")! ? "there is nothing to sell now" : "at most \(Fmt.num(sellable, maxFraction: 4)) NEAR can be sold")."
+        case .bumpBitcoin(let id, _):
+            if let id, !bitcoinBumpable.contains(where: { $0.id == id }) {
+                if bitcoinWaiting.contains(where: { $0.spends.contains(id) }) {
+                    return say("A later send spends this one's change: speeding this one up would cancel that one. Speed up the later send instead: miners take both for its fee.",
+                               "Следующий перевод тратит сдачу этого: ускорение этого отменило бы тот. Ускорь следующий: майнеры возьмут оба ради его комиссии.")
+                }
+                return bitcoinWaiting.contains(where: { $0.id == id })
+                    ? say("That send has no change to pay a higher fee from, so it can't be sped up.", "У этого перевода нет сдачи, из которой взять комиссию выше, поэтому ускорить его нельзя.")
+                    : say("That bitcoin send isn't waiting any more: it's in a block, or gone. Nothing to speed up.", "Этот перевод биткоина больше не ждёт: он уже в блоке или пропал. Ускорять нечего.")
+            }
+            return bitcoinBumpable.isEmpty ? say("No bitcoin send of yours that can be sped up is waiting for a block.",
+                                                 "Ни один твой перевод биткоина, который можно ускорить, не ждёт блока.") : nil
         case .sellBitcoin(let asked):
             // Only confirmed coins are spent, and 1Click takes no less than its minimum: said before a card that could only fail.
             let confirmed = bitcoinSpendable, least = Decimal(WalletCommand.bitcoinSaleMinimum) / 100_000_000

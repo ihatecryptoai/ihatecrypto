@@ -63,7 +63,8 @@ process checks every transaction in code and signs only after you press Confirm.
 </table>
 
 **Networks:** Solana, Hyperliquid, Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain, HyperEVM, Robinhood Chain,
-Tempo, NEAR and Bitcoin (the phrase's own bc1q… address); Zcash, TRON, XRP, Dogecoin and Sui through NEAR Intents.
+Tempo, NEAR and Bitcoin (the phrase's or a Ledger's own bc1q… addresses, a new one per deposit); Zcash, TRON, XRP,
+Dogecoin and Sui through NEAR Intents.
 **Protocols:** Jupiter, Uniswap, Relay, NEAR Intents, CCTP, USDT0, Aave, Kamino, Jupiter Lend, JitoSOL, Morpho and
 Hyperliquid's HLP.
 

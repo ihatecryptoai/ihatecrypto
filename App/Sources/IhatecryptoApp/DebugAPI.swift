@@ -475,12 +475,16 @@ final class DebugAPI {
             // Jev reads the chat (Settings › Second check, with OpenRouter connected): uitest skips what needs it otherwise.
             "secondCheck": ws.jevScreening && ws.jevKey != nil,
             "busy": ws.busy,
+            // The model still at work after the reply: a step's follow-up (continueAgent, explainFailure).
+            "thinking": ws.thinking,
             // The chip over the field: tokens the model read with the last message (the cache's part), its window, the answers' dollars.
             "context": ["used": ws.meter.used ?? NSNull(), "cached": ws.meter.cached ?? NSNull(), "window": ws.meter.window ?? NSNull(), "sent": ws.meter.sent, "lines": ws.meter.lines,
                         "spent": ws.meter.spent, "credits": ws.meter.credits ?? false] as [String: Any],
             "messages": ws.messages.dropFirst(since).map { ["user": $0.fromUser, "text": $0.text, "note": $0.note ?? NSNull(),
                                                              "cards": ($0.options ?? []).map(\.title)] as [String: Any] },
             "balances": [
+                // Read at least once for this wallet: a scenario that depends on a balance waits for it after a relaunch.
+                "loaded": ws.balancesLoaded,
                 "total": num(ws.equity), "solanaUSDC": num(ws.solana?.usdc), "sol": num(ws.solana?.sol),
                 "hyperliquid": num(ws.hlTotal), "near": num(ws.near), "bitcoin": num(ws.bitcoin), "bitcoinSpendable": num(ws.bitcoinSpendable), "kamino": num(ws.kamino), "kaminoBackpack": num(ws.kaminoLoan.map { $0.depositUSD - $0.debtUSD }), "solanaSPCX": num(ws.heldOnSolana("SPCX")),
                 "kaminoSOL": num(ws.kaminoMainLoan?.collateral.first { $0.symbol == "SOL" }?.tokens), "kaminoMainDebt": num(ws.kaminoMainLoan?.debtUSD), "jupiterLend": num(ws.lent("USDC")),
@@ -561,6 +565,7 @@ final class DebugAPI {
         }
         if let t = ws.takeChoices { out["takeChoices"] = t.map(\.title) }
         if let w = ws.awaitingAmount { out["awaitingAmount"] = String(describing: w) }
+        if let w = ws.awaitingRefund { out["awaitingRefund"] = String(describing: w) }
         if ws.intent != TradeIntent() {
             out["plan"] = ["asset": ws.intent.asset, "side": ws.intent.side == .long ? "long" : "short", "ready": ws.planIsReady,
                            "steps": steps(ws.planRoute(StudioNode.build(ws)).steps)] as [String: Any]

@@ -2,6 +2,7 @@ import EVMChain
 import Foundation
 import HyperliquidSigning
 import Ledger
+import SignerAPI
 import SolanaChain
 import TradeExecution
 import WalletCore
@@ -123,8 +124,39 @@ func ledgerCheck(_ args: [String]) async throws {
             _ = try await signer.signSolana(wire, accounts: accounts, recipients: [], tokenOwners: [:])
             print("✗ A transfer to an unapproved address was signed!")
         } catch { print("✓ Refused before the device: \(error.localizedDescription)") }
+    case "Bitcoin":
+        // The public phrase's account (Speculos runs it): BIP-84's own vectors.
+        let account = try await device.bitcoinAccount()
+        let key = try account.key
+        print("Bitcoin account \(LedgerBitcoinAccount.path): fingerprint \(account.fingerprint), \(account.xpub.prefix(16))…")
+        print(account.fingerprint == "73c5da0a" ? "✓ fingerprint is the public phrase's" : "· fingerprint \(account.fingerprint): not the public phrase")
+        let first = try key.receive(0..<2)
+        print("Receive addresses from the account key: \(first.joined(separator: ", "))")
+        let device0 = try await device.bitcoinAddress(account, index: 0)
+        print(device0 == first[0] ? "✓ the device works out the same first address" : "✗ the device says \(device0), the key \(first[0])")
+        guard sign else { return }
+        pressing.start { await hand?.approve() }
+        let shown = try await device.bitcoinAddress(account, index: 1, show: true)
+        pressing.stop()
+        print(shown == first[1] ? "✓ second address shown on the device and confirmed: \(shown)" : "✗ the device showed \(shown), not \(first[1])")
+        // A spend of two coins, one at each address, to a payee, the change to the first address.
+        let scripts = first.map { BitcoinAccount.script(paying: $0)! }
+        var funding = BitcoinTransaction(inputs: [.init(previous: Data(repeating: 3, count: 32), index: 0)],
+                                         outputs: [.init(value: 50_000, script: scripts[0]), .init(value: 40_000, script: scripts[1])])
+        funding.inputs[0].witness = [Data(count: 71), Data(count: 33)]
+        let raw = funding.serialized(), payee = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+        let coins = [BitcoinCoin(transaction: raw, index: 0, address: 0), BitcoinCoin(transaction: raw, index: 1, address: 1)]
+        let signer = LedgerSigner(device: device, wallet: TradeWallet(solana: "", evm: ""), bitcoin: account, prompt: prompt)
+        let signed = try BitcoinTransaction.parse(try await signer.signBitcoin(coins: coins, to: payee, amount: 60_000, feeRate: 3, recipients: [payee]))
+        print("✓ 0.0006 BTC from two addresses signed on the device, every signature checked: \(signed.id)")
+        let bumped = try BitcoinTransaction.parse(try await signer.bumpBitcoin(original: signed.serialized(), coins: coins, feeRate: 12))
+        print("✓ the same send at 12 sat/vB signed: \(bumped.id), outputs to others unchanged: \(bumped.outputs.filter { $0.script != scripts[0] } == signed.outputs.filter { $0.script != scripts[0] })")
+        do {
+            _ = try await signer.signBitcoin(coins: coins, to: payee, amount: 60_000, feeRate: 3, recipients: [])
+            print("✗ bitcoin to an address not saved was signed!")
+        } catch { print("✓ Refused before the device: \(error.localizedDescription)") }
     default:
-        print("Open the Ethereum or Solana app on the Ledger.")
+        print("Open the Ethereum, Solana or Bitcoin app on the Ledger.")
     }
 }
 

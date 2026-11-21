@@ -241,7 +241,7 @@ struct NetworkCards: View {
         let present = Set([ws.solana != nil ? ModuleNetwork.solana : nil, ws.hl != nil ? .hyperliquid : nil].compactMap { $0 })
         let order = PortfolioSplit.networkCards(held, present: present)
         VStack(spacing: 10) {
-            if !ws.inTransit.isEmpty { InTransit(entries: ws.inTransit) }
+            if !ws.inTransit.isEmpty || !ws.bitcoinWaiting.isEmpty { InTransit(entries: ws.inTransit + ws.bitcoinTransit) }
             ForEach(order.cards, id: \.self) { NetworkCard(network: $0, usd: held[$0] ?? 0) }
             ForEach(ws.multisigs) { MultisigPortfolioCard(multisig: $0) }
             if !order.folded.isEmpty {
@@ -800,7 +800,8 @@ struct InTransit: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Label("In transit", systemImage: "arrow.triangle.swap").font(.ui(12, .semibold))
+            // Grey capitals like the frame's other sections: bold with an icon, it read as a selected card.
+            Text("IN TRANSIT").font(.ui(10, .semibold)).tracking(1.2).foregroundStyle(.secondary)
             ForEach(entries, id: \.id) { e in
                 VStack(alignment: .leading, spacing: 6) {
                     Button {
@@ -810,7 +811,7 @@ struct InTransit: View {
                         VStack(alignment: .leading, spacing: 0) {
                             // Wrapped, never cut with «…»: the row is narrow beside its chevron.
                             Text(Self.what(e.note)).font(.ui(11.5)).fixedSize(horizontal: false, vertical: true)
-                            Text("\(Self.bridge(e).name) · \(Self.receiving(e) ? "waiting for your deposit \(Self.since(e.at))" : Self.since(e.at).replacingOccurrences(of: "for ", with: ""))")
+                            Text("\(Self.bridge(e).name) · \(e.chain == "bitcoin" ? "\(ws.bitcoinWaiting.first { $0.id == e.id }?.rate ?? 0) sat/vB, waiting for a block" : Self.receiving(e) ? "waiting for your deposit \(Self.since(e.at))" : Self.since(e.at).replacingOccurrences(of: "for ", with: ""))")
                                 .font(.ui(10.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 4)
@@ -826,7 +827,8 @@ struct InTransit: View {
         }
         .padding(.horizontal, 11).padding(.vertical, 9)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 16).strokeBorder(Brand.accent.opacity(0.5)))
+        // The plain card edge: the accent edge marks only the selected or open item (every design review flagged it).
+        .background(RoundedRectangle(cornerRadius: 16).strokeBorder(Brand.cardBorder))
     }
 
     static func bridge(_ e: Journal.Entry) -> (name: String, logo: String) {
@@ -834,6 +836,7 @@ struct InTransit: View {
         case "1click": ("NEAR Intents", "near")
         case "cctp": ("Circle's CCTP", "usdc")
         case "layerzero": ("LayerZero", "usdt")
+        case "bitcoin": ("Bitcoin", "btc")
         default: ("Relay", "relay")
         }
     }
@@ -861,9 +864,21 @@ struct TransitDetails: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
             line("State", state)
-            line("Signed", Fmt.date(entry.at))
+            if entry.chain != "bitcoin" { line("Signed", Fmt.date(entry.at)) }
             if let tx = Self.transaction(entry) { line("Transaction", "\(tx.prefix(10))…\(tx.suffix(6))") }
-            if InTransit.receiving(entry) {
+            if entry.chain == "bitcoin", let w = ws.bitcoinBumpable.first(where: { $0.id == entry.id }) {
+                // Its own send stuck behind higher fees: the same send again, faster, on its own card and Confirm.
+                Button {
+                    Task { await ws.handleWallet(.bumpBitcoin(txid: entry.id)) }
+                } label: {
+                    Label("Speed up · \(Executor.bumpRate(w, market: ws.bitcoinFeeRate)) sat/vB", systemImage: "hare")
+                }
+                .controlSize(.small)
+                .help("Draws a card to send it again with a higher fee: the same recipients, the extra fee from its change. Nothing moves before Confirm.")
+            } else if entry.chain == "bitcoin", ws.bitcoinWaiting.contains(where: { $0.spends.contains(entry.id) }) {
+                Text("A later send spends its change: speed that one up, and miners take both.").font(.ui(11)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if InTransit.receiving(entry) {
                 Text(entry.id).font(.system(size: 10, design: .monospaced)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
                 HStack(spacing: 8) {
                     Button(copied ? "Copied" : "Copy address") {
@@ -902,6 +917,7 @@ struct TransitDetails: View {
     /// The bridge's own word on the order now.
     static func state(_ e: Journal.Entry) async -> String {
         switch e.chain {
+        case "bitcoin": return "in the mempool, waiting for a block"
         case "1click":
             guard let s = try? await OneClick.status(depositAddress: e.id) else { return "NEAR Intents didn't answer" }
             return Executor.oneClickWords[s.status] ?? s.status.lowercased()
@@ -929,6 +945,7 @@ struct TransitDetails: View {
                let net = EVMNetwork.all.first(where: { CCTP.domain($0.rpc.chainId) == source }),
                let u = URL(string: "\(net.explorer)/tx/\(e.id[e.id.index(after: colon)...])") { out.append(("Burn on \(net.name)", u)) }
         case "layerzero": if let u = URL(string: Explorer.layerZero(e.id)) { out.append(("LayerZero Scan", u)) }
+        case "bitcoin": if let u = URL(string: Explorer.bitcoinTx(e.id)) { out.append(("mempool.space", u)) }
         default: if let u = URL(string: Explorer.relay(e.id)) { out.append(("Relay", u)) }
         }
         if e.chain != "cctp", let tx = transaction(e) {

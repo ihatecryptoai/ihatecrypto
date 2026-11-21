@@ -19,7 +19,10 @@ public enum Derivation {
     }
 
     /// BIP-32 on secp256k1: EVM and Hyperliquid keys. Returns the 32-byte private key.
-    public static func secp256k1(seed: Data, path: String) throws -> Data {
+    public static func secp256k1(seed: Data, path: String) throws -> Data { try secp256k1Extended(seed: seed, path: path).key }
+
+    /// The private key and its chain code: an account's extended key, whose public half derives its addresses (BitcoinXpub).
+    public static func secp256k1Extended(seed: Data, path: String) throws -> (key: Data, chain: Data) {
         var (key, chain) = split(hmac(key: Data("Bitcoin seed".utf8), seed))
         _ = try P256K.Signing.PrivateKey(dataRepresentation: key) // rejects an invalid master key
         for index in try parse(path) {
@@ -32,7 +35,7 @@ public enum Derivation {
             key = try P256K.Signing.PrivateKey(dataRepresentation: key).add(Array(tweak)).dataRepresentation
             chain = nextChain
         }
-        return key
+        return (key, chain)
     }
 
     /// SLIP-0010 on ed25519: Solana keys. Every step must be hardened.
@@ -47,9 +50,9 @@ public enum Derivation {
         return key
     }
 
-    private static func hmac(key: Data, _ data: Data) -> Data {
+    static func hmac(key: Data, _ data: Data) -> Data {
         Data(HMAC<SHA512>.authenticationCode(for: data, using: SymmetricKey(data: key)))
     }
 
-    private static func split(_ i: Data) -> (Data, Data) { (Data(i.prefix(32)), Data(i.suffix(32))) }
+    static func split(_ i: Data) -> (Data, Data) { (Data(i.prefix(32)), Data(i.suffix(32))) }
 }

@@ -1,4 +1,5 @@
 import ExecutionCore
+import TradeExecution
 import Foundation
 @testable import IhatecryptoApp
 import IhatecryptoCore
@@ -67,9 +68,34 @@ import Testing
         #expect(Workspace.stopped("The signer declined.", sent: [], failed: "Failed: ", in: "English") == "Failed: The signer declined.")
     }
 
-    /// The receive board says, before anything is sent, that a refund lands in the NEAR Intents account and stays there.
-    @Test func theReceiveBoardSaysARefundCantBeTakenOutYet() {
-        #expect(ReceiveAcrossBoard.refundNote.contains("NEAR Intents account") && ReceiveAcrossBoard.refundNote.contains("can't take money out"))
-        #expect(!ReceiveAcrossBoard.refundNote.contains(";") && !ReceiveAcrossBoard.refundNote.contains("…"))
+    /// «receive N X from <network>» asks where a refund goes and binds 1Click's refund there (refund32): the sender's own
+    /// address on that network, or a saved name, never the NEAR Intents account nothing can withdraw from.
+    @Test func aReceiveRefundGoesBackToTheSendersAddress() throws {
+        let sui = "0x" + String(repeating: "ab", count: 32)
+        #expect(try Workspace.refundAnswer(sui, network: "sui", saved: [])?.get() == sui)
+        #expect(try Workspace.refundAnswer("«\(sui)».", network: "sui", saved: [])?.get() == sui)
+        let saved = SavedAddress(name: "Bybit SUI", address: sui, network: .sui)
+        #expect(try Workspace.refundAnswer("bybit sui", network: "sui", saved: [saved])?.get() == sui)
+        // A Bitcoin address to a Sui receive: refused with the reason, asked again.
+        if case .failure? = Workspace.refundAnswer("bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu", network: "sui", saved: []) {} else { Issue.record("not refused") }
+        // A new request isn't an address: the wait ends and the message is read as itself.
+        if case .some = Workspace.refundAnswer("сколько у меня SOL?", network: "sui", saved: []) { Issue.record("a question read as an address") }
+        let note = ReceiveAcrossBoard.refundNote(sui)
+        #expect(note.hasSuffix("goes back to the address you send from: \(sui)") && !note.contains("NEAR Intents account"))
+        #expect(!note.contains(";") && !note.contains("…"))
+    }
+
+    /// The plan and the Confirm measure the risk rules against one capital (riskcap): the plan's own number, with
+    /// Hyperliquid and Solana's USDC read again. The live run had $39.41 in the plan and $16.05 at Confirm.
+    @Test func thePlanAndTheConfirmMeasureOneCapital() {
+        // The plan: 10 USDC on Solana, 6.05 on Hyperliquid, and 23.36 in tokens, vaults and EVM USDC.
+        let plan: Decimal = 39.41, elsewhere = plan - 10 - Decimal(string: "6.05")!
+        #expect(Executor.riskCapital(hyperliquid: Decimal(string: "6.05")!, solanaUSDC: 10, evmUSDC: 3, elsewhere: elsewhere) == plan)
+        // Hyperliquid moved by a dollar since: the Confirm sees that dollar, not a different definition.
+        #expect(Executor.riskCapital(hyperliquid: Decimal(string: "5.05")!, solanaUSDC: 10, evmUSDC: 3, elsewhere: elsewhere) == plan - 1)
+        // Without the plan's number (a caller that has none): only what is read here, the EVM USDC with it.
+        #expect(Executor.riskCapital(hyperliquid: 6, solanaUSDC: 10, evmUSDC: 3, elsewhere: nil) == 19)
+        // A loan bigger than the rest counts the same as in the plan: both see the same (negative) remainder.
+        #expect(Executor.riskCapital(hyperliquid: 6, solanaUSDC: 10, evmUSDC: 3, elsewhere: -50) == -34)
     }
 }

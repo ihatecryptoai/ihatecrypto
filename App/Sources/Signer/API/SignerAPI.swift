@@ -140,6 +140,12 @@ public enum SignerRequest: Codable, Sendable {
     /// and the rest back to its own address, at `feeRate` sat/vB (at most BitcoinSpend.maxFeeRate) on the size it signs.
     /// Reply: `signedRaw` = the signed transaction; `checks` say what was sent and the fee.
     case signBitcoin(coins: [BitcoinCoin], to: String, amount: UInt64?, feeRate: UInt64, recipients: [String])
+    /// A higher fee for the wallet's own Bitcoin send still waiting for its block (BIP-125 replace-by-fee). `original` is
+    /// that transaction as the network has it, `coins` the coins it spends, in its inputs' order. The signer checks the
+    /// original carries this wallet's own signatures on every input, keeps every output that isn't its change exactly as
+    /// it was, and takes the higher fee out of the change alone, at `feeRate` sat/vB (above the original's, at most
+    /// BitcoinSpend.maxFeeRate). Reply: `signedRaw` = the replacement.
+    case bumpBitcoin(original: Data, coins: [BitcoinCoin], feeRate: UInt64)
     /// NEAR Intents' Agent API, as an agent wallet's owner (this wallet's NEAR key): a NEP-413 message. The signer reads
     /// `payload` itself (AgentOwner.message): only to the Agent API's host, only owner requests it can say, confirmed in
     /// person each time. Reply: `signedRaw` = the 64-byte ed25519 signature.
@@ -239,8 +245,10 @@ public struct SignerCall: Codable, Sendable, Equatable {
 public struct BitcoinCoin: Codable, Sendable, Equatable {
     public var transaction: Data
     public var index: UInt32
+    /// Which of the wallet's receive addresses it's at (m/84'/0'/0'/0/address); nil = the first, 0.
+    public var address: UInt32?
 
-    public init(transaction: Data, index: UInt32) { (self.transaction, self.index) = (transaction, index) }
+    public init(transaction: Data, index: UInt32, address: UInt32? = nil) { (self.transaction, self.index, self.address) = (transaction, index, address) }
 }
 
 public struct SignerAddress: Codable, Sendable, Equatable, Hashable {
@@ -271,6 +279,8 @@ public struct SignerWallet: Codable, Sendable, Equatable, Identifiable {
     public var near: String?
     /// The phrase's bc1q… address (nil: a key wallet, or a phrase wallet added before Bitcoin until `.bitcoinAddress`).
     public var bitcoin: String?
+    /// Its BIP-84 account's extended public key (BitcoinXpub.hex): every receive address comes from it without the seed.
+    public var bitcoinXpub: String?
     /// A test wallet: made fresh in the app for small amounts, it signs without Touch ID (nil in older registries: no).
     /// Only it may sign what came through the local debug API.
     public var test: Bool?
@@ -466,6 +476,8 @@ public struct SignerReply: Codable, Sendable {
     public var evmAddress: String?
     public var nearAddress: String?
     public var bitcoinAddress: String?
+    /// The Bitcoin account's extended public key (BitcoinXpub.hex), with `bitcoinAddress`.
+    public var bitcoinXpub: String?
     /// Only in the reply to createWallet: the new phrase, for the user's paper backup.
     public var phrase: String?
     public var signedWire: Data?
@@ -554,7 +566,7 @@ public final class SignerClient: @unchecked Sendable {
             case .status, .nearAddress, .bitcoinAddress, .endSession, .ledgerAgent(_, false), .addressBook: break
             case .signSolana, .signEVMTransaction, .signEVMBatch, .signHyperliquidL1, .signHyperliquidUser, .signRelayNonceMapping,
                  .signReceiveAuthorization, .signRelayMulticallPermit, .signSponsoredTransfer, .signNearIntentDeposit, .signNearTransfer,
-                 .signNearDeleteAccount, .signAgentMessage, .signAgentDelegate, .signX402, .signBitcoin:
+                 .signNearDeleteAccount, .signAgentMessage, .signAgentDelegate, .signX402, .signBitcoin, .bumpBitcoin:
                 let status = try await Self.$untrusted.withValue(false) { try await send(.status) }
                 guard status.wallets?.first(where: { $0.id == status.activeWallet })?.isTest == true else {
                     throw WalletError("Nothing is signed from the debug API while a wallet that asks for \(Presence.name) signs: confirm money moves in ihatecrypto’s window, or switch to a test wallet.")

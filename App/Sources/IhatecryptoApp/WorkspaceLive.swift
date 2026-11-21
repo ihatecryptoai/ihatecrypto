@@ -29,21 +29,31 @@ extension Workspace {
         func same() -> Bool { wallet == (activeWalletID, solanaAddress, hlAddress) }
         let before = (solana?.usdc, solana?.sol, base?.usdc)
         defer { if updatedAt != nil, same() { announceIncoming(before: (before.0, before.1, before.2)) } }
-        let read = RefreshReads()
-        await Self.$landings.withValue(read) {
-            async let m: Void = loadMarkets()
-            async let s: Void = loadSolana()
-            async let h: Void = loadHL()
-            async let b: Void = loadBase()
-            async let r: Void = loadRobinhood()
-            async let t: Void = refreshTokens()
-            async let a: Void = loadAutomationBudget()
-            async let c: Void = loadBitcoin()
-            _ = await (m, s, h, b, r, t, a, c)
+        refreshesStarted += 1
+        let read = RefreshReads(generation: refreshesStarted)
+        // The first read of a wallet waits for every network, as before: the balance shows only once it's whole. After
+        // that each network gets `Self.readLimit`: one that hangs no longer holds every other number for minutes. It lands
+        // when it answers, unless a newer refresh landed first (land).
+        let limit: Duration = updatedAt == nil ? .seconds(600) : Self.readLimit
+        _ = await Self.$landings.withValue(read) { () async -> Bool in
+            async let m = reading("markets", limit) { await self.loadMarkets() }
+            async let s = reading("solana", limit) { await self.loadSolana() }
+            async let h = reading("hyperliquid", limit) { await self.loadHL() }
+            async let b = reading("base", limit) { await self.loadBase() }
+            async let r = reading("robinhood", limit) { await self.loadRobinhood() }
+            async let t = reading("tokens", limit) { await self.refreshTokens() }
+            async let a = reading("automation", limit) { await self.loadAutomationBudget() }
+            async let c = reading("bitcoin", limit) { await self.loadBitcoin() }
+            return await [m, s, h, b, r, t, a, c].allSatisfy { $0 }
         }
-        // Every network's numbers in one update of the window, with the time they were read.
+        // Every network's numbers in one update of the window, with the time they were read. A refresh that started
+        // before the last one that landed is older than what's on screen: its numbers go (a loan already repaid came back
+        // in /state and the model's context that way, 2026-10-28).
         read.landed = true
+        guard read.generation > newestLanded else { return }
+        newestLanded = read.generation
         read.assigns.forEach { $0() }
+        // A network past its limit keeps its last numbers (the first read of a wallet waits for all of them).
         if same() { updatedAt = Date(); recordEquity(); rememberBalance() }
         // Not waited for: a spammed address takes many pages, and the balances above shouldn't sit behind it.
         if !holdingsLoading { Task { await loadHoldings() } }
@@ -82,12 +92,47 @@ extension Workspace {
     /// While refresh() reads the networks at once, what each one read waits and lands with the rest: the reads end a few
     /// hundred milliseconds apart, and each assignment was its own redraw of the rail, the portfolio and its cards.
     /// `landed`: a Task started inside the refresh keeps the task-local after it; what it reads then assigns at once.
-    final class RefreshReads { var assigns: [() -> Void] = [], landed = false }
+    final class RefreshReads {
+        var assigns: [() -> Void] = [], landed = false
+        /// Which refresh this is, counted from launch: a later one's numbers are never replaced by an earlier one's.
+        let generation: Int
+        init(generation: Int) { self.generation = generation }
+    }
+
+    /// How long refresh() waits for one network's read before it shows the rest.
+    nonisolated static let readLimit: Duration = .seconds(20)
+
+    /// Runs `read` and returns when it ends (true) or after `limit` (false), whichever is first. A read past its limit
+    /// isn't cancelled (a cancelled request would show up as that network's error): it goes on and lands late, through land().
+    @discardableResult
+    static func limited(_ limit: Duration = readLimit, _ read: @escaping () async -> Void) async -> Bool {
+        let (ended, end) = AsyncStream<Bool>.makeStream()
+        Task { await read(); end.yield(true) }
+        let timer = Task { try? await Task.sleep(for: limit); end.yield(false) }
+        var done = false
+        for await finished in ended { done = finished; break }
+        end.finish()
+        timer.cancel()
+        return done
+    }
+
+    /// One network's read within `limit`, unless the last one is still going: then that one lands when it answers, and no
+    /// second copy starts on top of it (slow reads piled up as parallel copies, and each landed late into a newer refresh).
+    func reading(_ network: String, _ limit: Duration, _ read: @escaping () async -> Void) async -> Bool {
+        guard networksReading.insert(network).inserted else { return false }
+        return await Self.limited(limit) { [self] in
+            await read()
+            networksReading.remove(network)
+        }
+    }
 
     /// Assigns now, or with the rest of the refresh it's part of. Its checks (still the same wallet?) go inside: they're
-    /// made when it lands.
+    /// made when it lands. A read that comes in after its refresh landed (past its time limit) assigns only while no
+    /// newer refresh has landed: otherwise it's older than what's on screen, and goes.
     func land(_ assign: @escaping () -> Void) {
-        if let read = Self.landings, !read.landed { read.assigns.append(assign) } else { assign() }
+        guard let read = Self.landings else { assign(); return }
+        // Late: no newer read of this network started while it ran (`reading`), so it's still the newest of its own.
+        if !read.landed { read.assigns.append(assign) } else { assign() }
     }
 
     /// Every token on the other networks, read at once and assigned together (each assignment after an await is a
@@ -177,11 +222,39 @@ extension Workspace {
         }
     }
 
-    /// The wallet's bitcoin, from a public Esplora server. A failed read keeps the last one.
+    /// The wallet's bitcoin at all its addresses, from a public Esplora server, and its own sends still waiting. A failed
+    /// read keeps the last one.
     func loadBitcoin() async {
-        guard let address = bitcoinAddress else { if bitcoinSats != .none { bitcoinSats = .none }; return }
-        guard let b = try? await Esplora.balance(address) else { return }
-        land { [self] in if address == bitcoinAddress, b != bitcoinSats { bitcoinSats = b } }
+        guard let address = bitcoinAddress else {
+            if bitcoinSats != .none { bitcoinSats = .none }
+            if !bitcoinWaiting.isEmpty { bitcoinWaiting = [] }
+            return
+        }
+        await scanBitcoinGap()
+        let places = bitcoinPlaces, own = Set(places.map(\.address))
+        // All addresses at once (a handful); one that doesn't answer keeps the last total.
+        let read = await withTaskGroup(of: Esplora.Balance?.self) { group in
+            for p in places { group.addTask { try? await Esplora.balance(p.address, own: own) } }
+            var all: [Esplora.Balance?] = []
+            for await b in group { all.append(b) }
+            return all
+        }
+        guard !read.contains(where: { $0 == nil }) else { return }
+        var total = Esplora.Balance.none, seen: [String: Esplora.Waiting] = [:]
+        for case let b? in read {
+            total.confirmed += b.confirmed
+            total.pending += b.pending
+            total.spendable += b.spendable
+            for w in b.waiting where w.ours && w.out > 0 { seen[w.id] = w }
+        }
+        let waiting = seen.values.sorted { $0.rate < $1.rate }
+        let rate = waiting.isEmpty ? nil : try? await Esplora.feeRate()
+        land { [self] in
+            guard address == bitcoinAddress else { return }
+            if total != bitcoinSats { bitcoinSats = total }
+            if waiting != bitcoinWaiting { bitcoinWaiting = waiting }
+            if rate != bitcoinFeeRate { bitcoinFeeRate = rate }
+        }
     }
 
     func loadSolana() async {
@@ -272,6 +345,8 @@ extension Workspace {
         }
         // All at once, assigned together: every assignment after an await is one more redraw of the window.
         let user = hlAddress
+        hlReadsStarted += 1
+        let readNumber = hlReadsStarted, readAt = Date()
         async let balance = Hyperliquid.balance(user: user)
         async let openPositions = try? HyperliquidAccount.positions(user)
         async let openOrders = try? HyperliquidAccount.openOrders(user)
@@ -288,8 +363,10 @@ extension Workspace {
             let p = (await openPositions)?.filter { $0.size != 0 } ?? positions
             let o = (await openOrders) ?? orders, v = await vault, d = await dexes
             // Another wallet since the read began: its positions would read as this one's closed («closed by the
-            // exchange», exit rules cleared). Dropped; the new wallet's own read follows.
-            guard user == hlAddress else { return }
+            // exchange», exit rules cleared). Dropped; the new wallet's own read follows. Dropped too when a newer
+            // refresh landed while this one hung: its positions and balance are older than the ones on screen.
+            guard user == hlAddress, readNumber > hlNewestWritten else { return }
+            hlNewestWritten = readNumber
             // The week's closes are read again when the open positions changed: after the positions and their
             // notices, so a stop-out never waits on the fills request (one more redraw, only then).
             let readFills = recentlyClosed == nil || Set(positions.map(\.coin)) != Set(p.map(\.coin))
@@ -304,8 +381,15 @@ extension Workspace {
             orders = o
             if let v, hlp != (v.equity, v.lockedUntil) { hlp = (v.equity, v.lockedUntil) }
             // A position that vanished while we were not closing it was closed by its stop or take.
-            if !executing {
-                for coin in before.subtracting(positions.map(\.coin)) where user == hlAddress { await closedByExchange(coin) }
+            // A move of ours ended after this read began: what vanished is checked at the next read (its close of its own,
+            // read late, isn't one «outside ihatecrypto»; a stop that fired meanwhile still is, by its time).
+            let gone = before.subtracting(positions.map(\.coin))
+            if executing || lastOwnMove >= readAt {
+                vanishedDuringMove.formUnion(gone)
+            } else {
+                let checked = gone.union(vanishedDuringMove.subtracting(positions.map(\.coin)))
+                vanishedDuringMove = []
+                for coin in checked where user == hlAddress { await closedByExchange(coin, after: gone.contains(coin) ? nil : lastOwnMove) }
                 // A limit entry that became a position while nobody watched: it filled.
                 for p in positions where !before.contains(p.coin) && waitingEntries.contains(p.coin) {
                     notify(.orders, say("Limit filled: \(IntentParser.pretty(p.coin))", "Лимитка исполнилась: \(IntentParser.pretty(p.coin))"),
@@ -327,7 +411,7 @@ extension Workspace {
             }
         } catch {
             // As on Solana: the last balance stays through a failed read.
-            if user == hlAddress { hlError = error.localizedDescription }
+            if user == hlAddress, readNumber > hlNewestWritten { hlError = error.localizedDescription }
         }
     }
 
@@ -453,9 +537,13 @@ extension Workspace {
         let nearChanged = nearAddress != near
         nearAddress = near
         // Kept by the signer from the wallet's creation (or its first Bitcoin command): no unlock at launch for it.
-        let bitcoin = onLedger ? nil : status.bitcoinAddress
+        // A Ledger's from its own Bitcoin app's account, once read; the signer's phrase wallet isn't the one in use then.
+        let ledgerKey = onLedger ? try? LedgerAccount.saved?.bitcoin?.key : nil
+        let bitcoin = onLedger ? ledgerKey.flatMap { try? $0.receive(0..<1).first } : status.bitcoinAddress
         let bitcoinChanged = bitcoinAddress != bitcoin
         bitcoinAddress = bitcoin
+        let xpub = onLedger ? ledgerKey?.hex : status.bitcoinXpub
+        if bitcoinXpub != xpub { bitcoinXpub = xpub }
         // On a Ledger, the trading key it approved for its own Hyperliquid account; otherwise the signer wallet's.
         var agent: SignerReply?
         if onLedger, let evm = ledger?.evm { agent = try? await SignerClient().send(.ledgerAgent(owner: evm, create: false)) }

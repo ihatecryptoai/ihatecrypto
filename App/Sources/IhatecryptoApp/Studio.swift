@@ -66,10 +66,16 @@ struct StudioView: View {
             } else {
                 // The canvas's scale follows the window alone: moving or resizing the chat, which floats
                 // above everything, never shifts or rescales the boards.
+                // The boards' grey (`.secondary`) one step darker: the system's on a white card is ≈ 3.9:1, faint at 88 %
+                // zoom (every design review's rule 9). Set on the content itself: the scroller hosts it in its own view.
                 if canvasHost {
-                    CanvasScroller(inset: Self.chatColumn, leading: railEdge, contentWidth: StudioCanvas.contentWidth) { StudioCanvas() }
+                    CanvasScroller(inset: Self.chatColumn, leading: railEdge, contentWidth: StudioCanvas.contentWidth) {
+                        StudioCanvas().foregroundStyle(.primary, Brand.secondaryInk)
+                    }
                 } else {
-                    CanvasViewport(inset: Self.chatColumn, leading: railEdge, contentWidth: StudioCanvas.contentWidth) { StudioCanvas() }
+                    CanvasViewport(inset: Self.chatColumn, leading: railEdge, contentWidth: StudioCanvas.contentWidth) {
+                        StudioCanvas().foregroundStyle(.primary, Brand.secondaryInk)
+                    }
                 }
             }
             HStack(spacing: 0) {
@@ -1069,6 +1075,8 @@ struct ChatComposer: View {
             }
         }
         .disabled(ws.busy || ws.executing)
+        // Never squeezed: a chain's next steps beside them cut Confirm to «C…» (design review).
+        .fixedSize()
         return Group {
             if !ws.executing, let receipt {
                 receiptRow(receipt, state: state, choice: choice, buttons: buttons)
@@ -1087,10 +1095,11 @@ struct ChatComposer: View {
         func cell(_ c: (label: String, value: String, note: String)) -> some View {
             VStack(alignment: .leading, spacing: 2) {
                 // A second line, never «…» and never under 11 pt: a third of the chat is narrow for «BLOCKCHAIN FEES».
-                Text(c.label).font(.ui(9.5, .semibold)).kerning(0.6).foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
-                Text(c.value).font(.ui(13, .semibold)).monospacedDigit().lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                // As many lines as it takes: two cut «Solana 0.114826 → 0.057413» to «0.…» in a narrow cell (design review).
+                Text(c.label).font(.ui(9.5, .semibold)).kerning(0.6).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(c.value).font(.ui(13, .semibold)).monospacedDigit().fixedSize(horizontal: false, vertical: true)
                 if !c.note.isEmpty {
-                    Text(c.note).font(.ui(10.5)).foregroundStyle(.secondary).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    Text(c.note).font(.ui(10.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -1126,13 +1135,19 @@ struct ChatComposer: View {
                     HStack(alignment: .top, spacing: 6) { ForEach(r.cells.indices, id: \.self) { cell(r.cells[$0]) } }
                 }
             }
-            HStack(alignment: .center, spacing: 8) {
+            // A chain's next steps on their own full-width lines above the buttons: beside them a step took the row's width
+            // and the price clock crowded Confirm.
+            if !r.then.isEmpty {
                 VStack(alignment: .leading, spacing: 3) {
                     ForEach(r.then, id: \.self) { step in
                         // A long step takes a second line: cut, it read «0.1 USDC → pathU…».
-                        Label(step, systemImage: "arrow.turn.down.right").font(.ui(11.5)).foregroundStyle(.secondary).lineLimit(2)
+                        Label(step, systemImage: "arrow.turn.down.right").font(.ui(11.5)).foregroundStyle(.secondary)
                             .fixedSize(horizontal: false, vertical: true)
                     }
+                }
+            }
+            HStack(alignment: .center, spacing: 8) {
+                VStack(alignment: .leading, spacing: 3) {
                     if choice != nil, r.then.isEmpty, state == .none { Text("Either way it waits for Confirm").font(.ui(11)).foregroundStyle(.secondary).lineLimit(1) }
                     QuoteClock(state: state)
                 }

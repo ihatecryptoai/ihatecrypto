@@ -1,5 +1,6 @@
 import CoreImage.CIFilterBuiltins
 import IhatecryptoCore
+import Ledger
 import OneClickKit
 import SignerAPI
 import SwiftUI
@@ -18,22 +19,40 @@ struct AcrossDeposit: Equatable {
     let until: Date
     /// The wallet's own Bitcoin address, not 1Click's: what arrives stays BTC, with no minimum or deadline.
     var own = false
+    /// Where 1Click returns what it can't swap: the sender's own address on the network they send from.
+    var refund = ""
+    /// The own address's place on the wallet's receive chain (m/84'/0'/0'/0/index): «Show on Ledger» asks the device for it.
+    var index: UInt32 = 0
 }
 
 extension Workspace {
     /// The wallet's own Bitcoin address, asked of the signer every time (the one a buy pays and the deposit guard binds):
     /// derived there the first time for a phrase wallet added before Bitcoin (one unlock), then kept with the wallet.
     func ownBitcoinAddress() async throws -> String {
-        // A Ledger or a key wallet has none: the signer's phrase wallet isn't the one in use then.
-        guard !ledgerActive, activeWallet?.kind ?? "phrase" == "phrase" else {
+        // A Ledger: its own Bitcoin app's account, read once from the device.
+        if ledgerActive {
+            let account = try await ledgerBitcoinAccount()
+            let key = try account.key
+            guard let a = try key.receive(0..<1).first else { throw ExecutionError("The Ledger's Bitcoin account gave no address.") }
+            if bitcoinAddress != a || bitcoinXpub != key.hex {
+                bitcoinAddress = a
+                bitcoinXpub = key.hex
+                await loadBitcoin()
+            }
+            return a
+        }
+        // A key wallet has none: only a recovery phrase makes one.
+        guard activeWallet?.kind ?? "phrase" == "phrase" else {
             throw ExecutionError("This wallet has no Bitcoin address of its own: only a recovery phrase makes one.")
         }
         let r = try await SignerClient().send(.bitcoinAddress)
         guard let a = r.bitcoinAddress, AddressCheck.problem(a, network: .bitcoin) == nil else {
             throw ExecutionError(r.error ?? "The signer has no Bitcoin address for this wallet.")
         }
-        if bitcoinAddress != a {
+        let xpub = r.bitcoinXpub.flatMap(BitcoinXpub.init(hex:))?.hex
+        if bitcoinAddress != a || bitcoinXpub != xpub {
             bitcoinAddress = a
+            bitcoinXpub = xpub
             await loadBitcoin()
         }
         return a
@@ -54,38 +73,68 @@ extension Workspace {
             await across(say("Bitcoin is off in Settings › Modules.", "Bitcoin выключен в Settings › Modules."))
             return
         }
-        let address: String
-        do { address = try await ownBitcoinAddress() } catch {
+        // A new address once something arrived at the last one shown: deposits aren't tied together on chain.
+        let place: BitcoinPlace
+        do { place = try await receiveBitcoinPlace() } catch {
             await across(error.localizedDescription)
             return
         }
-        acrossDeposit = AcrossDeposit(network: "bitcoin", token: "BTC", amount: amount ?? 0, minimum: 0, address: address, arrives: "",
-                                      until: .distantFuture, own: true)
+        acrossDeposit = AcrossDeposit(network: "bitcoin", token: "BTC", amount: amount ?? 0, minimum: 0, address: place.address, arrives: "",
+                                      until: .distantFuture, own: true, index: place.index)
         withAnimation(StudioView.spring) { detail = "receive-across" }
         // One line: the board says how (the owner, 2026-11-19).
         reply(say("Your Bitcoin address is on the canvas.", "Твой биткоин-адрес на холсте."), note: note ?? "Bitcoin")
     }
 
     /// «receive 50 USDC from Sui»: 1Click's deposit address there, on the canvas with what lands on Solana and until when;
-    /// the in-transit row follows it until it lands. Nothing is signed; the NEAR account (for a refund) comes from the
-    /// signer, which derives it the first time.
-    func prepareReceiveAcross(_ network: String, _ token: String, _ amount: Decimal, note: String?) async {
+    /// the in-transit row follows it until it lands. Nothing is signed. What 1Click can't swap goes back to `refundTo`, an
+    /// address of the sender's on that network: without one the chat asks for it first (`awaitingRefund`).
+    func prepareReceiveAcross(_ network: String, _ token: String, _ amount: Decimal, refundTo: String? = nil, note: String?) async {
         guard let wallet = previewWallet else { return }
         let title = AddressCheck.Network(rawValue: network)?.title ?? network
+        guard let refundTo else {
+            awaitingRefund = .receiveAcross(network: network, token: token, amount: amount)
+            let saved = refundCandidates(network).map(\.name)
+            let names = saved.isEmpty ? "" : say(" Or a saved name: \(saved.joined(separator: ", ")).", " Или имя из книги: \(saved.joined(separator: ", ")).")
+            // An XRP refund carries no destination tag: an exchange wouldn't credit it, so only the person's own wallet there.
+            let exchange = network == "xrp" ? say(" Your own wallet, not an exchange: a refund there carries no destination tag.", " Свой кошелёк, не биржа: возврат туда идёт без тега получателя.")
+                : say(" An exchange's deposit address on \(title) works too.", " Подойдёт и адрес пополнения на бирже в сети \(title).")
+            reply(say("Which \(title) address will you send from? If 1Click can't swap the money, it goes back there.",
+                      "С какого адреса в сети \(title) отправишь? Если 1Click не сможет обменять, деньги вернутся туда.") + exchange + names,
+                  note: note ?? "NEAR Intents · \(title)")
+            return
+        }
         do {
-            if nearAddress == nil { nearAddress = try await SignerClient().send(.nearAddress).nearAddress }
-            guard let account = nearAddress else { throw ExecutionError("The signer has no NEAR account for a refund.") }
-            let r = try await executor(wallet).receiveAcross(token, amount: amount, network: network, nearAccount: account)
+            let r = try await executor(wallet).receiveAcross(token, amount: amount, network: network, refundTo: refundTo)
             acrossDeposit = AcrossDeposit(network: network, token: token.uppercased(), amount: amount, minimum: r.minimum, address: r.deposit,
-                                          arrives: r.quote.amountOutFormatted, until: Date().addingTimeInterval(3600))
+                                          arrives: r.quote.amountOutFormatted, until: Date().addingTimeInterval(3600), refund: refundTo)
             withAnimation(StudioView.spring) { detail = "receive-across" }
-            // Said before anything is sent: a refund lands where ihatecrypto can't take it out (ReceiveAcrossBoard.refundNote).
-            reply(say("Send \(Fmt.num(amount)) \(token.uppercased()) on \(title) to the address on the canvas within an hour: ≈ \(r.quote.amountOutFormatted) USDC lands on Solana. Send no less than the least amount on the canvas and before its time: what 1Click can't swap it returns to your NEAR Intents account, and ihatecrypto can't take money out of there yet.",
-                      "Отправь \(Fmt.num(amount)) \(token.uppercased()) в сети \(title) на адрес на холсте в течение часа: на Solana придёт ≈ \(r.quote.amountOutFormatted) USDC. Отправляй не меньше минимума с холста и до указанного там времени: то, что 1Click не сможет обменять, он вернёт на твой счёт в NEAR Intents, а выводить оттуда ihatecrypto пока не умеет."),
+            reply(say("Send \(Fmt.num(amount)) \(token.uppercased()) on \(title) to the address on the canvas within an hour: ≈ \(r.quote.amountOutFormatted) USDC lands on Solana. What 1Click can't swap goes back to \(refundTo).",
+                      "Отправь \(Fmt.num(amount)) \(token.uppercased()) в сети \(title) на адрес на холсте в течение часа: на Solana придёт ≈ \(r.quote.amountOutFormatted) USDC. Что 1Click не сможет обменять, вернётся на \(refundTo)."),
                   note: note ?? "NEAR Intents · \(title)")
         } catch {
             reply(error.localizedDescription, note: note)
         }
+    }
+
+    /// Saved addresses on `network` a refund can go to: no memo (1Click's refund carries none, so an exchange that needs
+    /// one wouldn't credit it).
+    func refundCandidates(_ network: String) -> [SavedAddress] {
+        addressBook.filter { $0.network.rawValue == network && $0.memo.isEmpty }
+    }
+
+    /// The reply to «Which address will you send from?»: an address of that network, or a saved name there. nil when the
+    /// message is neither (it is then read as a new request).
+    func refundAnswer(_ text: String, network: String) -> Result<String, ExecutionError>? {
+        Self.refundAnswer(text, network: network, saved: refundCandidates(network))
+    }
+
+    nonisolated static func refundAnswer(_ text: String, network: String, saved: [SavedAddress]) -> Result<String, ExecutionError>? {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: "«»\"'.")))
+        if let e = saved.first(where: { $0.name.lowercased() == t.lowercased() }) { return .success(e.address) }
+        guard let net = AddressCheck.Network(rawValue: network), !t.contains(" "), t.count >= 25 else { return nil }
+        if let problem = AddressCheck.problem(t, network: net) { return .failure(ExecutionError(problem)) }
+        return .success(t)
     }
 }
 
@@ -94,7 +143,6 @@ extension Workspace {
 struct ReceiveAcrossBoard: View {
     @Environment(Workspace.self) private var ws
     @State private var state = "waiting for your deposit"
-    @State private var copied = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -117,17 +165,13 @@ struct ReceiveAcrossBoard: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Send \(d.token) on \(title) to").font(.ui(11)).foregroundStyle(.secondary)
                         Text(d.address).font(.system(size: 12, design: .monospaced)).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
-                        Button(copied ? "Copied" : "Copy address") {
-                            NSPasteboard.general.clearContents()
-                            NSPasteboard.general.setString(d.address, forType: .string)
-                            copied = true
-                        }
+                        CopyButton(title: "Copy address", text: d.address, help: "Copy 1Click's deposit address")
                         Text("At least \(Fmt.num(d.minimum, maxFraction: 9)) \(d.token), until \(d.until.formatted(date: .omitted, time: .shortened)). Only \(d.token) on \(title) — anything else sent here is lost.")
                             .font(.ui(10.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     }
                 }
                 Label("1Click · \(state)", systemImage: "arrow.down.circle").font(.ui(11.5))
-                Text(Self.refundNote).font(.ui(10)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                Text(Self.refundNote(d.refund)).font(.ui(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(16)
@@ -157,8 +201,23 @@ struct ReceiveAcrossBoard: View {
                 // In groups of four, on two even lines, the way wallets show it to compare by eye: wrapped as one word, its last
                 // character stood alone. The button copies it whole.
                 Text(Self.grouped(d.address)).font(.system(size: 12, design: .monospaced)).fixedSize(horizontal: false, vertical: true)
-                CopyButton(title: "Copy address", text: d.address, help: "Copy your Bitcoin address")
-                Text("Only BTC on the Bitcoin network. Any BIP-84 wallet with your phrase shows it.")
+                HStack(spacing: 8) {
+                    CopyButton(title: "Copy address", text: d.address, help: "Copy your Bitcoin address")
+                    // A Ledger shows it on its own screen: the address to send to is the device's, not only the app's.
+                    if ws.ledgerActive {
+                        Button {
+                            Task {
+                                state = "look at your Ledger"
+                                do {
+                                    let shown = try await ws.showBitcoinOnLedger(d.index)
+                                    state = shown == d.address ? "the Ledger shows this same address ✓" : "the Ledger shows another address: don't send here"
+                                } catch { state = error.localizedDescription }
+                            }
+                        } label: { Label("Show on Ledger", systemImage: "checkmark.shield") }
+                        .controlSize(.small)
+                    }
+                }
+                Text("Only BTC on the Bitcoin network. A new address after each deposit, all of them yours: any BIP-84 wallet with your phrase shows them.")
                     .font(.ui(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Label(state, systemImage: "arrow.down.circle").font(.ui(11.5)).fixedSize(horizontal: false, vertical: true)
             }
@@ -174,7 +233,7 @@ struct ReceiveAcrossBoard: View {
 
     /// The own address's balance every 15 s against the one when the board opened: seen, then confirmed.
     private func followOwn(_ address: String) async {
-        state = "waiting for your bitcoin"
+        state = "watching this address for a deposit"
         guard let start = try? await Esplora.balance(address) else { state = "the Bitcoin network didn't answer: the portfolio shows it when it lands"; return }
         while !Task.isCancelled {
             try? await Task.sleep(for: .seconds(15))
@@ -191,11 +250,11 @@ struct ReceiveAcrossBoard: View {
         }
     }
 
-    /// Where a deposit 1Click can't swap goes, and that it stays there: said on the board before the person sends
-    /// anything. It read «returns it to your NEAR Intents account» and no more, as if the money were back (the
-    /// 2026-11-18 audit); a withdrawal from that account isn't built (Executor.receiveAcross).
-    static let refundNote = "A deposit 1Click can't swap (less than the least amount, after the time above, a pair it can't fill) is returned to your NEAR Intents account, "
-        + "under this wallet's NEAR key. ihatecrypto can't take money out of that account yet, so send at least the amount above and before the time above."
+    /// Where a deposit 1Click can't swap goes: back to the sender's own address, said on the board before anything is sent.
+    /// It used to land in the wallet's NEAR Intents account, which ihatecrypto can't withdraw from (the 2026-11-18 audit).
+    static func refundNote(_ refund: String) -> String {
+        "What 1Click can't swap (less than the least amount, after the time above) goes back to the address you send from: \(refund)"
+    }
 
     private func follow() async {
         guard let address = ws.acrossDeposit?.address else { return }

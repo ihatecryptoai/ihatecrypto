@@ -423,6 +423,7 @@ extension Workspace {
         pendingText = nil
         // «How much SOL into Kamino?» was asked here: a bare number on the next canvas answers something else.
         awaitingAmount = nil
+        awaitingRefund = nil
         finishedAction = nil
         planReview = nil
         savedBoard = nil
@@ -1161,7 +1162,9 @@ struct WithdrawBoard: View {
                     Label(warning, systemImage: "exclamationmark.triangle").font(.ui(10)).foregroundStyle(Brand.jevInk)
                 }
             }
-            .frame(width: max(470, RouteCards.width(route.steps.count)), alignment: .leading)
+            // As wide as every card in the row, a chain's next steps too: by the first move's alone, the title above them
+            // broke into three lines with «USDC» alone (design review).
+            .frame(width: max(470, RouteCards.width(route.steps.count + ws.chainSteps().count + ws.agentNextSteps().count)), alignment: .leading)
             .transition(.opacity)
     }
 }
@@ -1291,6 +1294,11 @@ extension Workspace {
         if case .sendToken(let name, let token, let amount, let network) = command,
            let entry = ownBitcoinRecipient(name, token: token, amount: amount, network: network) {
             command = .sendBitcoin(name: entry.name, amount: amount)
+        }
+        // A speed-up names the very send and rate its card shows: the Confirm replaces that one at that rate (the review).
+        if case .bumpBitcoin(let id, nil) = command,
+           let w = id.map({ id in bitcoinBumpable.first { $0.id == id } }) ?? bitcoinBumpable.first {
+            command = .bumpBitcoin(txid: w.id, rate: Executor.bumpRate(w, market: bitcoinFeeRate))
         }
         if let why = recipientRefusal(command) { reply(why, note: note); return }
         if let question = command.amountQuestion {

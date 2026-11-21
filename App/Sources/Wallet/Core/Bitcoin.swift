@@ -12,6 +12,9 @@ public enum BitcoinAccount {
         segwit(program: try pubKeyHash(privateKey: privateKey))
     }
 
+    /// The bc1q… address of a compressed public key.
+    public static func address(publicKey: Data) -> String { segwit(program: hash160(publicKey)) }
+
     public static func pubKeyHash(privateKey: Data) throws -> Data {
         hash160(try P256K.Signing.PrivateKey(dataRepresentation: privateKey).publicKey.dataRepresentation)
     }
@@ -160,15 +163,30 @@ public struct BitcoinTransaction: Equatable, Sendable {
     /// Signs every input as a P2WPKH spend of `privateKey`'s coins, input i worth `values[i]`: a DER signature (low S,
     /// RFC 6979, from libsecp256k1) with SIGHASH_ALL, and the compressed key.
     public mutating func signP2WPKH(privateKey: Data, values: [UInt64]) throws {
-        guard values.count == inputs.count else { throw WalletError("A value for every coin spent.") }
-        let key = try P256K.Signing.PrivateKey(dataRepresentation: privateKey)
-        let hash = BitcoinAccount.hash160(key.publicKey.dataRepresentation)
+        try signP2WPKH(keys: Array(repeating: privateKey, count: inputs.count), values: values)
+    }
+
+    /// Each input signed with its own key (coins at different addresses of the wallet), in the inputs' order.
+    public mutating func signP2WPKH(keys: [Data], values: [UInt64]) throws {
+        guard values.count == inputs.count, keys.count == inputs.count else { throw WalletError("A key and a value for every coin spent.") }
         for i in inputs.indices {
-            let digest = sighash(i, pubKeyHash: hash, value: values[i])
+            let key = try P256K.Signing.PrivateKey(dataRepresentation: keys[i])
+            let digest = sighash(i, pubKeyHash: BitcoinAccount.hash160(key.publicKey.dataRepresentation), value: values[i])
             let signature = try key.signature(for: HashDigest(Array(digest))).derRepresentation
             inputs[i].script = Data()
             inputs[i].witness = [signature + Data([0x01]), key.publicKey.dataRepresentation]
         }
+    }
+
+    /// Input `i` carries a valid P2WPKH signature (SIGHASH_ALL) by `publicKey` over this very transaction, spending a coin
+    /// worth `value`: what a replacement's signer checks of the transaction it replaces (one it signed itself).
+    public func signedP2WPKH(_ i: Int, by publicKey: Data, value: UInt64) -> Bool {
+        guard inputs.indices.contains(i), inputs[i].witness.count == 2, inputs[i].witness[1] == publicKey, inputs[i].script.isEmpty,
+              inputs[i].witness[0].last == 0x01,
+              let key = try? P256K.Signing.PublicKey(dataRepresentation: publicKey, format: .compressed),
+              let signature = try? P256K.Signing.ECDSASignature(derRepresentation: inputs[i].witness[0].dropLast()),
+              let digest = try? HashDigest(Array(sighash(i, pubKeyHash: BitcoinAccount.hash160(publicKey), value: value))) else { return false }
+        return key.isValidSignature(signature, for: digest)
     }
 
     /// A transaction from its raw bytes, with or without witnesses; anything left over or cut short is refused.
@@ -242,6 +260,53 @@ public struct BitcoinTransaction: Equatable, Sendable {
 
 /// The spend the signer signs, worked out from the coins alone: every coin given, `amount` to the recipient (nil = all of
 /// it less the fee), the rest back to the wallet's own address, the fee at `feeRate` sat/vB on the size it will have.
+/// A BIP-32 extended public key: an account's compressed key and chain code (m/84'/0'/0'). Its receive addresses
+/// (…/0/i) come from it without the seed, so the app shows a new one for every deposit and the signer knows them all.
+public struct BitcoinXpub: Equatable, Hashable, Sendable {
+    public let key: Data
+    public let chain: Data
+
+    public init(key: Data, chain: Data) throws {
+        guard key.count == 33, chain.count == 32, (try? P256K.Signing.PublicKey(dataRepresentation: key, format: .compressed)) != nil else {
+            throw WalletError("Not an extended public key.")
+        }
+        (self.key, self.chain) = (key, chain)
+    }
+
+    /// The account's from its private key and chain code (Derivation.secp256k1Extended).
+    public init(privateKey: Data, chain: Data) throws {
+        try self.init(key: try P256K.Signing.PrivateKey(dataRepresentation: privateKey).publicKey.dataRepresentation, chain: chain)
+    }
+
+    /// The key, then the chain code, in hex: how the signer keeps it with the wallet.
+    public var hex: String { (key + chain).hex }
+
+    public init?(hex: String) {
+        guard let d = Data(hex: hex), d.count == 65, let x = try? BitcoinXpub(key: d.prefix(33), chain: d.suffix(32)) else { return nil }
+        self = x
+    }
+
+    /// BIP-32's public child (CKDpub): non-hardened only, as a public key derives no hardened one.
+    public func child(_ index: UInt32) throws -> BitcoinXpub {
+        guard index < 0x8000_0000 else { throw WalletError("A public key derives no hardened child.") }
+        var data = key
+        data.append(contentsOf: withUnsafeBytes(of: index.bigEndian, Array.init))
+        let (tweak, next) = Derivation.split(Derivation.hmac(key: chain, data))
+        // child = parent + tweak·G; libsecp256k1 refuses a tweak ≥ n or the point at infinity, as BIP-32 requires.
+        let pub = try P256K.Signing.PublicKey(dataRepresentation: key, format: .compressed).add(Array(tweak))
+        return try BitcoinXpub(key: pub.dataRepresentation, chain: next)
+    }
+
+    /// The receive addresses `range` of this account key (…/0/i), in order.
+    public func receive(_ range: Range<UInt32>) throws -> [String] {
+        let external = try child(0)
+        return try range.map { BitcoinAccount.address(publicKey: try external.child($0).key) }
+    }
+
+    /// The public key of receive address `index`.
+    public func receiveKey(_ index: UInt32) throws -> Data { try child(0).child(index).key }
+}
+
 public enum BitcoinSpend {
     /// Below this an output is dust most nodes won't relay (546 sat, Bitcoin Core's line for any output kind).
     public static let dust: UInt64 = 546
@@ -256,13 +321,18 @@ public enum BitcoinSpend {
     /// bytes, its value and script read there — and each paying `owner`, this wallet's own script. The same coin twice,
     /// an index past the outputs or a coin of someone else's is refused.
     public static func read(_ coins: [(transaction: Data, index: UInt32)], paying owner: Data) throws -> [(previous: Data, index: UInt32, value: UInt64)] {
+        try read(coins.map { ($0.transaction, $0.index, owner) })
+    }
+
+    /// Each coin paying its own `owner` script: coins at the wallet's different receive addresses.
+    public static func read(_ coins: [(transaction: Data, index: UInt32, owner: Data)]) throws -> [(previous: Data, index: UInt32, value: UInt64)] {
         var seen = Set<Data>()
         return try coins.map { c in
             let made = try BitcoinTransaction.parse(c.transaction)
             guard Int(c.index) < made.outputs.count else { throw WalletError("A coin's output isn't in its transaction.") }
             let output = made.outputs[Int(c.index)]
             guard output.value <= supply else { throw WalletError("A coin worth more than all the bitcoin there is.") }
-            guard output.script == owner else { throw WalletError("A coin to spend isn't this wallet's: it pays another address.") }
+            guard output.script == c.owner else { throw WalletError("A coin to spend isn't this wallet's: it pays another address.") }
             guard seen.insert(made.hash + BitcoinTransaction.le(c.index)).inserted else { throw WalletError("The same coin is in the spend twice.") }
             return (made.hash, c.index, output.value)
         }
@@ -316,6 +386,62 @@ public enum BitcoinSpend {
             throw WalletError("\(BitcoinAccount.btc(total)) BTC is less than \(BitcoinAccount.btc(amount)) and the network fee of \(BitcoinAccount.btc(alone)) BTC.")
         }
         return done([.init(value: amount, script: script)], sent: amount, fee: total - amount, change: 0)
+    }
+}
+
+extension BitcoinSpend {
+    public struct Bump: Equatable, Sendable {
+        public var transaction: BitcoinTransaction
+        public var fee: UInt64
+        public var oldFee: UInt64
+    }
+
+    /// A replacement (BIP-125) for `old`, the wallet's own send still waiting: the same coins (`spent`, in its inputs'
+    /// order, each paying `owners[i]`), every output that isn't the change (`own`) exactly as it was, the higher fee taken
+    /// from the change alone — which goes when what's left would be dust. Every input of `old` must carry this wallet's own
+    /// signature for its coin: only a transaction the signer signed before is ever replaced, never one the app made up.
+    public static func bump(_ old: BitcoinTransaction, spent: [(previous: Data, index: UInt32, value: UInt64)], owners: [Data],
+                            change own: Data, feeRate: UInt64) throws -> Bump {
+        guard (1...maxFeeRate).contains(feeRate) else { throw WalletError("A fee of \(feeRate) sat/vB is past the \(maxFeeRate) ihatecrypto signs.") }
+        guard !spent.isEmpty, old.inputs.count == spent.count, owners.count == spent.count else {
+            throw WalletError("The coins must be the ones the send spends, in its order.")
+        }
+        for (i, input) in old.inputs.enumerated() {
+            guard input.previous == spent[i].previous, input.index == spent[i].index else { throw WalletError("The coins must be the ones the send spends, in its order.") }
+            guard input.sequence < 0xffff_fffe else { throw WalletError("That send didn't allow a replacement: it waits for its block as it is.") }
+            let key = input.witness.count == 2 ? input.witness[1] : Data()
+            guard BitcoinAccount.p2wpkh(BitcoinAccount.hash160(key)) == owners[i], old.signedP2WPKH(i, by: key, value: spent[i].value) else {
+                throw WalletError("The transaction to speed up isn't one this wallet signed: nothing was signed.")
+            }
+        }
+        let total = spent.reduce(UInt64(0)) { $0 + $1.value }, out = old.outputs.reduce(UInt64(0)) { $0 + $1.value }
+        guard total >= out else { throw WalletError("The send pays out more than its coins hold.") }
+        let oldFee = total - out
+        let changes = old.outputs.indices.filter { old.outputs[$0].script == own }
+        guard changes.count == 1, let c = changes.first else { throw WalletError("That send has no change to pay a higher fee from: nothing was signed.") }
+        let oldRate = (oldFee + UInt64(old.vsize) - 1) / UInt64(old.vsize)
+        guard feeRate > oldRate else { throw WalletError("\(feeRate) sat/vB isn't more than the send's own \(oldRate) sat/vB.") }
+        var tx = BitcoinTransaction(inputs: old.inputs.map { .init(previous: $0.previous, index: $0.index) }, outputs: old.outputs)
+        tx.version = old.version
+        tx.lockTime = old.lockTime
+        // The size with the largest signatures there can be, and BIP-125's rule: the new fee pays for its own size at
+        // the minimum relay rate (1 sat/vB) on top of the old one.
+        func least(_ t: BitcoinTransaction) -> UInt64 {
+            var t = t
+            for i in t.inputs.indices { t.inputs[i].witness = [Data(count: 73), Data(count: 33)] }
+            return max(UInt64(t.vsize) * feeRate, oldFee + UInt64(t.vsize))
+        }
+        var fee = least(tx)
+        let change = old.outputs[c].value
+        if change >= fee - oldFee + dust {
+            tx.outputs[c].value = change - (fee - oldFee)
+        } else {
+            // What's left of the change would be dust: all of it goes to the fee.
+            tx.outputs.remove(at: c)
+            fee = oldFee + change
+            guard fee >= least(tx) else { throw WalletError("The change can't pay \(feeRate) sat/vB: nothing was signed.") }
+        }
+        return Bump(transaction: tx, fee: fee, oldFee: oldFee)
     }
 }
 

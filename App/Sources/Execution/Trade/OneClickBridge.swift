@@ -209,22 +209,26 @@ extension Executor {
     /// A deposit address on a network ihatecrypto has no wallet on — Sui, Bitcoin, TRON… — for about `amount` of `symbol`
     /// sent there from an exchange or another wallet: 1Click swaps what arrives into USDC on Solana, to this wallet.
     /// Nothing is signed. The address is 1Click's, checked to be bound (DepositGuard) to our Solana address, the assets and
-    /// the amount; any deposit from the quote's minimum is taken (FLEX_INPUT) for an hour. A refund goes to the wallet's
-    /// NEAR Intents account (`nearAccount`, its own NEAR key) — ihatecrypto has no address of the user's there.
-    // ponytail: getting a refund out of NEAR Intents isn't built; it waits in that account, under the wallet's NEAR key.
-    public func receiveAcross(_ symbol: String, amount: Decimal, network: String, nearAccount: String)
+    /// the amount; any deposit from the quote's minimum is taken (FLEX_INPUT) for an hour. A refund goes back on the origin
+    /// network to `refundTo`, the address the person sends from (or their exchange's deposit address there).
+    public func receiveAcross(_ symbol: String, amount: Decimal, network: String, refundTo: String)
         async throws -> (deposit: String, quote: OneClick.Quote, minimum: Decimal) {
         guard let asset = OneClick.Asset.across[network]?.first(where: { $0.symbol == symbol.uppercased() }) else {
             throw ExecutionError("NEAR Intents doesn't take \(symbol.uppercased()) on \(AddressCheck.Network(rawValue: network)?.title ?? network).")
         }
-        guard AddressCheck.isNEARImplicit(nearAccount) else { throw ExecutionError("A refund needs the wallet's NEAR account, and it has none.") }
+        // The refund goes back to an address of the sender's on the network they send from (2026-11-21): it used to land in
+        // the wallet's NEAR Intents account, which nothing in ihatecrypto can withdraw from (the 2026-11-18 audit, refund32).
+        guard let net = AddressCheck.Network(rawValue: network) else { throw ExecutionError("NEAR Intents doesn't take money from \(network).") }
+        if let problem = AddressCheck.problem(refundTo, network: net) { throw ExecutionError("The refund address: " + problem) }
         let units = (amount * Decimal(sign: .plus, exponent: asset.decimals, significand: 1)).whole
         guard units > 0 else { throw ExecutionError("\(Fmt.num(amount)) \(asset.symbol) is less than its smallest unit.") }
         let quote = try await OneClick.quote(dry: false, origin: asset.id, destination: OneClick.Asset.solanaUSDC, amount: "\(units)",
-                                             refundTo: nearAccount, recipient: wallet.solana, flexible: true, refundToIntents: true, minutes: 60)
+                                             refundTo: refundTo, recipient: wallet.solana, flexible: true, minutes: 60)
         guard let deposit = quote.depositAddress else { throw ExecutionError("1Click gave no deposit address.") }
-        let binding = DepositGuard.check(bound: try await OneClick.boundRequest(depositAddress: deposit), recipient: wallet.solana, refundTo: nearAccount,
+        let bound = try await OneClick.boundRequest(depositAddress: deposit)
+        var binding = DepositGuard.check(bound: bound, recipient: wallet.solana, refundTo: refundTo,
                                          origin: asset.id, destination: OneClick.Asset.solanaUSDC, amount: "\(units)")
+        if bound["refundType"] != "ORIGIN_CHAIN" { binding.problems.append("The refund isn't bound to \(net.title): it says «\(bound["refundType"] ?? "nothing")».") }
         guard binding.ok else { throw GuardStop("The guard refused 1Click's address: " + binding.problems.joined(separator: " ")) }
         try journal.append(.init(chain: "1click", id: deposit, kind: .signed,
                                  note: "Receive: \(AddressCheck.Network(rawValue: network)?.title ?? network) \(asset.symbol)→Solana USDC \(Fmt.num(amount))"))

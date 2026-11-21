@@ -48,6 +48,8 @@ public protocol TradeSigner: Sendable {
     /// that made them) — `amount` sat to `to`, one of `recipients` (nil = all less the fee), the rest back to itself — at
     /// `feeRate` sat/vB, and returns it signed.
     func signBitcoin(coins: [BitcoinCoin], to: String, amount: UInt64?, feeRate: UInt64, recipients: [String]) async throws -> Data
+    /// A higher fee for the wallet's own waiting send `original` (BIP-125): the same coins and recipients, the fee from its change.
+    func bumpBitcoin(original: Data, coins: [BitcoinCoin], feeRate: UInt64) async throws -> Data
     /// This key's owner signature on a move out of a Safe multisig (Safe.refusal holds: a plain payment, money only to
     /// `recipients`, the signer's own address or the multisig).
     func signSafeMove(_ move: Safe.Move, recipients: [String]) async throws -> EVMSignature
@@ -101,6 +103,9 @@ extension TradeSigner {
         throw ExecutionError("Closing the NEAR account is signed in the ihatecrypto app.")
     }
     public func signBitcoin(coins: [BitcoinCoin], to: String, amount: UInt64?, feeRate: UInt64, recipients: [String]) async throws -> Data {
+        throw ExecutionError("Bitcoin is signed in the ihatecrypto app.")
+    }
+    public func bumpBitcoin(original: Data, coins: [BitcoinCoin], feeRate: UInt64) async throws -> Data {
         throw ExecutionError("Bitcoin is signed in the ihatecrypto app.")
     }
 }
@@ -327,25 +332,35 @@ public actor Executor {
 
     // MARK: Prepare
 
+    /// The capital the risk rules measure: the Hyperliquid accounts and Solana's USDC as read now, plus what the plan
+    /// counted beyond them (which holds the EVM networks' USDC already). Without the plan's number, the EVM USDC read here.
+    public static func riskCapital(hyperliquid: Decimal, solanaUSDC: Decimal, evmUSDC: Decimal, elsewhere: Decimal?) -> Decimal {
+        hyperliquid + solanaUSDC + (elsewhere ?? evmUSDC)
+    }
+
     /// Fresh prices and balances, the bridge quote and transaction, and a simulation of it. Nothing is signed.
     /// The risk rules are applied here too, on fresh balances: the UI showing a green plan is not enough.
     /// `openVia1Click`: a new Hyperliquid account opens through NEAR Intents (2–4 min, no opening fee) instead of Relay.
     /// `spot`: what the wallet holds of each market's coin (Hedge.spot), which sizes a hedge and covers shorts in the risk rules.
+    /// `capitalElsewhere`: the capital the plan counted beyond the Hyperliquid accounts and Solana's USDC (tokens, vaults,
+    /// USDC on EVM networks, loans), so the rules measure against the plan's own number with those three read fresh. Without
+    /// it only Hyperliquid and USDC count, and the plan said «rules met» at $39.41 while this refused at $16.05.
     public func prepare(_ requested: TradeIntent, policy: RiskPolicy = RiskPolicy(), openVia1Click: Bool = false,
-                        spot: [String: Decimal] = [:]) async throws -> Prepared {
+                        spot: [String: Decimal] = [:], capitalElsewhere: Decimal? = nil) async throws -> Prepared {
         let markets = try await Hyperliquid.markets()
         guard var market = markets[requested.asset], market.index >= 0 else { throw ExecutionError("No \(requested.asset) market on Hyperliquid.") }
         market.atrPct = try? await Hyperliquid.atrPct(coin: market.name)
         let hl = try await Hyperliquid.balance(user: wallet.evm)
         let solanaUSDC = Decimal(try await rpc.tokenBalance(owner: wallet.solana, mint: Relay.Currency.solanaUSDC)) / 1_000_000
-        var equity = hl.accountValue + solanaUSDC
-        for dex in Hyperliquid.hip3Dexes { equity += (try? await Hyperliquid.dexBalance(user: wallet.evm, dex: dex).accountValue) ?? 0 }
+        var dexes: Decimal = 0
+        for dex in Hyperliquid.hip3Dexes { dexes += (try? await Hyperliquid.dexBalance(user: wallet.evm, dex: dex).accountValue) ?? 0 }
         // Idle USDC on the EVM networks is capital too, and the trade can be paid from it when Solana is short.
         var held: [String: Decimal] = [:]
         for net in EVMNetwork.searched {
             held[net.key] = (try? await net.usdcBalance(wallet.evm)).map { Decimal($0) / 1_000_000 }
         }
-        equity += held.values.reduce(0, +)
+        let equity = Self.riskCapital(hyperliquid: hl.accountValue + dexes, solanaUSDC: solanaUSDC, evmUSDC: held.values.reduce(0, +),
+                                      elsewhere: capitalElsewhere)
         var spot = spot
         // The coins a hedge covers, read again where it's cheap: sold a moment ago, they'd leave the short uncovered.
         // ponytail: only SOL is re-read; other coins come from the app's last refresh.

@@ -1817,6 +1817,59 @@
     }
   },
   {
+    "name": "a basket the wallet can't pay → its split over the coins in one line, then why it stops and what would work",
+    "smoke": false,
+    "send": [
+      "купи BTC, ETH и SOL на 300$ поровну"
+    ],
+    "expect": {
+      "reply_contains": "BTC 100 · ETH 100 · SOL 100"
+    }
+  },
+  {
+    "name": "a small basket → the buys in one chain on the canvas, one Confirm for all",
+    "smoke": true,
+    "send": [
+      "купи BTC и SOL на 0.4$ поровну"
+    ],
+    "expect": {
+      "pending_kind": "wallet",
+      "reply_contains": "BTC 0.2 · SOL 0.2"
+    },
+    "only_if": {
+      "balance": "solanaUSDC",
+      "at_least": 0.4
+    }
+  },
+  {
+    "name": "back to the basket's shares → what each coin is now, then sales before buys under one Confirm",
+    "smoke": true,
+    "send": [
+      "верни доли BTC и SOL 50/50"
+    ],
+    "expect": {
+      "pending_kind": "wallet",
+      "reply_contains": "Сейчас"
+    },
+    "only_if": {
+      "balance": "sol",
+      "at_least": 0.05
+    }
+  },
+  {
+    "name": "receive from a network without a wallet → asks which address it comes from, then 1Click's deposit address with the refund going back there",
+    "smoke": true,
+    "send": [
+      "receive 30 USDC from sui",
+      "0xabababababababababababababababababababababababababababababababab"
+    ],
+    "expect": {
+      "detail_contains": "receive-across",
+      "reply_contains": "0xabababababababababababababababababababababababababababababababab",
+      "no_pending": true
+    }
+  },
+  {
     "name": "my bitcoin address → the wallet's own bc1q… address and its QR on the canvas, nothing to sign",
     "smoke": true,
     "defaults": {

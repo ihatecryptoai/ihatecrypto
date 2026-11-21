@@ -132,8 +132,8 @@ public enum OneClick {
     public static func quote(
         dry: Bool, exactOutput: Bool = false, origin: String, destination: String, amount: String,
         refundTo: String, recipient: String, slippageBps: Int = 100,
-        // A deposit someone else sends (`receiveAcross`): any amount from the quote's minimum, a longer deadline, and the
-        // refund to a NEAR Intents account when there's no address of ours on the origin network.
+        // A deposit someone else sends (`receiveAcross`): any amount from the quote's minimum and a longer deadline.
+        // `refundToIntents` refunds to a NEAR Intents account instead of the origin network.
         flexible: Bool = false, refundToIntents: Bool = false, minutes: Double = 30,
         // Confidential Intents: the deposit and the payout can't be matched to each other on chain. Needs the partner key.
         confidential: Bool = false
@@ -169,7 +169,7 @@ public enum OneClick {
         guard let quote = (try JSONSerialization.jsonObject(with: data) as? [String: Any])?["quoteResponse"] as? [String: Any],
               let request = quote["quoteRequest"] as? [String: Any] else { throw OneClickError(data) }
         var out: [String: String] = [:]
-        for key in ["recipient", "refundTo", "originAsset", "destinationAsset", "amount", "confidentiality", "swapType"] { out[key] = request[key] as? String }
+        for key in ["recipient", "refundTo", "refundType", "originAsset", "destinationAsset", "amount", "confidentiality", "swapType"] { out[key] = request[key] as? String }
         out["depositAddress"] = (quote["quote"] as? [String: Any])?["depositAddress"] as? String
         // What 1Click's own quote takes for this deposit: an MPP service's challenge may not ask more (DepositGuard.charge).
         let q = quote["quote"] as? [String: Any]

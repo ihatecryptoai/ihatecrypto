@@ -91,8 +91,10 @@ public struct ScheduledTask: Codable, Equatable, Sendable, Identifiable {
         let head = text[..<colon].lowercased().trimmingCharacters(in: .whitespaces)
         let rest = text[text.index(after: colon)...].trimmingCharacters(in: .whitespacesAndNewlines)
         // A background check (AgentCheck) is one step however it's worded: its «;» and «then» are the model's to read.
+        // A basket's buy is its buys, one per coin, so each run draws them as one chain under one Confirm.
         let steps = AgentCheck.parse(rest) != nil ? [rest] : rest.split(separator: /\s+then\s+|\s*;\s*/)
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+            .flatMap { Basket.expand($0) ?? [$0] }
         guard !steps.isEmpty, steps.allSatisfy({ parse($0) == nil }) else { return nil }   // no task inside a task
         let cal = calendar
         let clock = head.firstMatch(of: /\bat\s+(\d{1,2}):(\d\d)$/).flatMap { m -> (Int, Int)? in

@@ -120,6 +120,11 @@ public enum WalletCommand: Equatable, Sendable {
     /// less the fee. Never parsed from words: a BTC send (`sendToken`) becomes it when its card is drawn with the bitcoin
     /// there (Workspace.ownBitcoinRecipient), so the card and the Confirm spend the same thing.
     case sendBitcoin(name: String, amount: Decimal?)
+    /// A higher fee for the wallet's own Bitcoin send still waiting for its block (replace-by-fee): the same recipients, the
+    /// fee from its change. «speed up my bitcoin send», «ускорь биткоин перевод». `txid` nil = the waiting send at the
+    /// lowest rate; `rate` nil = the next blocks'. Both are fixed when the card is drawn, so the Confirm replaces the very
+    /// send at the very rate the card showed.
+    case bumpBitcoin(txid: String?, rate: UInt64? = nil)
     /// Sell this much of the coin for USDC; nil = all of it (SOL keeps a fee reserve).
     case sell(SpotAsset, amount: Decimal?)
     /// Regular purchases (DCA): `usdc` of the coin every `days` days.
@@ -746,6 +751,12 @@ public enum WalletCommand: Equatable, Sendable {
         let btc = q.contains(/\bbtc\b|bitcoin|биткоин|битк/)
         let native = q.contains(/\bon\s+(?:the\s+)?bitcoin\b|\b(?:native|real)\s+(?:btc|bitcoin)\b|\bbitcoin\s+(?:address|wallet|network)\b|нативн\w*\s+(?:btc|битк)|настоящ\w*\s+(?:btc|битк)|биткоин[\s-]*(?:адрес|кошел[её]к|кошельк|сет[иь])|сет[иь]\s+биткоин/)
         let btcCount = q.firstMatch(of: /(\d+(?:[.,]\d+)?)\s*(?:btc|bitcoin\w*|биткоин\w*|битк\w*)/).flatMap { Decimal(string: String($0.1).replacingOccurrences(of: ",", with: ".")) }
+        // «speed up my bitcoin send», «ускорь биткоин перевод», «bump the fee of tx <id>»: the waiting send, at a higher fee.
+        if btc || q.contains(/\b[0-9a-f]{64}\b/), q.contains(/\bspeed\s+up\b|\bbump\b|\baccelerate\b|ускор\w*|подними\s+комисси\w*|повысь\s+комисси\w*/),
+           q.contains(/send|transfer|transaction|\btx\b|fee|перевод\w*|отправк\w*|транзакци\w*|комисси\w*|платеж\w*|платёж\w*/) {
+            return .bumpBitcoin(txid: q.firstMatch(of: /\b[0-9a-f]{64}\b/).map { String($0.0) },
+                                rate: q.firstMatch(of: /\bat\s+(\d+)\s*sat\/vb\b/).flatMap { UInt64($0.1) })
+        }
         if btc, native, !q.contains(/\b(?:long|short|perp\w*|лонг\w*|шорт\w*)\b/) {
             if q.contains(/\bкуп\w*|\bbuy\b/) {
                 // «на 50» / «for 50» is dollars; «buy 0.001 BTC» is coins and is not guessed.
@@ -1290,6 +1301,7 @@ extension WalletCommand {
         case .receiveBitcoin(let x): return "receive \(x.map { NSDecimalNumber(decimal: $0).stringValue + " " } ?? "")BTC on bitcoin"
         // Read back as the BTC send it came from, which is drawn again with the bitcoin there.
         case .sendBitcoin(let name, let x): return "send \(x.map { NSDecimalNumber(decimal: $0).stringValue } ?? "all") BTC on bitcoin to \(name)"
+        case .bumpBitcoin(let id, let rate): return "speed up the bitcoin send" + (id.map { " \($0)" } ?? "") + (rate.map { " at \($0) sat/vB" } ?? "")
         case .sell(let a, let x): return "sell \(n(x)) \(a.symbol)"
         case .schedule(let a, let u, let d): return "buy \(a.symbol) for \(Fmt.num(u)) USDC every \(Self.everyText(d * 86_400))"
         case .stopSchedules: return "stop recurring buys"

@@ -188,7 +188,7 @@ struct FloatingChat: View {
     private var status: String {
         switch mood {
         case .error: "Something went wrong"
-        case .thinking: ws.executing ? "Carrying it out" : "Working on it"
+        case .thinking: ws.executing ? "Carrying it out" : ws.followUp ?? "Working on it"
         case .listening: "Listening…"
         case .tuning: ws.tuning ?? ""
         case .waiting: "Waiting for your Confirm"

@@ -135,6 +135,8 @@ enum Signer {
         case .signNearTransfer(_, let receiver, _, _, _): return ["near:" + receiver]
         case .signNearIntentDeposit(_, let depositAddress, _, _): return ["near:" + depositAddress]
         case .signBitcoin(_, let to, _, _, _): return ["btc:" + to]
+        // A scope of its own, by the transaction it replaces: the original's prompt never covers a higher fee for it.
+        case .bumpBitcoin(let original, _, _): return ["btc:bump:" + ((try? BitcoinTransaction.parse(original).id) ?? original.hex)]
         default: return nil
         }
     }
@@ -153,6 +155,7 @@ enum Signer {
             r.evmAddress = defaults.string(forKey: "evm")
             r.nearAddress = defaults.string(forKey: "near")
             r.bitcoinAddress = defaults.string(forKey: "bitcoin")
+            r.bitcoinXpub = Wallets.active?.bitcoinXpub
             r.agentAddress = AgentStore.load().flatMap { try? EVMAccount.address(privateKey: $0) }
             r.agentActive = defaults.bool(forKey: agentActiveKey) && r.agentAddress != nil
             r.sessionLength = SeedStore.sessionLength
@@ -416,15 +419,18 @@ enum Signer {
 
         case .bitcoinAddress:
             var r = SignerReply(ok: true)
-            if let known = defaults.string(forKey: "bitcoin") {
-                r.bitcoinAddress = known
+            if let known = defaults.string(forKey: "bitcoin"), let xpub = Wallets.active?.bitcoinXpub {
+                (r.bitcoinAddress, r.bitcoinXpub) = (known, xpub)
             } else {
-                // A phrase wallet added before Bitcoin: derive once (one unlock), then keep it with the wallet.
-                let bitcoin = try withKey("bitcoin", reason: "show your Bitcoin address, derived from your phrase") { try BitcoinAccount.address(privateKey: $0) }
+                // A phrase wallet added before Bitcoin, or before its receive addresses: derive once (one unlock), then
+                // keep the address and the account's public key with the wallet.
+                let (bitcoin, xpub) = try withBitcoinKeys([0], reason: "show your Bitcoin addresses, derived from your phrase") { keys, xpub in
+                    (try BitcoinAccount.address(privateKey: keys[0]), xpub.hex)
+                }
                 defaults.set(bitcoin, forKey: "bitcoin")
                 var list = Wallets.all
-                if let i = list.firstIndex(where: { $0.id == Wallets.activeID }) { list[i].bitcoin = bitcoin; Wallets.save(list) }
-                r.bitcoinAddress = bitcoin
+                if let i = list.firstIndex(where: { $0.id == Wallets.activeID }) { list[i].bitcoin = bitcoin; list[i].bitcoinXpub = xpub; Wallets.save(list) }
+                (r.bitcoinAddress, r.bitcoinXpub) = (bitcoin, xpub)
             }
             return r
 
@@ -569,9 +575,10 @@ enum Signer {
             guard recipients.contains(to) else { throw WalletError("\(to) isn't a saved address: bitcoin goes only to one.") }
             let own = try address("bitcoin")
             guard let ownScript = BitcoinAccount.script(paying: own) else { throw WalletError("This wallet's Bitcoin address isn't one.") }
-            guard pays != ownScript else { throw WalletError("That is this wallet's own Bitcoin address.") }
+            let owners = try bitcoinOwners(coins, own: ownScript)
+            guard pays != ownScript, !owners.contains(pays) else { throw WalletError("That is one of this wallet's own Bitcoin addresses.") }
             // Each coin read from the transaction that made it: its id worked out here, its value and script from its bytes.
-            let spent = try BitcoinSpend.read(coins.map { ($0.transaction, $0.index) }, paying: ownScript)
+            let spent = try BitcoinSpend.read(zip(coins, owners).map { ($0.transaction, $0.index, $1) })
             let plan = try BitcoinSpend.plan(coins: spent, to: pays, amount: amount, change: ownScript, feeRate: feeRate)
             // Never more to the network than to the recipient: a fee that big is a mistake, whatever the prompt says.
             guard plan.fee < plan.sent else {
@@ -581,14 +588,28 @@ enum Signer {
                 + (plan.change > 0 ? ", \(BitcoinAccount.btc(plan.change)) BTC back to this wallet" : "")
             try approve([to], doing: doing)
             var r = SignerReply(ok: true)
-            r.signedRaw = try withKey("bitcoin", reason: doing) { key in
-                guard try BitcoinAccount.address(privateKey: key) == own else { throw WalletError("The Bitcoin key doesn't match this wallet's Bitcoin address.") }
-                var tx = plan.transaction
-                try tx.signP2WPKH(privateKey: key, values: plan.values)
-                return tx.serialized()
-            }
+            r.signedRaw = try signBitcoinInputs(plan.transaction, coins: coins, owners: owners, values: plan.values, reason: doing)
             r.checks = ["\(BitcoinAccount.btc(plan.sent)) BTC → \(to), fee \(plan.fee) sat (\(feeRate) sat/vB)"
                         + (plan.change > 0 ? ", \(BitcoinAccount.btc(plan.change)) BTC back" : "")]
+            return r
+
+        case .bumpBitcoin(let original, let coins, let feeRate):
+            let own = try address("bitcoin")
+            guard let ownScript = BitcoinAccount.script(paying: own) else { throw WalletError("This wallet's Bitcoin address isn't one.") }
+            let old = try BitcoinTransaction.parse(original)
+            let owners = try bitcoinOwners(coins, own: ownScript)
+            let spent = try BitcoinSpend.read(zip(coins, owners).map { ($0.transaction, $0.index, $1) })
+            let bump = try BitcoinSpend.bump(old, spent: spent, owners: owners, change: ownScript, feeRate: feeRate)
+            let sent = bump.transaction.outputs.filter { $0.script != ownScript }.reduce(UInt64(0)) { $0 + $1.value }
+            guard bump.fee < sent else {
+                throw WalletError("The network fee of \(BitcoinAccount.btc(bump.fee)) BTC would be more than the \(BitcoinAccount.btc(sent)) BTC sent: nothing was signed.")
+            }
+            let doing = "speed up your Bitcoin send of \(BitcoinAccount.btc(sent)) BTC: network fee \(BitcoinAccount.btc(bump.oldFee)) → \(BitcoinAccount.btc(bump.fee)) BTC (\(feeRate) sat/vB), the same recipients"
+            // Always in person: it spends more of the wallet's bitcoin on the fee than the send's own prompt said.
+            try confirmAfresh(doing)
+            var r = SignerReply(ok: true)
+            r.signedRaw = try signBitcoinInputs(bump.transaction, coins: coins, owners: owners, values: spent.map(\.value), reason: doing)
+            r.checks = ["replaces \(old.id): fee \(bump.oldFee) → \(bump.fee) sat (\(feeRate) sat/vB), outputs to others unchanged"]
             return r
 
         case .signAgentMessage(let payload):
@@ -1027,28 +1048,32 @@ enum Signer {
     static func store(phrase: String, passphrase: String, requirePresence: Bool, test: Bool = false, automation: Bool = false) throws -> SignerReply {
         var seed = try Mnemonic.seed(phrase, passphrase: passphrase)
         defer { SeedStore.wipe(&seed) }
+        var account = try Derivation.secp256k1Extended(seed: seed, path: WalletPath.bitcoinAccount)
+        defer { SeedStore.wipe(&account.key) }
         return try add(secret: seed, kind: "phrase",
                        solana: try SolanaAccount.address(privateKey: Derivation.ed25519(seed: seed, path: WalletPath.solana(0))),
                        evm: try EVMAccount.address(privateKey: Derivation.secp256k1(seed: seed, path: WalletPath.evm(0))),
                        near: try NearAccount.implicit(privateKey: Derivation.ed25519(seed: seed, path: WalletPath.near(0))),
                        requirePresence: requirePresence, test: test, automation: automation,
-                       bitcoin: try BitcoinAccount.address(privateKey: Derivation.secp256k1(seed: seed, path: WalletPath.bitcoin(0))))
+                       bitcoin: try BitcoinAccount.address(privateKey: Derivation.secp256k1(seed: seed, path: WalletPath.bitcoin(0))),
+                       bitcoinXpub: try BitcoinXpub(privateKey: account.key, chain: account.chain).hex)
     }
 
     /// Adds a wallet (or re-seals the same one: same kind and addresses keep its id, trading key and approved
     /// addresses) and signs with it from now on — except the automation wallet, which signs only a task's moves.
     /// `test`: sealed without Touch ID (a test or the automation wallet).
     static func add(secret: Data, kind: String, solana: String?, evm: String?, near: String?, requirePresence: Bool,
-                    test: Bool = false, automation: Bool = false, bitcoin: String? = nil) throws -> SignerReply {
+                    test: Bool = false, automation: Bool = false, bitcoin: String? = nil, bitcoinXpub: String? = nil) throws -> SignerReply {
         var list = Wallets.all
         let same = list.first { $0.kind == kind && $0.solana == solana && $0.evm?.lowercased() == evm?.lowercased() }
         let id = same?.id ?? (list.isEmpty ? SignerWallet.firstID : String(UUID().uuidString.prefix(8)).lowercased())
         try SeedStore.save(secret, requirePresence: requirePresence, id: id, test: test)
         if solana != publicTestSolana { OwnStore.add([solana, evm].compactMap { $0 }) }
         let tests = list.filter(\.isTest).count
-        let wallet = SignerWallet(id: id, label: same?.label ?? (automation ? "Automation" : test ? (tests == 0 ? "Test" : "Test \(tests + 1)") : list.isEmpty ? "Main" : "Wallet \(list.count + 1)"),
+        var wallet = SignerWallet(id: id, label: same?.label ?? (automation ? "Automation" : test ? (tests == 0 ? "Test" : "Test \(tests + 1)") : list.isEmpty ? "Main" : "Wallet \(list.count + 1)"),
                                   kind: kind, solana: solana, evm: evm, near: near, test: test && !automation ? true : nil, automation: automation ? true : nil,
                                   bitcoin: bitcoin)
+        wallet.bitcoinXpub = bitcoinXpub
         if let i = list.firstIndex(where: { $0.id == id }) { list[i] = wallet } else { list.append(wallet) }
         Wallets.save(list)
         if automation {
@@ -1065,6 +1090,7 @@ enum Signer {
         r.evmAddress = evm
         r.nearAddress = near
         r.bitcoinAddress = bitcoin
+        r.bitcoinXpub = bitcoinXpub
         r.wallets = list
         r.activeWallet = id
         return r
@@ -1180,6 +1206,51 @@ enum Signer {
         }
         defer { SeedStore.wipe(&key) }
         return try body(key)
+    }
+
+    /// The furthest receive address a coin may be at: far past any gap a wallet leaves, near enough to derive at once.
+    static let bitcoinAddressLimit: UInt32 = 10_000
+
+    /// Each coin's own script: the first address's, or receive address `address` of the wallet's account key, the one the
+    /// signer keeps with the wallet (its seed proves it before signing: withBitcoinKeys).
+    static func bitcoinOwners(_ coins: [BitcoinCoin], own: Data) throws -> [Data] {
+        let xpub = Wallets.active?.bitcoinXpub.flatMap(BitcoinXpub.init(hex:))
+        return try coins.map { c in
+            let at = c.address ?? 0
+            guard at < bitcoinAddressLimit else { throw WalletError("A coin at receive address \(at) is past the \(bitcoinAddressLimit) ihatecrypto looks at.") }
+            if at == 0 { return own }
+            guard let xpub else { throw WalletError("This wallet's Bitcoin account key isn't known yet: open your Bitcoin address once, then send again.") }
+            return BitcoinAccount.p2wpkh(BitcoinAccount.hash160(try xpub.receiveKey(at)))
+        }
+    }
+
+    /// The transaction with each input signed by the key of its coin's address, every key checked against that address.
+    static func signBitcoinInputs(_ transaction: BitcoinTransaction, coins: [BitcoinCoin], owners: [Data], values: [UInt64], reason: String) throws -> Data {
+        try withBitcoinKeys(coins.map { $0.address ?? 0 }, reason: reason) { keys, _ in
+            for (key, owner) in zip(keys, owners) where BitcoinAccount.p2wpkh(try BitcoinAccount.pubKeyHash(privateKey: key)) != owner {
+                throw WalletError("A Bitcoin key doesn't match its coin's address: nothing was signed.")
+            }
+            var tx = transaction
+            try tx.signP2WPKH(keys: keys, values: values)
+            return tx.serialized()
+        }
+    }
+
+    /// The private keys of receive addresses `indices` and the account's extended public key, from the seed (one unlock).
+    /// The first address and the kept account key must be the ones the seed derives: settings changed by hand sign nothing.
+    static func withBitcoinKeys<T>(_ indices: [UInt32], reason: String, _ body: ([Data], BitcoinXpub) throws -> T) throws -> T {
+        guard let wallet = Wallets.active else { throw WalletError("No wallet imported.") }
+        if let missing = wallet.missing("bitcoin") { throw WalletError(missing) }
+        var secret = try SeedStore.load(reason: reason, id: wallet.id, session: Wallets.signing == nil)
+        defer { SeedStore.wipe(&secret) }
+        try vouch(seed: secret, of: wallet)
+        var account = try Derivation.secp256k1Extended(seed: secret, path: WalletPath.bitcoinAccount)
+        defer { SeedStore.wipe(&account.key) }
+        let xpub = try BitcoinXpub(privateKey: account.key, chain: account.chain)
+        if let kept = wallet.bitcoinXpub, kept != xpub.hex { throw WalletError("This wallet's saved Bitcoin account key isn't the one its phrase derives: nothing was signed.") }
+        var keys = try indices.map { try Derivation.secp256k1(seed: secret, path: WalletPath.bitcoinReceive($0)) }
+        defer { for i in keys.indices { SeedStore.wipe(&keys[i]) } }
+        return try body(keys, xpub)
     }
 
     /// The address `key` signs for must be the one the checks took as «ours» (`address`): the settings name it, the key

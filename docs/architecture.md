@@ -41,9 +41,12 @@ Helper/API, Helper/Service  the XPC service outside the App Sandbox: Claude Code
 
 Networks: Solana, Hyperliquid, NEAR and the EVM networks in `EVMNetwork.all` (`Execution/Trade/Aave.swift`): Base,
 Arbitrum, Robinhood Chain, Polygon, Ethereum, Tempo, HyperEVM, Optimism and BNB Chain; and Bitcoin, at the phrase's own
-bc1q… address (balances and broadcast through public Esplora servers, buys and sales through NEAR Intents,
-`Execution/Trade/Bitcoin.swift`). Coins on networks without a wallet here (Zcash, Tron, XRP, Dogecoin, Sui, and
-Bitcoin when the wallet holds none) go out and come in through NEAR Intents. Settings › Modules
+bc1q… addresses (a new receive address after each deposit, all from the account's public key; balances, waiting sends
+and broadcast through public Esplora servers, buys and sales through NEAR Intents, a stuck send sped up by
+replace-by-fee: `Execution/Trade/Bitcoin.swift`, `IhatecryptoApp/BitcoinAddresses.swift`). A Ledger has Bitcoin too,
+through its own Bitcoin app (`Wallet/Ledger/LedgerBitcoin.swift`). Coins on networks without a wallet here (Zcash,
+Tron, XRP, Dogecoin, Sui, and Bitcoin when the wallet holds none) go out and come in through NEAR Intents: a deposit
+1Click can't swap goes back to the address the person sends from, which the chat asks for first. Settings › Modules
 turns networks, kinds of moves and protocols on and off (`IhatecryptoCore/Modules.swift`); the assistant never plans a
 move through something that is off.
 
@@ -84,9 +87,12 @@ agent of a copy from before the sandbox. Keep running is an SMAppService agent: 
    different money, it asks.
 3. **Parsing.** Code parses the command (`PositionCommand.swift`, `WalletCommand`) exactly as if the user had typed it.
    An address can come only from the user's message or their address book. If the second check (Jev) doubts the
-   reading, nothing runs and the user picks.
+   reading, nothing runs and the user picks. Steps joined by « then » are a chain under one Confirm; a basket («buy BTC,
+   ETH and SOL for 300 USDC evenly», `IhatecryptoCore/Basket.swift`) is read before the single-buy parser and becomes
+   such a chain, one buy per coin.
 4. **Planning.** Code builds the move from fresh prices and balances. For a trade, `Executor.prepare`
-   (`Execution/Trade/Executor.swift`) applies the risk rules (`IhatecryptoCore/Risk.swift`), builds the bridge
+   (`Execution/Trade/Executor.swift`) applies the risk rules (`IhatecryptoCore/Risk.swift`) against the plan's own
+   capital, with the Hyperliquid accounts and Solana's USDC read again (`Executor.riskCapital`), builds the bridge
    transaction and simulates it, so the card shows what each balance will be. A move the wallet can't pay for is
    turned down before a card is drawn.
 5. **Confirm.** Only the Confirm button runs a move; a typed «yes» never does. For a quoted bridge or swap the user
@@ -175,8 +181,10 @@ and addresses from the signer's own parsing. One prompt covers one move, for a s
 After each signature the seed and the derived key are overwritten (`SeedStore.wipe`).
 
 Derivation paths: EVM `m/44'/60'/0'/0/i` (MetaMask, Rabby), Solana `m/44'/501'/i'/0'` (Phantom, Solflare), NEAR
-`m/44'/397'/i'`, Bitcoin `m/84'/0'/0'/0/0` (BIP-84: Sparrow, Electrum, a Ledger show the same address). Only a phrase
-wallet has a Bitcoin address: a key wallet's key is never taken for one.
+`m/44'/397'/i'`, Bitcoin `m/84'/0'/0'/0/i` (BIP-84: Sparrow, Electrum, a Ledger show the same addresses; the first
+takes the buys and the change, the next ones are handed out for deposits). The signer keeps the account's extended public
+key (`m/84'/0'/0'`) with the wallet, so the app derives the receive addresses without the seed. Only a phrase wallet has
+Bitcoin in the signer: a key wallet's key is never taken for it.
 
 The signer has no network, so the app tells it the approved recipients and Solana lookup-table contents. A recipient
 outside the wallet still needs Touch ID once, with the address on the prompt, and the signer keeps it in its own
@@ -205,8 +213,12 @@ Plain code, not a model. A model can be fooled by text on a page; a check agains
 - **EVM:** the calldata rules above, an exact amount on every approve, and Permit2 approvals for one day at most.
 - **Bitcoin:** the signer builds the transaction itself. Each coin comes with the whole transaction that made it, and the
   signer reads its value and script from those bytes and works out its id, so a coin is never what the app says it is
-  worth. Money goes only to a saved address or a 1Click deposit allowed in person, the rest back to the wallet's own
-  address, at most 500 sat/vB, and never a fee larger than what is sent. The prompt names the amount and the fee.
+  worth. Each coin names the receive address it's at: the signer derives that address's script from the account key it
+  keeps, and each key from the seed, checked against both. Money goes only to a saved address or a 1Click deposit
+  allowed in person, the rest back to the wallet's first address, at most 500 sat/vB, and never a fee larger than what
+  is sent. The prompt names the amount and the fee. A speed-up (BIP-125) replaces only a transaction carrying the
+  wallet's own signature on every input, keeps every output that isn't its change exactly, takes the higher fee from
+  the change alone, and is always confirmed in person.
 
 **Untrusted text** (`Guard/Core/Injection.swift`): before the parser and the model, local rules look for commands to
 the assistant and «send it to this address». If the user turned on the second check, Jev reads it too. Jev can only

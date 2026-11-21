@@ -12,6 +12,10 @@ public enum WalletPath {
     public static func near(_ account: Int = 0) -> String { "m/44'/397'/\(account)'" }
     /// BIP-84, native segwit (bc1q…): Sparrow, Electrum, BlueWallet, Ledger — m/84'/0'/i'/0/0
     public static func bitcoin(_ account: Int = 0) -> String { "m/84'/0'/\(account)'/0/0" }
+    /// BIP-84's first account: its extended public key derives every receive address (BitcoinXpub).
+    public static let bitcoinAccount = "m/84'/0'/0'"
+    /// The account's receive address number `index` (m/84'/0'/0'/0/index); 0 is `bitcoin()`.
+    public static func bitcoinReceive(_ index: UInt32) -> String { "m/84'/0'/0'/0/\(index)" }
 }
 
 public enum EVMAccount {

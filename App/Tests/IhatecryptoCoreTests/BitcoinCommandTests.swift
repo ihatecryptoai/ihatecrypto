@@ -64,3 +64,18 @@ import Testing
     let on = Modules(stored: "network.bitcoin=1", known: nil)
     #expect(on.refusal(.buyBitcoin(usdc: 10), ru: false) == nil)
 }
+
+/// «ускорь биткоин перевод»: the wallet's own waiting send again at a higher fee, never a new move of money.
+@Test func speedingUpABitcoinSend() {
+    let id = String(repeating: "ab", count: 32)
+    for text in ["speed up my bitcoin send", "speed up the bitcoin send", "ускорь биткоин перевод", "ускорь отправку биткоина",
+                 "транзакция биткоина зависла, подними комиссию"] {
+        #expect(WalletCommand.parse(text) == .bumpBitcoin(txid: nil), "\(text)")
+    }
+    #expect(WalletCommand.parse("speed up the bitcoin send \(id)") == .bumpBitcoin(txid: id))
+    #expect(WalletCommand.parse(WalletCommand.bumpBitcoin(txid: id).summary) == .bumpBitcoin(txid: id))
+    #expect(WalletCommand.parse(WalletCommand.bumpBitcoin(txid: nil).summary) == .bumpBitcoin(txid: nil))
+    // Not a speed-up: a buy, a send, a plan.
+    #expect(WalletCommand.parse("buy BTC on bitcoin for 50 USDC") == .buyBitcoin(usdc: 50))
+    #expect(Modules(stored: "network.bitcoin=0", known: nil).refusal(.bumpBitcoin(txid: nil), ru: false) != nil)
+}

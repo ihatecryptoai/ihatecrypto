@@ -20,6 +20,8 @@ struct LedgerAccount: Codable, Equatable {
     var solanaPath = LedgerDevice.solanaPath
     /// Found over Bluetooth rather than USB; connecting again picks whichever answers.
     var bluetooth: Bool?
+    /// Its Bitcoin app's BIP-84 account (fingerprint and account key), read at its first Bitcoin command.
+    var bitcoin: LedgerBitcoinAccount?
 
     var wallet: SignerWallet { SignerWallet(id: Self.id, label: label, kind: "ledger", solana: solana, evm: evm, near: nil) }
     var device: LedgerDevice {
@@ -109,9 +111,40 @@ extension Workspace {
                 return signature
             }
         }
-        return LedgerSigner(device: account.device, wallet: wallet, evmPath: account.evmPath, solanaPath: account.solanaPath, agent: agent) { text in
+        return LedgerSigner(device: account.device, wallet: wallet, evmPath: account.evmPath, solanaPath: account.solanaPath, agent: agent,
+                            bitcoin: account.bitcoin) { text in
             Task { @MainActor in SignerActivity.shared.ledger = text }
         }
+    }
+
+    /// The Ledger's Bitcoin account: read from its Bitcoin app the first time (the person opens it), then kept with the
+    /// Ledger. Its first receive address takes the buys and the change, as a phrase wallet's does.
+    func ledgerBitcoinAccount() async throws -> LedgerBitcoinAccount {
+        guard var saved = LedgerAccount.saved else { throw ExecutionError("Connect your Ledger first (“connect ledger”).") }
+        if let known = saved.bitcoin { return known }
+        SignerActivity.shared.ledger = "Open the Bitcoin app on your Ledger (allow it on the device if it asks)."
+        defer { SignerActivity.shared.ledger = nil }
+        let device = saved.device
+        // The EVM address first: the device answering now must be the Ledger connected, not one plugged in since.
+        try await device.open("Ethereum")
+        guard let evm = saved.evm, try await device.evmAddress(saved.evmPath).lowercased() == evm.lowercased() else {
+            throw ExecutionError("This isn't the Ledger connected here: connect it again (“connect ledger”).")
+        }
+        try await device.open("Bitcoin")
+        let account = try await device.bitcoinAccount()
+        saved.bitcoin = account
+        LedgerAccount.saved = saved
+        return account
+    }
+
+    /// Receive address `index` on the Ledger's screen, for the person to compare with the one on the canvas.
+    func showBitcoinOnLedger(_ index: UInt32) async throws -> String {
+        let account = try await ledgerBitcoinAccount()
+        SignerActivity.shared.ledger = "Compare the address on your Ledger with the one on the canvas, then confirm it there."
+        defer { SignerActivity.shared.ledger = nil }
+        let device = (LedgerAccount.saved ?? LedgerAccount()).device
+        try await device.open("Bitcoin")
+        return try await device.bitcoinAddress(account, index: index, show: true)
     }
 
     /// The trading key for the Ledger's Hyperliquid account: made in the signing process, approved once on the Ledger
@@ -212,7 +245,11 @@ extension Workspace {
         do {
             ledgerConnect?.status = "Open the Ethereum app on your Ledger — or allow it when the Ledger asks."
             try await device.open("Ethereum")
-            account.evm = try await device.evmAddress(account.evmPath)
+            let evm = try await device.evmAddress(account.evmPath)
+            // Another device (or another passphrase on it): the last one's Bitcoin account isn't this one's, so it's read
+            // again at the next Bitcoin command — never a stranger's addresses for a buy or a deposit.
+            if account.evm?.lowercased() != evm.lowercased() { account.bitcoin = nil }
+            account.evm = evm
             ledgerConnect?.evm = account.evm
             if let blind = try? await device.evmBlindSigning() {
                 // The app doesn't report «Raw messages»; it is what lets the Ledger show a Hyperliquid approval or

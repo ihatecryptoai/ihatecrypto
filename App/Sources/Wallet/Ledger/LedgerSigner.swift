@@ -2,6 +2,7 @@ import CryptoKit
 import EVMChain
 import Foundation
 import HyperliquidSigning
+import SignerAPI
 import SolanaChain
 import TradeExecution
 import TxGuard
@@ -23,11 +24,76 @@ public struct LedgerSigner: TradeSigner {
     /// leverage go there without the device. Nil while there is none or it is paused. It answers nil for what the
     /// device must sign instead (a short, an order past the person's limits).
     public var agent: (@Sendable (MsgPack, UInt64) async throws -> EVMSignature?)?
+    /// The Ledger's BIP-84 account, read from its Bitcoin app: nil until a Bitcoin command read it.
+    public var bitcoin: LedgerBitcoinAccount?
 
     public init(device: LedgerDevice, wallet: TradeWallet, evmPath: String = LedgerDevice.evmPath, solanaPath: String = LedgerDevice.solanaPath,
                 model: String? = nil, agent: (@Sendable (MsgPack, UInt64) async throws -> EVMSignature?)? = nil,
-                prompt: @escaping @Sendable (String?) -> Void = { _ in }) {
+                bitcoin: LedgerBitcoinAccount? = nil, prompt: @escaping @Sendable (String?) -> Void = { _ in }) {
         (self.device, self.wallet, self.evmPath, self.solanaPath, self.model, self.agent, self.prompt) = (device, wallet, evmPath, solanaPath, model, agent, prompt)
+        self.bitcoin = bitcoin
+    }
+
+    // MARK: Bitcoin
+
+    /// Native bitcoin from the Ledger's own addresses: the same plan the signing process builds (BitcoinSpend: every
+    /// coin read from the transaction that made it, money only to a saved address, the change to the first address, the
+    /// fee under what's sent), then the device shows each output and the fee and signs. Each signature is checked
+    /// against the address of its coin before the transaction is used.
+    public func signBitcoin(coins: [BitcoinCoin], to: String, amount: UInt64?, feeRate: UInt64, recipients: [String]) async throws -> Data {
+        let (account, owners, change) = try bitcoinOwners(coins)
+        guard recipients.contains(to), let pays = BitcoinAccount.script(paying: to) else { throw ExecutionError("\(to) isn't a saved Bitcoin address: bitcoin goes only to one.") }
+        guard pays != change, !owners.contains(pays) else { throw ExecutionError("That is one of this Ledger's own Bitcoin addresses.") }
+        let spent = try BitcoinSpend.read(zip(coins, owners).map { ($0.transaction, $0.index, $1) })
+        let plan = try BitcoinSpend.plan(coins: spent, to: pays, amount: amount, change: change, feeRate: feeRate)
+        guard plan.fee < plan.sent else { throw ExecutionError("The network fee of \(BitcoinAccount.btc(plan.fee)) BTC would be more than the \(BitcoinAccount.btc(plan.sent)) BTC sent: nothing was signed.") }
+        return try await signBitcoinOnDevice(plan.transaction, coins: coins, values: plan.values, change: change, account: account,
+                                             what: "\(BitcoinAccount.btc(plan.sent)) BTC to \(to), network fee \(BitcoinAccount.btc(plan.fee)) BTC")
+    }
+
+    /// A higher fee for the Ledger's own waiting send: the replacement BitcoinSpend.bump builds (it checks the Ledger's
+    /// own signatures on the original first), signed on the device.
+    public func bumpBitcoin(original: Data, coins: [BitcoinCoin], feeRate: UInt64) async throws -> Data {
+        let (account, owners, change) = try bitcoinOwners(coins)
+        let old = try BitcoinTransaction.parse(original)
+        let spent = try BitcoinSpend.read(zip(coins, owners).map { ($0.transaction, $0.index, $1) })
+        let bump = try BitcoinSpend.bump(old, spent: spent, owners: owners, change: change, feeRate: feeRate)
+        return try await signBitcoinOnDevice(bump.transaction, coins: coins, values: spent.map(\.value), change: change, account: account,
+                                             what: "the same send again, network fee \(BitcoinAccount.btc(bump.oldFee)) → \(BitcoinAccount.btc(bump.fee)) BTC")
+    }
+
+    /// The account, each coin's own script (by the receive address it's at) and the change's (the first address).
+    func bitcoinOwners(_ coins: [BitcoinCoin]) throws -> (LedgerBitcoinAccount, [Data], Data) {
+        guard let account = bitcoin else { throw ExecutionError("This Ledger's Bitcoin account isn't read yet: open the Bitcoin app on it and ask for your Bitcoin address.") }
+        let external = try account.key.child(0)
+        func script(_ i: UInt32) throws -> Data { BitcoinAccount.p2wpkh(BitcoinAccount.hash160(try external.child(i).key)) }
+        let owners = try coins.map { c in
+            guard (c.address ?? 0) < 10_000 else { throw ExecutionError("A coin past the receive addresses ihatecrypto looks at.") }
+            return try script(c.address ?? 0)
+        }
+        return (account, owners, try script(0))
+    }
+
+    func signBitcoinOnDevice(_ tx: BitcoinTransaction, coins: [BitcoinCoin], values: [UInt64], change: Data, account: LedgerBitcoinAccount, what: String) async throws -> Data {
+        let external = try account.key.child(0)
+        let inputs = try zip(coins, values).map { c, value in
+            let made = try BitcoinTransaction.parse(c.transaction)
+            return (previous: made.serialized(witness: false), value: value, script: made.outputs[Int(c.index)].script, address: c.address ?? 0)
+        }
+        let changeOutput = tx.outputs.firstIndex { $0.script == change }.map { (output: $0, address: UInt32(0)) }
+        let signatures = try await onDevice("Bitcoin", what, hash: tx.id) {
+            try await device.signBitcoin(tx, inputs: inputs, change: changeOutput, account: account)
+        }
+        var signed = tx
+        for (i, input) in inputs.enumerated() {
+            let key = try external.child(input.address).key
+            guard let s = signatures.first(where: { $0.input == i && $0.key == key }) else { throw ExecutionError("The Ledger didn't sign every coin. Nothing was sent.") }
+            signed.inputs[i].witness = [s.signature, key]
+        }
+        for i in signed.inputs.indices where !signed.signedP2WPKH(i, by: signed.inputs[i].witness[1], value: values[i]) {
+            throw ExecutionError("A signature from the Ledger doesn't verify for its coin. Nothing was sent.")
+        }
+        return signed.serialized()
     }
 
     /// `hash`: what the device shows when it can't show the details (blind signing), so the person can compare it

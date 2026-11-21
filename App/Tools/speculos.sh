@@ -1,5 +1,5 @@
 #!/bin/bash
-# Ledger emulator (Speculos in Docker), fixed test seed, APDU 127.0.0.1:9999 + REST 127.0.0.1:5000: speculos.sh eth|sol [nanosp|flex] | stop
+# Ledger emulator (Speculos in Docker), fixed test seed, APDU 127.0.0.1:9999 + REST 127.0.0.1:5000: speculos.sh eth|sol|btc [nanosp|flex] | stop
 # --pki-prod: the device trusts Ledger's production certificates, so the descriptors Ledger's servers sign verify here too.
 set -euo pipefail
 C=ihc-speculos
@@ -9,7 +9,8 @@ case "${1:-}" in
   stop) docker rm -f $C >/dev/null 2>&1 || true; exit 0 ;;
   eth) repo=app-ethereum ;;
   sol) repo=app-solana ;;
-  *) echo "usage: $0 eth|sol [nanosp|flex] | stop" >&2; exit 2 ;;
+  btc) repo=app-bitcoin-new ;;   # mainnet: the app's own default is testnet («Bitcoin Test»)
+  *) echo "usage: $0 eth|sol|btc [nanosp|flex] | stop" >&2; exit 2 ;;
 esac
 model=${2:-nanosp}
 case $model in
@@ -18,12 +19,14 @@ case $model in
   *) echo "model: nanosp|flex" >&2; exit 2 ;;
 esac
 elf="$1-$model.elf"
+coin=""
+[ "$1" = btc ] && { coin="COIN=bitcoin"; elf="bitcoin-$model.elf"; }
 if [ ! -f "$DIR/apps/$elf" ]; then
   echo "building $elf..."
   [ -d "$DIR/$repo" ] || git clone -q --depth 1 "https://github.com/LedgerHQ/$repo" "$DIR/$repo"
-  [ "$repo" = app-solana ] || git -C "$DIR/$repo" submodule update -q --init --depth 1 ethereum-plugin-sdk
+  [ "$repo" = app-ethereum ] && git -C "$DIR/$repo" submodule update -q --init --depth 1 ethereum-plugin-sdk
   docker run --rm -v "$DIR/$repo:/app" -w /app ghcr.io/ledgerhq/ledger-app-builder/ledger-app-builder-lite:latest \
-    sh -c "make BOLOS_SDK=\$$sdk -j8" >"$DIR/build-$elf.log" 2>&1 || { tail -20 "$DIR/build-$elf.log"; exit 1; }
+    sh -c "make clean >/dev/null; make BOLOS_SDK=\$$sdk $coin -j8" >"$DIR/build-$elf.log" 2>&1 || { tail -20 "$DIR/build-$elf.log"; exit 1; }
   mkdir -p "$DIR/apps" && cp "$DIR/$repo/build/$target/bin/app.elf" "$DIR/apps/$elf"
 fi
 docker rm -f $C >/dev/null 2>&1 || true

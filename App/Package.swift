@@ -79,13 +79,13 @@ let package = Package(
         .target(name: "HelperAPI", path: "Sources/Helper/API"),
         .executableTarget(name: "IhatecryptoHelper", dependencies: ["XPCPeer", "HelperAPI", "LLMClaudeCode"], path: "Sources/Helper/Service"),
         // A Ledger over USB (or its emulator over TCP): the Ethereum and Solana apps sign what the guard let through.
-        .target(name: "Ledger", dependencies: ["WalletCore", "EVMChain", "SolanaChain", "HyperliquidSigning", "TxGuard", "TradeExecution"],
+        .target(name: "Ledger", dependencies: ["WalletCore", "EVMChain", "SolanaChain", "HyperliquidSigning", "TxGuard", "TradeExecution", "SignerAPI"],
                 path: "Sources/Wallet/Ledger"),
         // Jev (TypeSafe via OpenRouter) as an extra classifier for untrusted text; it can only add problems.
         .target(name: "GuardJev", dependencies: ["TxGuard"], path: "Sources/Guard/Jev"),
         .executableTarget(
             name: "WalletCheck",
-            dependencies: ["WalletCore", "HyperliquidSigning", "SolanaChain", "JupiterSwap", "OneClickKit", "IhatecryptoCore", "ExecutionCore", "TxGuard", "GuardJev", "DeFiJupiterLend", "RelayBridge", "EVMChain", "TradeExecution", "DeFiKamino", "DeFiYields", "Ledger"],
+            dependencies: ["WalletCore", "HyperliquidSigning", "SolanaChain", "JupiterSwap", "OneClickKit", "IhatecryptoCore", "ExecutionCore", "TxGuard", "GuardJev", "DeFiJupiterLend", "RelayBridge", "EVMChain", "TradeExecution", "DeFiKamino", "DeFiYields", "Ledger", "SignerAPI"],
             path: "Sources/Wallet/Check"
         ),
 

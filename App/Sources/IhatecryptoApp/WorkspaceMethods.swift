@@ -445,7 +445,19 @@ extension Workspace {
             return true
         }
         if ScheduledTask.cancelsAll(canonical) { cancelTasks(note: note); return true }
-        if let task = ScheduledTask.parse(canonical) { schedule(task, note: note); return true }
+        // A rebalance works out its trades from the balances of its moment: never as a schedule's or an alert's step.
+        if let task = ScheduledTask.parse(canonical) {
+            if task.steps.contains(where: Basket.isRebalance) { reply(trouble(.alone), note: note); return true }
+            schedule(task, note: note)
+            return true
+        }
+        // «buy BTC, ETH and SOL for 300 USDC evenly»: before the buy parser, which would read it as BTC for all 300.
+        if let scheduled = Basket.asSchedule(canonical) { return await runCanonical(scheduled, userText: text, before: before, inChain: inChain) }
+        if let basket = Basket.read(canonical) { return await self.basket(basket, note: note, inChain: inChain) }
+        if case .set(_, _, _, let steps)? = AlertCommand.parse(canonical, markets: Set(markets.keys)), steps.contains(where: Basket.isRebalance) {
+            reply(trouble(.alone), note: note)
+            return true
+        }
         // A paid request before any other reading: its body is free text, where a contract, «then» or «chart» belongs to
         // the question, not to another command (Grok's X search about MOO opened MOO's token card instead).
         if case .pay? = WalletCommand.parse(canonical), let command = WalletCommand.parse(canonical) { await handleWallet(command, note: note); return true }
@@ -464,7 +476,10 @@ extension Workspace {
             return await runCanonical(merged, userText: text, before: before)
         }
         // «withdraw 5 USDC to Solana then deposit 5 USDC to kamino»: the steps now, one Confirm for the whole chain.
-        if let steps = ChatRouter.steps(canonical) {
+        if let chain = ChatRouter.steps(canonical) {
+            // A basket among the steps is its buys, one per coin; a rebalance isn't a step.
+            if chain.contains(where: Basket.isRebalance) { reply(trouble(.alone), note: note); return true }
+            let steps = chain.flatMap { Basket.expand($0) ?? [$0] }
             guard steps.allSatisfy(knows) else { return false }
             reply(say("In steps: ", "По шагам: ", "Por pasos: ") + steps.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: " → "), note: note)
             await runSteps(steps)

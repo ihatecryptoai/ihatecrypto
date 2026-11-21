@@ -172,6 +172,29 @@ enum SignerSelfTest {
             try referenceBTC.signP2WPKH(privateKey: btcKey, values: plan.values)
             let spendBTC = try await signer.send(.signBitcoin(coins: [coin], to: payee, amount: 20_000, feeRate: 2, recipients: [payee]))
             check(spendBTC.signedRaw == referenceBTC.serialized(), "bitcoin spend: the signer's transaction matches the reference, change back to the wallet")
+            // The account key comes with the address, and a coin at the second receive address is spent with its own key.
+            let account = try Derivation.secp256k1Extended(seed: seed, path: WalletPath.bitcoinAccount)
+            check(btc.bitcoinXpub == (try BitcoinXpub(privateKey: account.key, chain: account.chain)).hex, "Bitcoin account key is the phrase's BIP-84 account")
+            let secondKey = try Derivation.secp256k1(seed: seed, path: WalletPath.bitcoinReceive(1))
+            var funding2 = BitcoinTransaction(inputs: [.init(previous: Data(repeating: 4, count: 32), index: 0)],
+                                              outputs: [.init(value: 40_000, script: BitcoinAccount.p2wpkh(try BitcoinAccount.pubKeyHash(privateKey: secondKey)))])
+            funding2.inputs[0].witness = [Data(count: 71), Data(count: 33)]
+            let coin2 = BitcoinCoin(transaction: funding2.serialized(), index: 0, address: 1)
+            let both = try await signer.send(.signBitcoin(coins: [coin, coin2], to: payee, amount: 60_000, feeRate: 2, recipients: [payee]))
+            let bothTx = try both.signedRaw.map(BitcoinTransaction.parse)
+            let pubs = try [btcKey, secondKey].map { try BitcoinXpub(privateKey: $0, chain: Data(count: 32)).key }
+            check(bothTx.map { $0.signedP2WPKH(0, by: pubs[0], value: 50_000) && $0.signedP2WPKH(1, by: pubs[1], value: 40_000) } == true,
+                  "bitcoin from two receive addresses: each coin signed by its own address's key")
+            check(try await signer.send(.signBitcoin(coins: [BitcoinCoin(transaction: funding2.serialized(), index: 0, address: 2)], to: payee, amount: 20_000,
+                                                     feeRate: 2, recipients: [payee])).ok == false, "a coin said to be at another receive address: not signed")
+            // A higher fee for its own waiting send: the same recipients, the fee from the change. Never for a made-up one.
+            let bumped = try await signer.send(.bumpBitcoin(original: referenceBTC.serialized(), coins: [coin], feeRate: 9))
+            let bumpTx = try bumped.signedRaw.map(BitcoinTransaction.parse)
+            check(bumpTx.map { $0.outputs.filter { $0.script != ownScript } == referenceBTC.outputs.filter { $0.script != ownScript }
+                               && $0.outputs.first { $0.script == ownScript }!.value < referenceBTC.outputs.first { $0.script == ownScript }!.value } == true,
+                  "bitcoin speed-up: same recipients, the higher fee from the change")
+            check(try await signer.send(.bumpBitcoin(original: plan.transaction.serialized(), coins: [coin], feeRate: 9)).ok == false,
+                  "bitcoin speed-up of a transaction the wallet never signed: refused")
 
             // A Ledger's trading key: made in the signer for the Ledger's account, orders only, off until turned on, paused by lock.
             let ledger = "0x" + String(repeating: "1d", count: 20)

@@ -39,8 +39,10 @@ public enum AlertCommand: Equatable, Sendable {
     public static func parse(_ text: String, markets: Set<String> = []) -> AlertCommand? {
         // «when ETH is below 2,680: long ETH leverage 3x»: the level before the colon, steps after it joined by « then ».
         if let colon = text.firstIndex(of: ":"), text[..<colon].lowercased().contains(/^\s*(?:when|if|once|alert)\b/) {
+            // A basket's buy is its buys, one per coin, as in a schedule (Basket.expand).
             let steps = text[text.index(after: colon)...].split(separator: /\s+then\s+|\s*;\s*/)
                 .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+                .flatMap { Basket.expand($0) ?? [$0] }
             if !steps.isEmpty {
                 guard case .set(let coin, let price, let above, _)? = parse("alert me " + text[..<colon], markets: markets) else { return nil }
                 return .set(coin: coin, price: price, above: above, steps: steps)

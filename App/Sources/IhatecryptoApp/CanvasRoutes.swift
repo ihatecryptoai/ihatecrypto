@@ -83,6 +83,21 @@ extension Workspace {
         ], warning: firstSendWarning(entry))
     }
 
+    /// The wallet's own waiting Bitcoin send again at a higher fee (replace-by-fee): the same recipients, the extra fee from
+    /// its change. nil when no send of ours waits.
+    func bumpBitcoinRoute(_ txid: String?, rate asked: UInt64?) -> MoveRoute? {
+        guard let w = txid.flatMap({ id in bitcoinBumpable.first { $0.id == id } }) ?? bitcoinBumpable.first else { return nil }
+        let rate = asked ?? Executor.bumpRate(w, market: bitcoinFeeRate), fee = max(rate * w.vsize, w.fee + w.vsize)
+        let extra = Decimal(fee - w.fee) / 100_000_000, usd = markets["BTC"].map { extra * $0.markPx }
+        return MoveRoute(title: "Speed up the bitcoin send",
+                         footer: "The same send again with a higher fee, built and signed by the signer: it checks it signed the waiting one itself, keeps every recipient and amount, and takes the extra fee from the change. Miners take the faster one, and the waiting one drops out. Press Confirm.",
+                         steps: [
+            step("btc", "WAITING · \(w.rate) sat/vB", "\(BitcoinAccount.btc(w.out)) BTC", "fee \(BitcoinAccount.btc(w.fee)) BTC now", .bitcoin),
+            step("btc", "AGAIN · \(rate) sat/vB", "+\(Fmt.num(extra, maxFraction: 8)) BTC fee", usd.map { "≈ \(Fmt.usd($0)) more · from the change" } ?? "from the change", .bitcoin,
+                 money: bitcoinMove(by: -extra)),
+        ])
+    }
+
     /// Native NEAR → USDC on Solana through NEAR Intents (1Click); «all» keeps ≈ 0.09 NEAR: storage, and prepaid gas
     /// at NEAR's pessimistic price (NearTransaction.intentDepositOverhead), most of which comes back after the sale.
     /// NEAR for USDC through 1Click, on Solana or (`to`) at our address on Base, Arbitrum or Ethereum.

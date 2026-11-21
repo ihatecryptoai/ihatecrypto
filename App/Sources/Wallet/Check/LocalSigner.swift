@@ -203,7 +203,7 @@ func moveMoney(_ text: String) async throws {
     case .aaveRepay(let x, let net): print(try await executor.aaveRepay(AaveV3.markets.first { $0.chain == net } ?? AaveV3.base, usdc: x))
     case .aaveCollateral(let x, let net): print(try await executor.aaveSupplyETH(AaveV3.markets.first { $0.chain == net } ?? AaveV3.base, eth: x ?? 0))
     case .receiveAcross: print("Receiving through NEAR Intents opens a deposit address in the app.")
-    case .buyBitcoin, .sellBitcoin, .receiveBitcoin, .sendBitcoin: print("Bitcoin is signed in the ihatecrypto app: its address and key are the signer's.")
+    case .buyBitcoin, .sellBitcoin, .receiveBitcoin, .sendBitcoin, .bumpBitcoin: print("Bitcoin is signed in the ihatecrypto app: its address and key are the signer's.")
     case .crossSwap(let a, let from, let b, let to, let amount): print(try await executor.crossSwap(a, on: from, for: b, on: to, amount: amount))
     case .robinhoodToSolana(let amount): print(try await executor.evmToSolana(.robinhood, usdc: amount))
     case .solanaTo(let place, let amount):

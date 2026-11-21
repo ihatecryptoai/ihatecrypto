@@ -192,8 +192,10 @@ struct PnLBoard: View {
                 if !state.held.isEmpty { heldSection }
                 if command.coin == nil {
                     if let change = r.change, let since = r.changeSince {
+                        // Beside the portfolio's line (prices only) the two numbers differed with nothing saying why (design review).
                         line("Portfolio since \(Fmt.date(since))", change,
-                             detail: r.flows == 0 ? "prices, yield and trading together" : "without \(signed(r.flows)) you moved in or out")
+                             detail: (r.flows == 0 ? "prices, trading, fees and yield" : "without \(signed(r.flows)) you moved in or out, fees counted")
+                                + " · the portfolio's own line counts prices only")
                     } else {
                         Text("No portfolio history for this period yet: it builds up every ten minutes while the app is open.")
                             .font(.ui(10)).foregroundStyle(.secondary)
@@ -280,7 +282,7 @@ struct PnLBoard: View {
         HStack(alignment: .firstTextBaseline) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title).font(.ui(13, .semibold))
-                Text(masked(detail)).font(.ui(10)).foregroundStyle(.secondary)
+                Text(masked(detail)).font(.ui(11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 8)
             Text(masked(signed(value))).font(.ui(15, .bold)).monospacedDigit().foregroundStyle(value < 0 ? Brand.loss : Brand.profit)

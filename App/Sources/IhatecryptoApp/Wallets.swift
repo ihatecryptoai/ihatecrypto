@@ -29,6 +29,7 @@ extension Workspace {
         pendingAllocation = nil
         allocationPreview = nil
         awaitingAmount = nil
+        awaitingRefund = nil
         takeChoices = nil
         positions = []
         orders = []
@@ -47,6 +48,8 @@ extension Workspace {
         kaminoMainLoan = nil
         near = 0
         bitcoinSats = .none
+        bitcoinXpub = nil
+        bitcoinWaiting = []
         base = nil
         arbitrumUSDC = nil
         robinhood = nil
@@ -94,7 +97,8 @@ extension Workspace {
             UserDefaults.standard.removeObject(forKey: Self.scoped(key, id))
             UserDefaults.standard.removeObject(forKey: Self.scoped(key, id) + ".seal")
         }
-        for file in ["equity", "pnlmarks", "costbasis"] { LocalStore.remove(Self.scoped(file, id) + ".json") }
+        for file in ["equity", "pnlmarks", "costbasis", "basket"] { LocalStore.remove(Self.scoped(file, id) + ".json") }
+        Self.forgetBitcoinBook(id)
     }
 
     /// Asks the signer to sign with `wallet` (Touch ID there), then reads everything for it.
@@ -171,7 +175,7 @@ extension Workspace {
         case .buyNear, .sellNear: ["solana", "near"]
         // A key wallet has no Bitcoin address: `missing` says so (only a phrase derives one).
         case .buyBitcoin, .sellBitcoin: ["solana", "bitcoin"]
-        case .sendBitcoin: ["bitcoin"]
+        case .sendBitcoin, .bumpBitcoin: ["bitcoin"]
         case .receiveBitcoin: []   // a key wallet gets 1Click's deposit address instead (prepareReceiveBitcoin)
         case .contractCall: ["evm"]
         // A send signs on its recipient's network: the one the message names, else where the entry is saved — but an
@@ -185,7 +189,8 @@ extension Workspace {
             }
         default: ["solana"]   // spot, vaults, staking, SOL sends: on Solana
         }
-        return chains.lazy.compactMap { wallet.missing($0) }.first
+        // A Ledger's bitcoin is its own Bitcoin app's (LedgerSigner.signBitcoin), not a key the signing process holds.
+        return chains.lazy.compactMap { wallet.kind == "ledger" && $0 == "bitcoin" ? nil : wallet.missing($0) }.first
     }
 
     /// Trading on Hyperliquid (plans, positions) signs with the EVM key.

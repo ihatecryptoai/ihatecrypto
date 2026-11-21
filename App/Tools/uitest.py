@@ -216,6 +216,13 @@ def main():
     elif NO_MODEL or os.environ.get("UITEST_SMOKE") == "1":   # done.sh's quick set, with or without the model
         scenarios = [s for s in scenarios if s.get("smoke")]
     start = call("GET", "/state")
+    # Right after done.sh relaunched Dev the balances aren't read yet: every «only_if» balance read 0 and its scenario
+    # was skipped. Wait for the first read (a minute at most).
+    for _ in range(60):
+        if start["balances"].get("loaded", True):
+            break
+        time.sleep(1)
+        start = call("GET", "/state")
     if start["boards"].get("pending") or start["executing"] or start["boards"].get("running"):
         sys.exit("A move waits for Confirm or runs on the open canvas: not touching it. Run the tests later.")
     back = start.get("canvasID")
@@ -282,6 +289,15 @@ def main():
                     state = call("GET", "/state")
                 why += [(f"after «{turn['send']}»: " if "turns" in s else "") + w for w in check(turn["expect"], state, replies)]
             if SHOTS and state.get("windowID"):
+                # The model may go on after the reply (a step's follow-up, the reasons for a refusal), started a moment after
+                # /send returns: the picture waits for it, or it caught «Working on it» under a finished answer.
+                time.sleep(1.5)
+                state = call("GET", "/state")
+                for _ in range(90):
+                    if not state.get("thinking"):
+                        break
+                    time.sleep(1)
+                    state = call("GET", "/state")
                 # Route cards fade in one at a time, about a second each: a picture before the last caught «2 of 4».
                 time.sleep(2 + len((state["boards"].get("pending") or {}).get("steps") or []))
                 # /screenshot comes out blank (glass chrome): screencapture needs the terminal's Screen Recording right.
