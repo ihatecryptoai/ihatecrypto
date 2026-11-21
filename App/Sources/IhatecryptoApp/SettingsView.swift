@@ -452,7 +452,7 @@ struct SettingsView: View {
                     }
                     .padding(14)
                     Divider().padding(.leading, 54)
-                    ForEach([("Solana", "sol", w.solana), ("EVM", "eth", w.evm), ("NEAR", "near", w.near)], id: \.0) { pair in
+                    ForEach([("Solana", "sol", w.solana), ("EVM", "eth", w.evm), ("NEAR", "near", w.near), ("Bitcoin", "btc", w.bitcoin)], id: \.0) { pair in
                         if let address = pair.2 {
                             SettingsRow(pair.0, icon: "link", logo: pair.1) {
                                 CopyButton(title: "\(address.prefix(6))…\(address.suffix(6))", text: address, help: "Copy the \(pair.0) address")

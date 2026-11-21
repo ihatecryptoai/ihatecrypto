@@ -44,6 +44,10 @@ public protocol TradeSigner: Sendable {
     func signNearTransfer(amount: UInt128, receiver: String, recipients: [String], nonce: UInt64, blockHash: Data) async throws -> Data
     /// Deletes the wallet's NEAR account; NEAR sends all that is on it to `beneficiary` (one of `recipients`).
     func signNearDeleteAccount(beneficiary: String, recipients: [String], nonce: UInt64, blockHash: Data) async throws -> Data
+    /// Native bitcoin from the wallet's bc1q… address: the signer builds the transaction from `coins` (the transactions
+    /// that made them) — `amount` sat to `to`, one of `recipients` (nil = all less the fee), the rest back to itself — at
+    /// `feeRate` sat/vB, and returns it signed.
+    func signBitcoin(coins: [BitcoinCoin], to: String, amount: UInt64?, feeRate: UInt64, recipients: [String]) async throws -> Data
     /// This key's owner signature on a move out of a Safe multisig (Safe.refusal holds: a plain payment, money only to
     /// `recipients`, the signer's own address or the multisig).
     func signSafeMove(_ move: Safe.Move, recipients: [String]) async throws -> EVMSignature
@@ -95,6 +99,9 @@ extension TradeSigner {
     }
     public func signNearDeleteAccount(beneficiary: String, recipients: [String], nonce: UInt64, blockHash: Data) async throws -> Data {
         throw ExecutionError("Closing the NEAR account is signed in the ihatecrypto app.")
+    }
+    public func signBitcoin(coins: [BitcoinCoin], to: String, amount: UInt64?, feeRate: UInt64, recipients: [String]) async throws -> Data {
+        throw ExecutionError("Bitcoin is signed in the ihatecrypto app.")
     }
 }
 

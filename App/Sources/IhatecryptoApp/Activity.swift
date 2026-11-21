@@ -291,6 +291,11 @@ extension Workspace {
         }
         if kamino > 0 { facts.append("Kamino Lend: \(Fmt.usd(kamino)).") }
         if near > 0 { facts.append("NEAR on the user's own NEAR account: \(Fmt.num(near, maxFraction: 6)) NEAR (≈ \(Fmt.usd(nearUSD))).") }
+        if let a = bitcoinAddress {
+            facts.append("Native bitcoin at the user's own Bitcoin address \(a): \(BitcoinAccount.btc(bitcoinSats.confirmed)) BTC confirmed"
+                         + (bitcoinSats.pending != 0 ? ", \(bitcoinSats.pending > 0 ? "+" : "−")\(BitcoinAccount.btc(bitcoinSats.pending.magnitude)) BTC unconfirmed" : "")
+                         + " (≈ \(Fmt.usd(bitcoinUSD))).")
+        }
         if hlp.equity > 0 { facts.append("HLP vault on Hyperliquid: \(Fmt.usd(hlp.equity))\(hlp.lockedUntil.map { ", locked until \(Fmt.date($0)) (4 days after a deposit)" } ?? ", can be withdrawn").") }
         if let b = base {
             if b.morpho > 0 { facts.append("Morpho vault \(MorphoVault.name) on Base: \(Fmt.num(b.morpho)) USDC\(morphoAPY.map { " at ≈ \(Fmt.num($0))% a year" } ?? "").") }

@@ -110,6 +110,9 @@ public enum SignerRequest: Codable, Sendable {
     /// The NEAR implicit account of the same phrase (m/44'/397'/0'). Wallets imported before NEAR have it derived
     /// here once, which unlocks the seed; afterwards `status` returns it without touching the seed.
     case nearAddress
+    /// The Bitcoin address of the same phrase (BIP-84, m/84'/0'/0'/0/0, bc1q…): derived here once for a phrase wallet
+    /// added before Bitcoin (one unlock), then kept with the wallet like the NEAR account. A key wallet has none.
+    case bitcoinAddress
     /// Ends the Touch ID session and pauses the trading key: the next signature asks for Touch ID.
     case lock
     /// How long one Touch ID confirmation keeps signing open: one of `SignerSession.choices`, in seconds. A longer
@@ -131,6 +134,12 @@ public enum SignerRequest: Codable, Sendable {
     /// DeleteAccount of the wallet's NEAR account into `beneficiary` (one of `recipients`), after a Touch ID prompt that
     /// says so in plain words.
     case signNearDeleteAccount(beneficiary: String, recipients: [String], nonce: UInt64, blockHash: Data)
+    /// Native bitcoin from the wallet's bc1q… address. The signer builds the transaction itself: it reads every coin's
+    /// value and script from the whole transaction that made it (and works out that one's id), spends all of them,
+    /// sends `amount` satoshis (nil = all less the fee) to `to` — one of `recipients`, through the new-recipient rule —
+    /// and the rest back to its own address, at `feeRate` sat/vB (at most BitcoinSpend.maxFeeRate) on the size it signs.
+    /// Reply: `signedRaw` = the signed transaction; `checks` say what was sent and the fee.
+    case signBitcoin(coins: [BitcoinCoin], to: String, amount: UInt64?, feeRate: UInt64, recipients: [String])
     /// NEAR Intents' Agent API, as an agent wallet's owner (this wallet's NEAR key): a NEP-413 message. The signer reads
     /// `payload` itself (AgentOwner.message): only to the Agent API's host, only owner requests it can say, confirmed in
     /// person each time. Reply: `signedRaw` = the 64-byte ed25519 signature.
@@ -224,6 +233,16 @@ public struct SignerCall: Codable, Sendable, Equatable {
 /// One wallet the signer holds, public parts only: its name, what it can sign for, its addresses.
 /// A saved address as the signer keeps it: the name money goes to and the address the user confirmed for it in person.
 /// The app's file keeps only how an entry looks (its picture, star, notes); a name sends only to the address here.
+/// A coin a Bitcoin transaction spends: the whole transaction that made it, as the network has it, and the output's
+/// index there. The signer reads the value and the script from those bytes and works out the id itself, so a coin is
+/// never what the app says it is worth.
+public struct BitcoinCoin: Codable, Sendable, Equatable {
+    public var transaction: Data
+    public var index: UInt32
+
+    public init(transaction: Data, index: UInt32) { (self.transaction, self.index) = (transaction, index) }
+}
+
 public struct SignerAddress: Codable, Sendable, Equatable, Hashable {
     public var name: String
     /// AddressCheck.Network's raw value: «solana», «base», «near»…
@@ -250,6 +269,8 @@ public struct SignerWallet: Codable, Sendable, Equatable, Identifiable {
     public var solana: String?
     public var evm: String?
     public var near: String?
+    /// The phrase's bc1q… address (nil: a key wallet, or a phrase wallet added before Bitcoin until `.bitcoinAddress`).
+    public var bitcoin: String?
     /// A test wallet: made fresh in the app for small amounts, it signs without Touch ID (nil in older registries: no).
     /// Only it may sign what came through the local debug API.
     public var test: Bool?
@@ -257,8 +278,10 @@ public struct SignerWallet: Codable, Sendable, Equatable, Identifiable {
     /// what a task asks for by its id (`SignerRequest.asWallet`), never from the debug API. It isn't a test wallet.
     public var automation: Bool?
 
-    public init(id: String, label: String, kind: String, solana: String?, evm: String?, near: String?, test: Bool? = nil, automation: Bool? = nil) {
+    public init(id: String, label: String, kind: String, solana: String?, evm: String?, near: String?, test: Bool? = nil, automation: Bool? = nil,
+                bitcoin: String? = nil) {
         (self.id, self.label, self.kind, self.solana, self.evm, self.near, self.test, self.automation) = (id, label, kind, solana, evm, near, test, automation)
+        self.bitcoin = bitcoin
     }
 
     public var isTest: Bool { test == true }
@@ -282,15 +305,29 @@ public struct SignerWallet: Codable, Sendable, Equatable, Identifiable {
         return can.first { $0.id == chosen } ?? can.first
     }
 
+    /// The wallet's address on «solana», «evm», «near» or «bitcoin»; nil for any other name, never another chain's.
+    public func address(_ chain: String) -> String? {
+        switch chain {
+        case "solana": solana
+        case "evm": evm
+        case "near": near
+        case "bitcoin": bitcoin
+        default: nil
+        }
+    }
+
     /// «this wallet has no Solana key» when a key wallet is asked to sign on another chain.
     public func missing(_ chain: String) -> String? {
         let has = switch chain {
         case "solana": solana != nil
         case "evm": evm != nil
-        default: near != nil
+        case "near": near != nil
+        // Only a phrase has one: a key wallet's raw key is never taken for a Bitcoin key.
+        case "bitcoin": kind == "phrase"
+        default: false
         }
         guard !has else { return nil }
-        let name = ["solana": "Solana", "evm": "EVM (Hyperliquid, Base…)", "near": "NEAR"][chain] ?? chain
+        let name = ["solana": "Solana", "evm": "EVM (Hyperliquid, Base…)", "near": "NEAR", "bitcoin": "Bitcoin"][chain] ?? chain
         return "The wallet «\(label)» has no \(name) key: it holds only \(kind == "solana" ? "a Solana" : kind == "evm" ? "an EVM" : "a") key. Switch wallets (Settings › Wallet) or import one that has it."
     }
 }
@@ -428,6 +465,7 @@ public struct SignerReply: Codable, Sendable {
     public var solanaAddress: String?
     public var evmAddress: String?
     public var nearAddress: String?
+    public var bitcoinAddress: String?
     /// Only in the reply to createWallet: the new phrase, for the user's paper backup.
     public var phrase: String?
     public var signedWire: Data?
@@ -513,10 +551,10 @@ public final class SignerClient: @unchecked Sendable {
         if Self.untrusted {
             let core = if case .within(_, let inner) = request { inner } else { request }
             switch core {
-            case .status, .nearAddress, .endSession, .ledgerAgent(_, false), .addressBook: break
+            case .status, .nearAddress, .bitcoinAddress, .endSession, .ledgerAgent(_, false), .addressBook: break
             case .signSolana, .signEVMTransaction, .signEVMBatch, .signHyperliquidL1, .signHyperliquidUser, .signRelayNonceMapping,
                  .signReceiveAuthorization, .signRelayMulticallPermit, .signSponsoredTransfer, .signNearIntentDeposit, .signNearTransfer,
-                 .signNearDeleteAccount, .signAgentMessage, .signAgentDelegate, .signX402:
+                 .signNearDeleteAccount, .signAgentMessage, .signAgentDelegate, .signX402, .signBitcoin:
                 let status = try await Self.$untrusted.withValue(false) { try await send(.status) }
                 guard status.wallets?.first(where: { $0.id == status.activeWallet })?.isTest == true else {
                     throw WalletError("Nothing is signed from the debug API while a wallet that asks for \(Presence.name) signs: confirm money moves in ihatecrypto’s window, or switch to a test wallet.")

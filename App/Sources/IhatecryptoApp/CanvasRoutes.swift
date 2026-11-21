@@ -35,6 +35,54 @@ extension Workspace {
         ])
     }
 
+    /// USDC → native bitcoin at the wallet's own address through 1Click: from Solana, or from the EVM network holding it
+    /// when Solana is short (Executor.nearSource, the executor's own rule).
+    func buyBitcoinRoute(_ usdc: Decimal) -> MoveRoute {
+        let onSolana = self.usdc(on: "solana") ?? 0
+        let src = Executor.nearSource(usdc: usdc, onSolana: onSolana, held: { self.usdc(on: $0) })
+        // 1Click's fixed payout fee (1,900 sat, 2026-11-21) comes off what lands.
+        let btc = markets["BTC"].map { max(0, usdc / $0.markPx - Decimal(1_900) / 100_000_000) }
+        let from = src?.name ?? "Solana"
+        return MoveRoute(title: "Buy bitcoin for \(Fmt.num(usdc)) USDC",
+                         footer: "One transfer on \(from): exactly this USDC to the 1Click deposit address the quote names, checked before signing. Native BTC lands at your own Bitcoin address in ≈ 8 minutes, less 1Click's payout fee of ≈ 0.000019 BTC. «In transit» follows it. Press Confirm.",
+                         steps: [
+            step(src?.key ?? "sol", "FROM · \(from.uppercased())", "\(Fmt.num(usdc)) USDC",
+                 src == nil ? "" : "Solana has only \(Fmt.num(onSolana)) · straight from \(from), no bridge", src == nil ? .solana : .relay,
+                 money: moneyMove("USDC", on: src?.key ?? "solana", by: -usdc)),
+            step("near", "SWAP · NEAR INTENTS", "1Click", "the quote is checked before signing", .relay),
+            step("btc", "TO · BITCOIN", btc.map { "≈ \(Fmt.num($0, maxFraction: 8)) BTC" } ?? "BTC", "your own Bitcoin address ✓", .bitcoin,
+                 money: btc.map { bitcoinMove(by: $0, approx: true) } ?? []),
+        ])
+    }
+
+    /// Native bitcoin from the wallet's own address → USDC on Solana through 1Click; «all» less the network fee.
+    func sellBitcoinRoute(_ asked: Decimal?) -> MoveRoute {
+        let amount = asked ?? bitcoinSpendable, usd = markets["BTC"].map { amount * $0.markPx }
+        return MoveRoute(title: "Sell \(asked.map { Fmt.num($0, maxFraction: 8) } ?? "all") BTC for USDC on Solana",
+                         footer: "One Bitcoin transaction, built and signed by the signer: exactly this BTC to the 1Click deposit address the quote names, checked before signing, the rest back to your own address\(asked == nil ? ", all of it less the network fee" : ""). USDC lands on Solana after the bitcoin confirms, usually 15–30 minutes. «In transit» follows it. Press Confirm.",
+                         steps: [
+            step("btc", "FROM · BITCOIN", "\(Fmt.num(amount, maxFraction: 8)) BTC", usd.map { "≈ \(Fmt.usd($0)) · plus the network fee" } ?? "plus the network fee", .bitcoin,
+                 money: bitcoinMove(by: -amount)),
+            step("near", "SWAP · NEAR INTENTS", "1Click", "the quote is checked before signing", .relay),
+            step("sol", "ARRIVES · ≈ 15–30 MIN", "→ Solana", "after one confirmation", .near),
+            step("sol", "TO · SOLANA", usd.map { "≈ \(Fmt.num($0.rounded(2, .plain))) USDC" } ?? "USDC", "your own address ✓", .solana,
+                 money: usd.map { moneyMove("USDC", on: "solana", by: $0, approx: true) } ?? []),
+        ])
+    }
+
+    /// The wallet's own bitcoin to a saved Bitcoin address: one transaction the signer builds, the rest back to itself.
+    func bitcoinOutRoute(to entry: SavedAddress, amount asked: Decimal?) -> MoveRoute {
+        let amount = asked ?? bitcoinSpendable
+        let usd = markets["BTC"].map { amount * $0.markPx }, ends = AddressCheck.ends(entry.address)
+        return MoveRoute(title: "Send \(asked.map { Fmt.num($0, maxFraction: 8) } ?? "all") BTC to \(entry.name)",
+                         footer: "One Bitcoin transaction from your own address, built and signed by the signer: \(asked == nil ? "all of it less the network fee" : "exactly this BTC") to this saved address, the rest back to you, the fee at the network's rate now. It confirms in ≈ 10–30 minutes. Press Confirm.",
+                         steps: [
+            step("btc", "FROM · BITCOIN", "\(Fmt.num(amount, maxFraction: 8)) BTC", usd.map { "≈ \(Fmt.usd($0)) · plus the network fee" } ?? "plus the network fee", .bitcoin,
+                 money: bitcoinMove(by: -amount)),
+            step("btc", "TO · \(entry.label?.uppercased() ?? "SAVED ADDRESS")", entry.name, "\(ends.start) … \(ends.end)", .bitcoin, address: entry.address),
+        ], warning: firstSendWarning(entry))
+    }
+
     /// Native NEAR → USDC on Solana through NEAR Intents (1Click); «all» keeps ≈ 0.09 NEAR: storage, and prepaid gas
     /// at NEAR's pessimistic price (NearTransaction.intentDepositOverhead), most of which comes back after the sale.
     /// NEAR for USDC through 1Click, on Solana or (`to`) at our address on Base, Arbitrum or Ethereum.
@@ -90,7 +138,7 @@ extension Workspace {
     /// One of this Mac's wallets (Main, Test, Automation, a Ledger), by its Solana, EVM or NEAR address.
     func isOwnWallet(_ address: String) -> Bool {
         let a = address.lowercased()
-        return wallets.contains { [$0.solana, $0.evm, $0.near].contains { $0?.lowercased() == a } }
+        return wallets.contains { [$0.solana, $0.evm, $0.near, $0.bitcoin].contains { $0?.lowercased() == a } }
     }
 
     /// USDC to a saved address on its network, as every other transfer is drawn (it had a board of its own, in an older

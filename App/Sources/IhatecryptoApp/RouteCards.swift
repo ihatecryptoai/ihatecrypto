@@ -111,6 +111,7 @@ extension RouteFill {
         case .near: Color(light: 0x10231C, dark: 0x97FCE4)
         case .tempo: Color(light: 0x111111, dark: 0xE8E8E8)
         case .hyperevm: Color(light: 0x0E2B26, dark: 0x8FE3CC)
+        case .bitcoin: Color(light: 0xB35400, dark: 0xF7B267)
         }
     }
 }

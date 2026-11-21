@@ -154,6 +154,25 @@ enum SignerSelfTest {
             check(try await signer.send(.signNearIntentDeposit(amount: "1", depositAddress: "evil.near", nonce: 5, blockHash: hash32)).ok == false,
                   "NEAR to a named account instead of a 1Click deposit not signed")
 
+            // Bitcoin: the phrase's BIP-84 address, and a spend the signer builds from the coin's own transaction — only to
+            // an address passed as saved, at a sane fee, the rest back to itself — equal to the reference byte for byte.
+            let btc = try await signer.send(.bitcoinAddress)
+            check(btc.bitcoinAddress == "bc1qcr8te4kr609gcawutmrza0j4xv80jy8z306fyu", "Bitcoin address is BIP-84's vector: \(btc.bitcoinAddress ?? btc.error ?? "none")")
+            let btcKey = try Derivation.secp256k1(seed: seed, path: WalletPath.bitcoin(0))
+            let ownScript = BitcoinAccount.p2wpkh(try BitcoinAccount.pubKeyHash(privateKey: btcKey))
+            var funding = BitcoinTransaction(inputs: [.init(previous: Data(repeating: 3, count: 32), index: 0)], outputs: [.init(value: 50_000, script: ownScript)])
+            funding.inputs[0].witness = [Data(count: 71), Data(count: 33)]
+            let coin = BitcoinCoin(transaction: funding.serialized(), index: 0), payee = "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4"
+            check(try await signer.send(.signBitcoin(coins: [coin], to: payee, amount: 20_000, feeRate: 2, recipients: [])).ok == false,
+                  "bitcoin to an address not passed as saved: not signed")
+            check(try await signer.send(.signBitcoin(coins: [coin], to: payee, amount: 20_000, feeRate: 900, recipients: [payee])).ok == false,
+                  "bitcoin at 900 sat/vB: not signed")
+            let plan = try BitcoinSpend.plan(coins: [(funding.hash, 0, 50_000)], to: BitcoinAccount.script(paying: payee)!, amount: 20_000, change: ownScript, feeRate: 2)
+            var referenceBTC = plan.transaction
+            try referenceBTC.signP2WPKH(privateKey: btcKey, values: plan.values)
+            let spendBTC = try await signer.send(.signBitcoin(coins: [coin], to: payee, amount: 20_000, feeRate: 2, recipients: [payee]))
+            check(spendBTC.signedRaw == referenceBTC.serialized(), "bitcoin spend: the signer's transaction matches the reference, change back to the wallet")
+
             // A Ledger's trading key: made in the signer for the Ledger's account, orders only, off until turned on, paused by lock.
             let ledger = "0x" + String(repeating: "1d", count: 20)
             let made = try await signer.send(.ledgerAgent(owner: ledger, create: true))

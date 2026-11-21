@@ -739,7 +739,8 @@ private final class Script: LLMClient, @unchecked Sendable {
 
 @Test func receivingFromNetworksWithoutAWalletIsParsed() {
     #expect(WalletCommand.parse("receive 50 USDC from Sui") == .receiveAcross(network: "sui", token: "USDC", amount: 50))
-    #expect(WalletCommand.parse("получи 0.01 BTC с биткоина") == .receiveAcross(network: "bitcoin", token: "BTC", amount: Decimal(string: "0.01")!))
+    // BTC from Bitcoin comes to the wallet's own address now (BitcoinCommandTests); as USDC only when asked so.
+    #expect(WalletCommand.parse("receive 0.01 BTC from bitcoin as USDC on Solana") == .receiveAcross(network: "bitcoin", token: "BTC", amount: Decimal(string: "0.01")!))
     #expect(WalletCommand.parse("top up 20 from tron") == .receiveAcross(network: "tron", token: "USDT", amount: 20))
     #expect(WalletCommand.parse("receive SUI from sui") == .receiveAcross(network: "sui", token: "SUI", amount: nil))
     #expect(WalletCommand.parse("receive SUI from sui")?.amountQuestion != nil)

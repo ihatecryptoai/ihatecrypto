@@ -46,6 +46,7 @@ extension Workspace {
         kaminoLoanRead = false
         kaminoMainLoan = nil
         near = 0
+        bitcoinSats = .none
         base = nil
         arbitrumUSDC = nil
         robinhood = nil
@@ -122,7 +123,8 @@ extension Workspace {
     /// «Main · phrase: Solana AN5b…e8cL, EVM 0x1523…F656» — what a wallet can sign for.
     static func describe(_ w: SignerWallet) -> String {
         func short(_ s: String) -> String { "\(s.prefix(4))…\(s.suffix(4))" }
-        let parts = [w.solana.map { "Solana \(short($0))" }, w.evm.map { "EVM \(short($0))" }, w.near.map { "NEAR \(short($0))" }].compactMap { $0 }
+        let parts = [w.solana.map { "Solana \(short($0))" }, w.evm.map { "EVM \(short($0))" }, w.near.map { "NEAR \(short($0))" },
+                     w.bitcoin.map { "Bitcoin \(short($0))" }].compactMap { $0 }
         return "\(kindName(w)) · " + parts.joined(separator: ", ")
     }
 
@@ -167,6 +169,10 @@ extension Workspace {
         case .gas: ["evm", "solana"]
         case .sendNear, .closeNear: ["near"]
         case .buyNear, .sellNear: ["solana", "near"]
+        // A key wallet has no Bitcoin address: `missing` says so (only a phrase derives one).
+        case .buyBitcoin, .sellBitcoin: ["solana", "bitcoin"]
+        case .sendBitcoin: ["bitcoin"]
+        case .receiveBitcoin: []   // a key wallet gets 1Click's deposit address instead (prepareReceiveBitcoin)
         case .contractCall: ["evm"]
         // A send signs on its recipient's network: the one the message names, else where the entry is saved — but an
         // entry only NEAR Intents reaches goes there whatever is named (acrossRecipient is tried first).
@@ -343,7 +349,10 @@ private struct WalletMenu: View {
             Net(id: "hyperliquid", name: "Hyperliquid", note: "same as EVM", logo: "hype", address: w.evm, missing: "No EVM key \(place)."),
             // A phrase wallet made before NEAR learns its address on the first NEAR move (one unlock).
             Net(id: "near", name: "NEAR", note: "", logo: "near", address: w.near,
-                missing: w.kind == "phrase" ? "Shown after its first NEAR move." : "No NEAR key \(place).")
+                missing: w.kind == "phrase" ? "Shown after its first NEAR move." : "No NEAR key \(place)."),
+            // Only a phrase has one; a phrase wallet made before Bitcoin learns it on its first Bitcoin command (one unlock).
+            Net(id: "bitcoin", name: "Bitcoin", note: "", logo: "btc", address: w.bitcoin,
+                missing: w.kind == "phrase" ? "Shown after its first Bitcoin command, «my bitcoin address»." : "No Bitcoin key \(place).")
         ]
     }
 

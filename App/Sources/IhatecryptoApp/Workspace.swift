@@ -667,13 +667,23 @@ final class Workspace {
     var nearNative: Decimal { max(0, near - nearWrapped) }
     /// Its value in dollars, at Hyperliquid's NEAR price.
     var nearUSD: Decimal { near * (markets["NEAR"]?.markPx ?? 0) }
+    /// The phrase's own Bitcoin address (BIP-84, bc1q…) from the signer: nil for a key wallet or a Ledger, and for a phrase
+    /// wallet added before Bitcoin until a Bitcoin command asks the signer for it (one unlock, then kept with the wallet).
+    var bitcoinAddress: String?
+    /// Bitcoin there in satoshis: confirmed, on its way, and what can be spent now.
+    var bitcoinSats = Esplora.Balance.none
+    /// What a sale or a send can take now, in BTC.
+    var bitcoinSpendable: Decimal { Decimal(bitcoinSats.spendable) / 100_000_000 }
+    /// In BTC, the unconfirmed counted: what the card shows.
+    var bitcoin: Decimal { Decimal(max(0, Int64(bitcoinSats.confirmed) + bitcoinSats.pending)) / 100_000_000 }
+    var bitcoinUSD: Decimal { bitcoin * (markets["BTC"]?.markPx ?? 0) }
     /// Gas money: SOL on Solana, ETH on Base and Robinhood Chain, at Hyperliquid's prices. It is the user's money, so
     /// the balance shows it (`total`); the risk rules leave it out (`equity`), since no trade may spend it.
     var solUSD: Decimal { (solana?.sol ?? 0) * (markets["SOL"]?.markPx ?? 0) }
     var gasETH: Decimal { (base?.eth ?? 0) + (robinhood?.eth ?? 0) }
     var gasETHUSD: Decimal { gasETH * (markets["ETH"]?.markPx ?? 0) }
     /// Everything the wallet holds, gas included: the balance on screen.
-    var total: Decimal? { equity.map { $0 + solUSD + gasETHUSD + shownNativeUSD } }
+    var total: Decimal? { equity.map { $0 + solUSD + gasETHUSD + shownNativeUSD + bitcoinUSD } }
     /// Every read the balance adds up came back for this wallet: the networks, the tokens on the others, the automation
     /// wallet. Until then the screen shows the last full balance, never the sum of what came so far: after a wallet
     /// switch that read $0 for seconds, and the money looked gone.

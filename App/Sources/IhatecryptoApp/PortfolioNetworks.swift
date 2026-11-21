@@ -165,6 +165,12 @@ extension Workspace {
             lines = idle(arbitrumUSDC, contract: EVMRPC.arbitrumUSDC) + elsewhere
         case .robinhood:
             lines = idle(robinhood?.usdg, "USDG", contract: EVMRPC.robinhoodUSDG) + gas(robinhood?.eth, "ETH")
+        case .bitcoin:
+            let pending = bitcoinSats.pending
+            lines = bitcoin > 0 ? [NetworkLine(kind: .held, logo: "btc", title: "BTC",
+                                               detail: "\(Fmt.num(bitcoin, maxFraction: 8)) · native" + (pending == 0 ? "" : " · \(pending > 0 ? "+" : "−")\(BitcoinAccount.btc(pending.magnitude)) unconfirmed"),
+                                               usd: bitcoinUSD, amount: "\(Fmt.num(bitcoin, maxFraction: 8)) BTC",
+                                               help: "Bitcoin at your own address \(bitcoinAddress ?? ""), from your phrase (BIP-84, m/84'/0'/0'/0/0): any BIP-84 wallet shows it too.")] : []
         case .near:
             lines = near > 0 ? [NetworkLine(kind: .held, logo: "near", title: "NEAR", detail: "\(Fmt.num(near, maxFraction: 4)) · native", usd: nearUSD, amount: "\(Fmt.num(near, maxFraction: 4)) NEAR")] : []
         case .ethereum, .polygon, .optimism:
@@ -304,6 +310,7 @@ struct NetworkCard: View {
         case .hyperevm: (Color(light: 0xE9F6F2, dark: 0x10261F), Color(light: 0x0E4D3F, dark: 0x8FE3CC), Color(light: 0x0E4D3F, dark: 0x5FD3B7))
         case .optimism: (Color(light: 0xFFEDEE, dark: 0x2E1416), Color(light: 0xC2020F, dark: 0xFF8A92), Color(hex: 0xFF0420))
         case .bnb: (Color(light: 0xFFF8E1, dark: 0x2B2410), Color(light: 0x8A6500, dark: 0xF3CD5A), Color(hex: 0xF0B90B))
+        case .bitcoin: (Color(light: 0xFFF4E5, dark: 0x2B1D0A), Color(light: 0xA65A00, dark: 0xF7B267), Color(hex: 0xF7931A))
         }
     }
 
@@ -801,11 +808,10 @@ struct InTransit: View {
                     } label: { HStack(spacing: 8) {
                         TokenLogo(name: Self.bridge(e).logo, size: 18)
                         VStack(alignment: .leading, spacing: 0) {
-                            Text(Self.what(e.note)).font(.ui(11.5)).lineLimit(open.contains(e.id) ? nil : 1)
-                                .fixedSize(horizontal: false, vertical: open.contains(e.id))
-                            Text("\(Self.bridge(e).name) · \(Self.receiving(e) ? "waiting for your deposit" : "on its way") \(Self.since(e.at))")
-                                .font(.ui(10.5)).foregroundStyle(.secondary).lineLimit(open.contains(e.id) ? nil : 1)
-                                .fixedSize(horizontal: false, vertical: open.contains(e.id))
+                            // Wrapped, never cut with «…»: the row is narrow beside its chevron.
+                            Text(Self.what(e.note)).font(.ui(11.5)).fixedSize(horizontal: false, vertical: true)
+                            Text("\(Self.bridge(e).name) · \(Self.receiving(e) ? "waiting for your deposit \(Self.since(e.at))" : Self.since(e.at).replacingOccurrences(of: "for ", with: ""))")
+                                .font(.ui(10.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 4)
                         Image(systemName: open.contains(e.id) ? "chevron.up" : "chevron.down").font(.system(size: 9, weight: .semibold)).foregroundStyle(.secondary)

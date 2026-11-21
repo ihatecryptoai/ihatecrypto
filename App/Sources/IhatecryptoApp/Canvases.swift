@@ -747,7 +747,7 @@ enum HLRecipient: String { case checking, open, new, unknown }
 
 /// A route step's color, by place; kept by name, so a saved route draws the same.
 nonisolated enum RouteFill: String, Codable, Hashable, Sendable {
-    case solana, relay, hyperliquid, hlp, jupiter, kamino, jito, aave, morpho, base, arbitrum, robinhood, near, tempo, hyperevm
+    case solana, relay, hyperliquid, hlp, jupiter, kamino, jito, aave, morpho, base, arbitrum, robinhood, near, tempo, hyperevm, bitcoin
     /// A plan's checks and its result: no place of their own, a grey card.
     case check
 
@@ -773,6 +773,7 @@ nonisolated enum RouteFill: String, Codable, Hashable, Sendable {
         case .near: Color(hex: 0x10231C)
         case .tempo: Color(hex: 0x111111)
         case .hyperevm: Color(hex: 0x0E2B26)
+        case .bitcoin: Color(hex: 0xB35400)
         case .check: Color(light: 0xF7F7F8, dark: 0x26262B)
         }
     }
@@ -836,6 +837,10 @@ extension Workspace {
     /// The NEAR account's own NEAR and what `delta` makes of it.
     func nearMove(by delta: Decimal, approx: Bool = false) -> [MoneyMove] {
         [MoneyMove(place: "NEAR", symbol: "NEAR", was: near, after: max(0, near + delta), approx: approx)]
+    }
+
+    func bitcoinMove(by delta: Decimal, approx: Bool = false) -> [MoneyMove] {
+        [MoneyMove(place: "Bitcoin", symbol: "BTC", was: bitcoin, after: max(0, bitcoin + delta), approx: approx)]
     }
 
     /// A vault's own balance and what `delta` makes of it.
@@ -1193,8 +1198,8 @@ extension Workspace {
                 } else {
                     _ = try tokenRecipient(name, network: network)
                 }
-            case .sendNear(let name, _), .closeNear(let name), .sendSol(let name, _):
-                let network: AddressCheck.Network = if case .sendSol = command { .solana } else { .near }
+            case .sendNear(let name, _), .closeNear(let name), .sendSol(let name, _), .sendBitcoin(let name, _):
+                let network: AddressCheck.Network = if case .sendSol = command { .solana } else if case .sendBitcoin = command { .bitcoin } else { .near }
                 guard let entry = savedAddress(name, on: network) else {
                     return "There’s no \(network.title) address “\(name)” in Addresses. Save it first, e.g. “save <address> as \(name) on \(network.rawValue)”."
                 }
@@ -1281,13 +1286,20 @@ extension Workspace {
                       "El panel para recargar está en el lienzo. Te aviso cuando llegue el dinero."), note: note)
             return
         }
+        // A BTC send to a saved Bitcoin address goes from the wallet's own bitcoin when it holds it: decided once, here, so
+        // the card and the Confirm spend the same thing (the 2026-11-21 review).
+        if case .sendToken(let name, let token, let amount, let network) = command,
+           let entry = ownBitcoinRecipient(name, token: token, amount: amount, network: network) {
+            command = .sendBitcoin(name: entry.name, amount: amount)
+        }
         if let why = recipientRefusal(command) { reply(why, note: note); return }
         if let question = command.amountQuestion {
             awaitingAmount = command
             reply(say(question, "Сколько? Напиши число.") + amountHint(command), note: note)
             return
         }
-        // Nothing to sign: 1Click's deposit address goes on the canvas at once.
+        // Nothing to sign: the wallet's own Bitcoin address, or 1Click's deposit address, goes on the canvas at once.
+        if case .receiveBitcoin(let amount) = command { await prepareReceiveBitcoin(amount, note: note); return }
         if case .receiveAcross(let net, let token, let amount?) = command { await prepareReceiveAcross(net, token, amount, note: note); return }
         // Jupiter's DCA: the swaps when none were named, and Jupiter's own minimums before a card that would fail.
         if case .jupiterDCA(let a, let u?, let o, let e) = command {

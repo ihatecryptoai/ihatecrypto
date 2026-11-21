@@ -38,7 +38,8 @@ extension Workspace {
             async let r: Void = loadRobinhood()
             async let t: Void = refreshTokens()
             async let a: Void = loadAutomationBudget()
-            _ = await (m, s, h, b, r, t, a)
+            async let c: Void = loadBitcoin()
+            _ = await (m, s, h, b, r, t, a, c)
         }
         // Every network's numbers in one update of the window, with the time they were read.
         read.landed = true
@@ -174,6 +175,13 @@ extension Workspace {
         } catch {
             land { [self] in marketsError = error.localizedDescription }
         }
+    }
+
+    /// The wallet's bitcoin, from a public Esplora server. A failed read keeps the last one.
+    func loadBitcoin() async {
+        guard let address = bitcoinAddress else { if bitcoinSats != .none { bitcoinSats = .none }; return }
+        guard let b = try? await Esplora.balance(address) else { return }
+        land { [self] in if address == bitcoinAddress, b != bitcoinSats { bitcoinSats = b } }
     }
 
     func loadSolana() async {
@@ -444,6 +452,10 @@ extension Workspace {
         let near = onLedger ? nil : status.hasWallet == true && status.nearAddress == nil && phrase ? try? await SignerClient().send(.nearAddress).nearAddress : status.nearAddress
         let nearChanged = nearAddress != near
         nearAddress = near
+        // Kept by the signer from the wallet's creation (or its first Bitcoin command): no unlock at launch for it.
+        let bitcoin = onLedger ? nil : status.bitcoinAddress
+        let bitcoinChanged = bitcoinAddress != bitcoin
+        bitcoinAddress = bitcoin
         // On a Ledger, the trading key it approved for its own Hyperliquid account; otherwise the signer wallet's.
         var agent: SignerReply?
         if onLedger, let evm = ledger?.evm { agent = try? await SignerClient().send(.ledgerAgent(owner: evm, create: false)) }
@@ -465,5 +477,6 @@ extension Workspace {
         confirmedAddresses = (try? await SignerClient().send(.addressBook))?.addresses ?? confirmedAddresses
         // NEAR's balance is read with Solana's.
         if nearChanged { await loadSolana() }
+        if bitcoinChanged { await loadBitcoin() }
     }
 }

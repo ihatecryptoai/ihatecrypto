@@ -4,7 +4,7 @@ import Foundation
 /// also from the chat). A protocol works only while it, its kind and every network it needs are on. Off means the
 /// assistant never plans a move through it; money already there still shows.
 public enum ModuleNetwork: String, CaseIterable, Sendable {
-    case solana, hyperliquid, base, near, arbitrum, robinhood, polygon, ethereum, tempo, hyperevm, optimism, bnb
+    case solana, hyperliquid, base, near, arbitrum, robinhood, polygon, ethereum, tempo, hyperevm, optimism, bnb, bitcoin
 
     public var name: String {
         switch self {
@@ -20,6 +20,7 @@ public enum ModuleNetwork: String, CaseIterable, Sendable {
         case .hyperevm: "HyperEVM"
         case .optimism: "Optimism"
         case .bnb: "BNB Chain"
+        case .bitcoin: "Bitcoin"
         }
     }
 
@@ -45,6 +46,7 @@ public enum ModuleNetwork: String, CaseIterable, Sendable {
         case .hyperevm: "USDC in and out · HYPE for gas"
         case .optimism: "USDC in and out · Circle's CCTP"
         case .bnb: "USDC in and out · BNB for gas · swaps"
+        case .bitcoin: "Your own BTC address · bought and sold through 1Click"
         }
     }
 
@@ -63,6 +65,7 @@ public enum ModuleNetwork: String, CaseIterable, Sendable {
         case .hyperevm: "hyperevm"
         case .optimism: "op"
         case .bnb: "bnb"
+        case .bitcoin: "btc"
         }
     }
 }
@@ -325,6 +328,14 @@ public struct Modules: Equatable, Sendable {
         case .sellNear(_, let to): return r(.oneClick, via: to.map { ModuleNetwork(place: $0).map { [$0] } ?? [] } ?? [.solana])
         case .sendNear, .closeNear: return refusal(network: .near, ru: ru)
         case .sendSol: return refusal(network: .solana, ru: ru)
+        // The wallet's own bitcoin: the Bitcoin switch; a buy and a sale go through 1Click and Solana's USDC too.
+        case .buyBitcoin, .sellBitcoin: return refusal(network: .bitcoin, ru: ru) ?? r(.oneClick, via: [.solana])
+        case .sendBitcoin: return refusal(network: .bitcoin, ru: ru)
+        // With the Bitcoin switch off, «receive BTC» goes as before: 1Click's deposit address (prepareReceiveBitcoin).
+        case .receiveBitcoin: return nil
+        // BTC to a saved Bitcoin address goes from the wallet's own bitcoin only while the Bitcoin switch is on, else as
+        // USDC through 1Click (AddressBook's acrossRecipient checks that): neither path is refused here.
+        case .sendToken(_, _, _, "bitcoin"): return nil
         case .sendToken(_, _, _, let net): return net.flatMap(ModuleNetwork.init(place:)).flatMap { refusal(network: $0, ru: ru) }
         case .agentCreate, .agentSend, .agentFreeze: return nil
         case .agentFund: return r(.oneClick, via: [.solana])

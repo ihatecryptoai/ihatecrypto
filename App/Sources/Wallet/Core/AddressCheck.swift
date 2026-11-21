@@ -122,21 +122,13 @@ public enum AddressCheck {
     static func segwit(_ s: String, hrp: String) -> (version: Int, program: Data)? {
         let a = s.lowercased()
         guard s == a || s == s.uppercased(), a.count <= 90, let sep = a.lastIndex(of: "1"), String(a[..<sep]) == hrp else { return nil }
-        let charset = Array("qpzry9x8gf2tvdw0s3jn54khce6mua7l")
         var values: [Int] = []
         for c in a[a.index(after: sep)...] {
-            guard let v = charset.firstIndex(of: c) else { return nil }
+            guard let v = Bech32.charset.firstIndex(of: c) else { return nil }
             values.append(v)
         }
         guard values.count >= 7, let version = values.first, version <= 16 else { return nil }
-        let generator = [0x3b6a57b2, 0x26508e6d, 0x1ea119fa, 0x3d4233dd, 0x2a1462b3]
-        var check = 1
-        for v in hrp.unicodeScalars.map({ Int($0.value) >> 5 }) + [0] + hrp.unicodeScalars.map({ Int($0.value) & 31 }) + values {
-            let top = check >> 25
-            check = (check & 0x1ffffff) << 5 ^ v
-            for i in 0..<5 where (top >> i) & 1 == 1 { check ^= generator[i] }
-        }
-        guard check == (version == 0 ? 1 : 0x2bc830a3) else { return nil }
+        guard Bech32.polymod(Bech32.expand(hrp) + values) == (version == 0 ? 1 : Bech32.m) else { return nil }
         var acc = 0, bits = 0, program = Data()
         for v in values.dropFirst().dropLast(6) {
             acc = (acc << 5 | v) & 0xfff

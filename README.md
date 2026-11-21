@@ -63,7 +63,7 @@ process checks every transaction in code and signs only after you press Confirm.
 </table>
 
 **Networks:** Solana, Hyperliquid, Ethereum, Base, Arbitrum, Optimism, Polygon, BNB Chain, HyperEVM, Robinhood Chain,
-Tempo and NEAR; Bitcoin and others through NEAR Intents.
+Tempo, NEAR and Bitcoin (the phrase's own bc1q… address); Zcash, TRON, XRP, Dogecoin and Sui through NEAR Intents.
 **Protocols:** Jupiter, Uniswap, Relay, NEAR Intents, CCTP, USDT0, Aave, Kamino, Jupiter Lend, JitoSOL, Morpho and
 Hyperliquid's HLP.
 
@@ -134,7 +134,7 @@ Three things sign without Touch ID, and each is set up once with Touch ID: a tes
 scheduled tasks, and the Hyperliquid trading key, which places orders but can't withdraw. Keep only small amounts on
 the first two.
 
-The app talks to RPC nodes, to the services a move goes through (Relay, Jupiter, NEAR Intents, Hyperliquid and
+The app talks to RPC nodes (for Bitcoin, mempool.space and Blockstream's public servers), to the services a move goes through (Relay, Jupiter, NEAR Intents, Hyperliquid and
 others), to price and token sources such as DexScreener, DefiLlama and CoinGecko, to the update feed, and to the model
 you connect. Each of them sees your IP address, and the nodes see the addresses they're asked about. The app has no
 analytics. The site ihatecrypto.ai counts page visits and downloads by day, language and device, without IP addresses,

@@ -1815,5 +1815,85 @@
         "below": 2.5
       }
     }
+  },
+  {
+    "name": "my bitcoin address → the wallet's own bc1q… address and its QR on the canvas, nothing to sign",
+    "smoke": true,
+    "defaults": {
+      "modules": "network.bitcoin=1"
+    },
+    "send": [
+      "мой биткоин адрес"
+    ],
+    "expect": {
+      "detail_contains": "receive-across",
+      "reply_contains": "биткоин-адрес",
+      "no_pending": true
+    }
+  },
+  {
+    "name": "buy real bitcoin → a NEAR Intents card from Solana's USDC to the wallet's own Bitcoin address, waiting for Confirm",
+    "smoke": true,
+    "defaults": {
+      "modules": "network.bitcoin=1"
+    },
+    "send": [
+      "купи настоящий биткоин на 6$"
+    ],
+    "expect": {
+      "pending_kind": "wallet",
+      "drawn_route": true,
+      "steps": [
+        "SOLANA",
+        "NEAR INTENTS",
+        "BITCOIN"
+      ],
+      "title_contains": "bitcoin"
+    },
+    "only_if": {
+      "balance": "solanaUSDC",
+      "at_least": 6
+    }
+  },
+  {
+    "name": "sell real bitcoin with none confirmed at the address → said at once with when it can be sold, no card",
+    "smoke": true,
+    "defaults": {
+      "modules": "network.bitcoin=1"
+    },
+    "send": [
+      "продай весь настоящий биткоин"
+    ],
+    "expect": {
+      "no_pending": true,
+      "reply_contains": "подтвержд"
+    },
+    "only_if": {
+      "balance": "bitcoinSpendable",
+      "below": 8.3e-05
+    }
+  },
+  {
+    "name": "sell real bitcoin held at the address → a card from Bitcoin through NEAR Intents to Solana",
+    "smoke": true,
+    "defaults": {
+      "modules": "network.bitcoin=1"
+    },
+    "send": [
+      "sell all BTC on bitcoin"
+    ],
+    "expect": {
+      "pending_kind": "wallet",
+      "drawn_route": true,
+      "steps": [
+        "BITCOIN",
+        "NEAR INTENTS",
+        "SOLANA"
+      ]
+    },
+    "only_if": {
+      "balance": "bitcoinSpendable",
+      "at_least": 8.5e-05
+    }
   }
 ]

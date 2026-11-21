@@ -516,6 +516,25 @@ extension Workspace {
             let amount = asked ?? sellable
             guard amount < Decimal(string: "0.05")! || amount > sellable else { return nil }
             return "You have \(Fmt.num(near, maxFraction: 4)) NEAR. A sale needs at least 0.05 NEAR, and ≈ 0.09 NEAR stays on the account for storage and gas while it is sent, so \(sellable < Decimal(string: "0.05")! ? "there is nothing to sell now" : "at most \(Fmt.num(sellable, maxFraction: 4)) NEAR can be sold")."
+        case .sellBitcoin(let asked):
+            // Only confirmed coins are spent, and 1Click takes no less than its minimum: said before a card that could only fail.
+            let confirmed = bitcoinSpendable, least = Decimal(WalletCommand.bitcoinSaleMinimum) / 100_000_000
+            let amount = asked ?? confirmed
+            guard amount < least || amount > confirmed else { return nil }
+            let have = Fmt.num(confirmed, maxFraction: 8), min = BitcoinAccount.btc(WalletCommand.bitcoinSaleMinimum)
+            // Bitcoin still on its way: when it can be sold, not a «0 BTC» that reads as none.
+            if bitcoinSats.pending > 0, bitcoinSats.spendable == bitcoinSats.confirmed, confirmed + Decimal(bitcoinSats.pending) / 100_000_000 >= max(amount, least) {
+                let coming = BitcoinAccount.btc(UInt64(bitcoinSats.pending))
+                return say("\(coming) BTC isn't confirmed yet: sell it after its first confirmation, in about 10–30 minutes.",
+                           "\(coming) BTC ещё не подтверждён: продать можно после первого подтверждения, через 10–30 минут.")
+            }
+            // Coins a waiting send already took: said, so «0 BTC» doesn't read as the bitcoin gone.
+            if bitcoinSats.spendable < bitcoinSats.confirmed {
+                return say("Your bitcoin is in a send still waiting for its confirmation: \(have) BTC can be sold now. Nothing was prepared.",
+                           "Твой биткоин в отправке, которая ещё ждёт подтверждения: продать сейчас можно \(have) BTC. Ничего не готовлю.")
+            }
+            return say("Your Bitcoin address has \(have) BTC confirmed. A sale needs at least \(min) BTC, so \(confirmed < least ? "there is nothing to sell now" : "at most \(have) BTC can be sold"). Nothing was prepared.",
+                       "На твоём биткоин-адресе подтверждено \(have) BTC. Продать можно от \(min) BTC, поэтому \(confirmed < least ? "продавать пока нечего" : "продать можно не больше \(have) BTC"). Ничего не готовлю.")
         default:
             return nil
         }

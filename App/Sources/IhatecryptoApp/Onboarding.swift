@@ -829,6 +829,7 @@ private struct FoundStep: View {
     private var solana: String? { reply?.solanaAddress ?? ws.activeWallet?.solana }
     private var evm: String? { reply?.evmAddress ?? ws.activeWallet?.evm }
     private var near: String? { reply?.nearAddress ?? ws.activeWallet?.near }
+    private var bitcoin: String? { reply?.bitcoinAddress ?? ws.activeWallet?.bitcoin }
     /// The chain a single key opened; nil for a phrase.
     private var keyChain: String? {
         guard ws.activeWallet?.kind == "solana" || ws.activeWallet?.kind == "evm" else { return nil }
@@ -843,6 +844,8 @@ private struct FoundStep: View {
                 row("sol", "Solana", "Jupiter, Kamino, JitoSOL", solana)
                 row("base", "EVM", "Base, Arbitrum, Hyperliquid, Robinhood Chain, Polygon, Ethereum, Tempo", evm)
                 row("near", "NEAR", "NEAR Intents, 1Click", near)
+                // A key wallet has none: the row is left out rather than shown empty.
+                if keyChain == nil { row("btc", "Bitcoin", "your own BTC address", bitcoin) }
             }
             if let keyChain {
                 Text("What about the other networks?").font(.ui(14.5, .bold)).padding(.top, 4)
@@ -907,7 +910,12 @@ private struct FoundStep: View {
         if keyChain != nil {
             var m = Modules(stored: modules)
             for n in ModuleNetwork.allCases {
-                let has = n == .solana ? !(solana ?? "").isEmpty : n == .near ? !(near ?? "").isEmpty : !(evm ?? "").isEmpty
+                let has = switch n {
+                case .solana: !(solana ?? "").isEmpty
+                case .near: !(near ?? "").isEmpty
+                case .bitcoin: !(bitcoin ?? "").isEmpty
+                default: !(evm ?? "").isEmpty
+                }
                 if !has { m.set(n, false) }
             }
             modules = m.stored
@@ -1002,6 +1010,7 @@ private struct NetworksStep: View {
         switch n {
         case .solana: AddressCheck.isSolana(ws.solanaAddress)
         case .near: ws.nearAddress != nil
+        case .bitcoin: ws.bitcoinAddress != nil
         default: AddressCheck.isEVM(ws.hlAddress)
         }
     }

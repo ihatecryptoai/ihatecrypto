@@ -3,7 +3,7 @@ import SignerAPI
 
 /// The wallets the signer holds, public parts only, in SignerPrefs; the secrets are SeedStore's, one sealed
 /// item each. Which wallet signs is the signer's own state: the app can ask to switch, and that takes Touch ID.
-/// The active wallet's addresses are mirrored under the keys a single wallet used («solana», «evm», «near»), so every
+/// The active wallet's addresses are mirrored under the keys a single wallet used («solana», «evm», «near»; «bitcoin»), so every
 /// check that reads «our address» reads the active wallet's.
 enum Wallets {
     static var defaults: SignerPrefs { Signer.defaults }
@@ -41,7 +41,7 @@ enum Wallets {
         // Never the automation wallet, whoever asks (an `.asWallet` request would make it `active`): none instead.
         let wallet = wallet?.isAutomation == true ? nil : wallet
         defaults.set(wallet?.id, forKey: "activeWallet")
-        for (key, value) in [("solana", wallet?.solana), ("evm", wallet?.evm), ("near", wallet?.near)] {
+        for (key, value) in [("solana", wallet?.solana), ("evm", wallet?.evm), ("near", wallet?.near), ("bitcoin", wallet?.bitcoin)] {
             if let value { defaults.set(value, forKey: key) } else { defaults.removeObject(forKey: key) }
         }
         SeedStore.endSession()

@@ -16,7 +16,8 @@ IhatecryptoCore/         commands and their parsers, the chat router's forms, pl
                          scheduled tasks, modules (what the assistant may use)
 LLM/*                    model access, one target per way to connect (see LLM/README.md)
 
-Wallet/Core              BIP-39, key derivation for EVM, Solana and NEAR, Keccak, EIP-712, address checks
+Wallet/Core              BIP-39, key derivation for EVM, Solana, NEAR and Bitcoin, Keccak, EIP-712, address checks,
+                         Bitcoin's addresses and transactions (BIP-84, BIP-143)
 Wallet/Ledger            a Ledger over USB or Bluetooth (or the Speculos emulator)
 Wallet/Check             `swift run WalletCheck …`: live checks on a throwaway test wallet
 Chains/Solana            RPC, SOL and SPL transfers, token accounts, transaction parsing, lookup tables
@@ -39,8 +40,10 @@ Helper/API, Helper/Service  the XPC service outside the App Sandbox: Claude Code
 ```
 
 Networks: Solana, Hyperliquid, NEAR and the EVM networks in `EVMNetwork.all` (`Execution/Trade/Aave.swift`): Base,
-Arbitrum, Robinhood Chain, Polygon, Ethereum, Tempo, HyperEVM, Optimism and BNB Chain. Coins on networks without a
-wallet here (Bitcoin, Zcash, Tron, XRP, Dogecoin, Sui) go out and come in through NEAR Intents. Settings › Modules
+Arbitrum, Robinhood Chain, Polygon, Ethereum, Tempo, HyperEVM, Optimism and BNB Chain; and Bitcoin, at the phrase's own
+bc1q… address (balances and broadcast through public Esplora servers, buys and sales through NEAR Intents,
+`Execution/Trade/Bitcoin.swift`). Coins on networks without a wallet here (Zcash, Tron, XRP, Dogecoin, Sui, and
+Bitcoin when the wallet holds none) go out and come in through NEAR Intents. Settings › Modules
 turns networks, kinds of moves and protocols on and off (`IhatecryptoCore/Modules.swift`); the assistant never plans a
 move through something that is off.
 
@@ -172,7 +175,8 @@ and addresses from the signer's own parsing. One prompt covers one move, for a s
 After each signature the seed and the derived key are overwritten (`SeedStore.wipe`).
 
 Derivation paths: EVM `m/44'/60'/0'/0/i` (MetaMask, Rabby), Solana `m/44'/501'/i'/0'` (Phantom, Solflare), NEAR
-`m/44'/397'/i'`.
+`m/44'/397'/i'`, Bitcoin `m/84'/0'/0'/0/0` (BIP-84: Sparrow, Electrum, a Ledger show the same address). Only a phrase
+wallet has a Bitcoin address: a key wallet's key is never taken for one.
 
 The signer has no network, so the app tells it the approved recipients and Solana lookup-table contents. A recipient
 outside the wallet still needs Touch ID once, with the address on the prompt, and the signer keeps it in its own
@@ -199,6 +203,10 @@ Plain code, not a model. A model can be fooled by text on a page; a check agains
 - **Hyperliquid** (`HLGuard`): trading inside the account is allowed; transfers out go only to an approved address,
   and only the user's own agent key can be approved.
 - **EVM:** the calldata rules above, an exact amount on every approve, and Permit2 approvals for one day at most.
+- **Bitcoin:** the signer builds the transaction itself. Each coin comes with the whole transaction that made it, and the
+  signer reads its value and script from those bytes and works out its id, so a coin is never what the app says it is
+  worth. Money goes only to a saved address or a 1Click deposit allowed in person, the rest back to the wallet's own
+  address, at most 500 sat/vB, and never a fee larger than what is sent. The prompt names the amount and the fee.
 
 **Untrusted text** (`Guard/Core/Injection.swift`): before the parser and the model, local rules look for commands to
 the assistant and «send it to this address». If the user turned on the second check, Jev reads it too. Jev can only

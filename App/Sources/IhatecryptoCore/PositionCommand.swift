@@ -108,6 +108,18 @@ public enum WalletCommand: Equatable, Sendable {
     /// Native NEAR from the NEAR account for USDC, through 1Click; nil = all it can give. `to`: the EVM network the USDC
     /// arrives on at our own address (Base, Arbitrum, Ethereum: what 1Click pays there), nil = the Solana address.
     case sellNear(amount: Decimal?, to: String? = nil)
+    /// Native bitcoin to the wallet's own bc1q… address (BIP-84 from the same phrase, the signer's), bought for USDC through
+    /// NEAR Intents' 1Click; nil = ask how much. Only with the Bitcoin network named: plain «buy BTC» stays cbBTC on Solana.
+    case buyBitcoin(usdc: Decimal?)
+    /// Native bitcoin from the wallet's own address for USDC on Solana through 1Click; nil = all of it less the network fee.
+    case sellBitcoin(amount: Decimal?)
+    /// The wallet's own Bitcoin address, for bitcoin sent from an exchange or another wallet; `amount` only goes into the
+    /// QR's payment link.
+    case receiveBitcoin(amount: Decimal?)
+    /// The wallet's own bitcoin to a saved Bitcoin address, the transaction built and signed by the signer; nil = all of it
+    /// less the fee. Never parsed from words: a BTC send (`sendToken`) becomes it when its card is drawn with the bitcoin
+    /// there (Workspace.ownBitcoinRecipient), so the card and the Confirm spend the same thing.
+    case sendBitcoin(name: String, amount: Decimal?)
     /// Sell this much of the coin for USDC; nil = all of it (SOL keeps a fee reserve).
     case sell(SpotAsset, amount: Decimal?)
     /// Regular purchases (DCA): `usdc` of the coin every `days` days.
@@ -728,6 +740,30 @@ public enum WalletCommand: Equatable, Sendable {
         if !fromSolana, q.contains(/robinhood|робин[гх]уд/), q.contains(/(?:выв[её]д\w*|верн\w*|перевед\w*|перенес\w*|withdraw\w*|move|send|bring|bridge)(?:[^.]|\.(?=\d))*(?:solana|солан)/) {
             return .robinhoodToSolana(amount)
         }
+        // Native bitcoin at the wallet's own address, the Bitcoin network named: «buy BTC on bitcoin for 50 USDC», «купи
+        // настоящий биткоин на 50$», «sell all BTC on bitcoin», «мой биткоин адрес», «получи 0.01 BTC с биткоина». Plain
+        // «buy BTC» stays cbBTC on Solana; «receive … from Bitcoin as USDC» stays 1Click's deposit address below.
+        let btc = q.contains(/\bbtc\b|bitcoin|биткоин|битк/)
+        let native = q.contains(/\bon\s+(?:the\s+)?bitcoin\b|\b(?:native|real)\s+(?:btc|bitcoin)\b|\bbitcoin\s+(?:address|wallet|network)\b|нативн\w*\s+(?:btc|битк)|настоящ\w*\s+(?:btc|битк)|биткоин[\s-]*(?:адрес|кошел[её]к|кошельк|сет[иь])|сет[иь]\s+биткоин/)
+        let btcCount = q.firstMatch(of: /(\d+(?:[.,]\d+)?)\s*(?:btc|bitcoin\w*|биткоин\w*|битк\w*)/).flatMap { Decimal(string: String($0.1).replacingOccurrences(of: ",", with: ".")) }
+        if btc, native, !q.contains(/\b(?:long|short|perp\w*|лонг\w*|шорт\w*)\b/) {
+            if q.contains(/\bкуп\w*|\bbuy\b/) {
+                // «на 50» / «for 50» is dollars; «buy 0.001 BTC» is coins and is not guessed.
+                let forDollars = q.firstMatch(of: /(?:\bна|\bfor)\s+(\d+(?:[.,]\d+)?)(?![\d.,]*\s*(?:btc|bitcoin|битк))/).flatMap { Decimal(string: String($0.1).replacingOccurrences(of: ",", with: ".")) }
+                return .buyBitcoin(usdc: amount ?? forDollars)
+            }
+            if q.contains(/продай\w*|продать|\bsell\b/) {
+                // A sale in dollars, a share («half», «50%») or a word count names no count of coins: never «all of it».
+                if btcCount == nil, amount != nil || Self.namesOtherCount(q) { return nil }
+                return .sellBitcoin(amount: btcCount)
+            }
+        }
+        if btc, native || q.contains(/\bfrom\s+(?:the\s+)?bitcoin\b|(?:\bс|\bсо|\bиз)\s+биткоин/),
+           !q.contains(/\bas\s+usdc\b|\bв\s+usdc\b|\b(?:in)?to\s+usdc\b/),
+           !q.contains(/\bsend\b|\btransfer\b|отправ\w*|переведи|перевести|скинь|кинь/),
+           q.contains(/\breceive\b|\bget\b|\btop\s*up\b|\bdeposit\b|\bshow\b|\bmy\b|\bwhere\b|получи\w*|прими\w*|пополн\w*|покажи|мо[йи]\b|куда/) {
+            return .receiveBitcoin(amount: btcCount)
+        }
         // From a network ihatecrypto has no wallet on, through 1Click: «receive 50 USDC from Sui», «получи 0.01 BTC с
         // биткоина», «top up 20 USDT from tron». The coin left unsaid is the network's own (USDT on TRON).
         if let m = text.firstMatch(of: /(?i)\b(?:receive|get|bring|deposit|top\s*up|получи\w*|прими\w*|пополн\w*|заведи|завести)\b(?:\s+(?:me|мне))?(?:\s+(\d+(?:[.,]\d+)?))?(?:\s+(btc|zec|trx|usdt|xrp|doge|sui|usdc))?\s+(?:from|с|со|из)\s+(?:the\s+)?(sui|суи|bitcoin|биткоин\w*|btc|zcash|zec|tron|трон\w*|xrp|ripple|рипл\w*|dogecoin|doge|додж\w*)\b/) {
@@ -1058,6 +1094,11 @@ extension WalletCommand {
         return "\(seconds) seconds"
     }
 
+    /// The smallest bitcoin buy: 1Click wants ≈ 5.08 USDC, and its fixed 1,900 sat payout fee is ≈ 6% of 20 USDC (2026-11-21).
+    public static let bitcoinBuyMinimum: Decimal = 6
+    /// The smallest bitcoin sale 1Click takes, in satoshis (2026-11-21).
+    public static let bitcoinSaleMinimum: UInt64 = 8_300
+
     /// A deposit, a buy or a stake that came without an amount: the chat asks, and the next answer fills it.
     public var amountQuestion: String? {
         switch self {
@@ -1069,6 +1110,7 @@ extension WalletCommand {
         case .buy(let a, nil): "For how many USDC should I buy \(a.symbol)?"
         case .jupiterDCA(let a, nil, _, _): "How many USDC in all for the Jupiter DCA into \(a.symbol)? (at least 100, 50 a swap)"
         case .buyNear(nil): "For how many USDC should I buy NEAR?"
+        case .buyBitcoin(nil): "For how many USDC should I buy bitcoin to your Bitcoin address? (from \(Fmt.num(Self.bitcoinBuyMinimum)) USDC)"
         case .buyStock(let s, nil): "For how many USDC should I buy \(s)?"
         case .buyOn(let place, let t, nil, _): "For how many USDC should I buy \(t) on \(Self.placeName(place))?"
         case .stake(nil): "How much SOL to stake?"
@@ -1085,7 +1127,7 @@ extension WalletCommand {
     public var editableAmount: Decimal? {
         switch self {
         case .lendDeposit(_, let x), .kamino(_, _, let x), .hlp(_, let x), .aave(_, let x, _), .morpho(_, let x, _), .buy(_, let x),
-             .buyNear(let x), .buyStock(_, let x), .buyOn(_, _, let x, _), .stake(let x), .solanaTo(_, let x), .jupiterDCA(_, let x, _, _): x
+             .buyNear(let x), .buyBitcoin(let x), .sendBitcoin(_, let x), .buyStock(_, let x), .buyOn(_, _, let x, _), .stake(let x), .solanaTo(_, let x), .jupiterDCA(_, let x, _, _): x
         default: nil
         }
     }
@@ -1100,6 +1142,9 @@ extension WalletCommand {
         case .buy(let a, _): .buy(a, usdc: amount)
         case .jupiterDCA(let a, _, let o, let e): .jupiterDCA(a, usdc: amount, orders: o, every: e)
         case .buyNear: .buyNear(usdc: amount)
+        case .buyBitcoin: .buyBitcoin(usdc: amount)
+        case .sellBitcoin: .sellBitcoin(amount: amount)
+        case .sendBitcoin(let name, _): .sendBitcoin(name: name, amount: amount)
         case .buyStock(let s, _): .buyStock(symbol: s, usdc: amount)
         case .buyOn(let place, let t, _, let from): .buyOn(place, token: t, usdc: amount, from: from)
         case .stake: .stake(amount)
@@ -1239,6 +1284,12 @@ extension WalletCommand {
         case .buy(let a, let u): return "buy \(a.symbol) for \(n(u)) USDC"
         case .buyNear(let u): return "buy native NEAR for \(n(u)) USDC (to your NEAR account)"
         case .sellNear(let x, let to): return "sell \(n(x)) NEAR from your NEAR account for USDC on \(to.map(Self.placeName) ?? "Solana")"
+        // The canonical forms: each parses back to the same move.
+        case .buyBitcoin(let u): return "buy BTC on bitcoin for \(n(u)) USDC"
+        case .sellBitcoin(let x): return "sell \(x.map { NSDecimalNumber(decimal: $0).stringValue } ?? "all") BTC on bitcoin"
+        case .receiveBitcoin(let x): return "receive \(x.map { NSDecimalNumber(decimal: $0).stringValue + " " } ?? "")BTC on bitcoin"
+        // Read back as the BTC send it came from, which is drawn again with the bitcoin there.
+        case .sendBitcoin(let name, let x): return "send \(x.map { NSDecimalNumber(decimal: $0).stringValue } ?? "all") BTC on bitcoin to \(name)"
         case .sell(let a, let x): return "sell \(n(x)) \(a.symbol)"
         case .schedule(let a, let u, let d): return "buy \(a.symbol) for \(Fmt.num(u)) USDC every \(Self.everyText(d * 86_400))"
         case .stopSchedules: return "stop recurring buys"

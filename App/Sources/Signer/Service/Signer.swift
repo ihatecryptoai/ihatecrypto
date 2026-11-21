@@ -134,6 +134,7 @@ enum Signer {
         case .signPersonal(let text), .signSolanaMessage(let text), .signTypedData(let text): return ["text:" + Keccak.hash256(text).hex]
         case .signNearTransfer(_, let receiver, _, _, _): return ["near:" + receiver]
         case .signNearIntentDeposit(_, let depositAddress, _, _): return ["near:" + depositAddress]
+        case .signBitcoin(_, let to, _, _, _): return ["btc:" + to]
         default: return nil
         }
     }
@@ -151,6 +152,7 @@ enum Signer {
             r.solanaAddress = defaults.string(forKey: "solana")
             r.evmAddress = defaults.string(forKey: "evm")
             r.nearAddress = defaults.string(forKey: "near")
+            r.bitcoinAddress = defaults.string(forKey: "bitcoin")
             r.agentAddress = AgentStore.load().flatMap { try? EVMAccount.address(privateKey: $0) }
             r.agentActive = defaults.bool(forKey: agentActiveKey) && r.agentAddress != nil
             r.sessionLength = SeedStore.sessionLength
@@ -412,6 +414,20 @@ enum Signer {
             }
             return r
 
+        case .bitcoinAddress:
+            var r = SignerReply(ok: true)
+            if let known = defaults.string(forKey: "bitcoin") {
+                r.bitcoinAddress = known
+            } else {
+                // A phrase wallet added before Bitcoin: derive once (one unlock), then keep it with the wallet.
+                let bitcoin = try withKey("bitcoin", reason: "show your Bitcoin address, derived from your phrase") { try BitcoinAccount.address(privateKey: $0) }
+                defaults.set(bitcoin, forKey: "bitcoin")
+                var list = Wallets.all
+                if let i = list.firstIndex(where: { $0.id == Wallets.activeID }) { list[i].bitcoin = bitcoin; Wallets.save(list) }
+                r.bitcoinAddress = bitcoin
+            }
+            return r
+
         case .ledgerAgent(let owner, let create):
             let id = try ledgerAgentID(owner)
             var key = AgentStore.load(id: id)
@@ -544,6 +560,35 @@ enum Signer {
                 return try NearTransaction.sign(receiver: receiver, nonce: nonce, blockHash: blockHash, actions: [.transfer(deposit: yocto)], privateKey: nearSecret).signed
             }
             r.checks = ["\(NearTransaction.near(yocto)) NEAR → \(receiver)"]
+            return r
+
+        case .signBitcoin(let coins, let to, let amount, let feeRate, let recipients):
+            guard AddressCheck.problem(to, network: .bitcoin) == nil, let pays = BitcoinAccount.script(paying: to) else {
+                throw WalletError("Not a Bitcoin address: \(to).")
+            }
+            guard recipients.contains(to) else { throw WalletError("\(to) isn't a saved address: bitcoin goes only to one.") }
+            let own = try address("bitcoin")
+            guard let ownScript = BitcoinAccount.script(paying: own) else { throw WalletError("This wallet's Bitcoin address isn't one.") }
+            guard pays != ownScript else { throw WalletError("That is this wallet's own Bitcoin address.") }
+            // Each coin read from the transaction that made it: its id worked out here, its value and script from its bytes.
+            let spent = try BitcoinSpend.read(coins.map { ($0.transaction, $0.index) }, paying: ownScript)
+            let plan = try BitcoinSpend.plan(coins: spent, to: pays, amount: amount, change: ownScript, feeRate: feeRate)
+            // Never more to the network than to the recipient: a fee that big is a mistake, whatever the prompt says.
+            guard plan.fee < plan.sent else {
+                throw WalletError("The network fee of \(BitcoinAccount.btc(plan.fee)) BTC would be more than the \(BitcoinAccount.btc(plan.sent)) BTC sent: nothing was signed.")
+            }
+            let doing = "send \(BitcoinAccount.btc(plan.sent)) BTC to \(to), network fee \(BitcoinAccount.btc(plan.fee)) BTC (\(feeRate) sat/vB)"
+                + (plan.change > 0 ? ", \(BitcoinAccount.btc(plan.change)) BTC back to this wallet" : "")
+            try approve([to], doing: doing)
+            var r = SignerReply(ok: true)
+            r.signedRaw = try withKey("bitcoin", reason: doing) { key in
+                guard try BitcoinAccount.address(privateKey: key) == own else { throw WalletError("The Bitcoin key doesn't match this wallet's Bitcoin address.") }
+                var tx = plan.transaction
+                try tx.signP2WPKH(privateKey: key, values: plan.values)
+                return tx.serialized()
+            }
+            r.checks = ["\(BitcoinAccount.btc(plan.sent)) BTC → \(to), fee \(plan.fee) sat (\(feeRate) sat/vB)"
+                        + (plan.change > 0 ? ", \(BitcoinAccount.btc(plan.change)) BTC back" : "")]
             return r
 
         case .signAgentMessage(let payload):
@@ -986,14 +1031,15 @@ enum Signer {
                        solana: try SolanaAccount.address(privateKey: Derivation.ed25519(seed: seed, path: WalletPath.solana(0))),
                        evm: try EVMAccount.address(privateKey: Derivation.secp256k1(seed: seed, path: WalletPath.evm(0))),
                        near: try NearAccount.implicit(privateKey: Derivation.ed25519(seed: seed, path: WalletPath.near(0))),
-                       requirePresence: requirePresence, test: test, automation: automation)
+                       requirePresence: requirePresence, test: test, automation: automation,
+                       bitcoin: try BitcoinAccount.address(privateKey: Derivation.secp256k1(seed: seed, path: WalletPath.bitcoin(0))))
     }
 
     /// Adds a wallet (or re-seals the same one: same kind and addresses keep its id, trading key and approved
     /// addresses) and signs with it from now on — except the automation wallet, which signs only a task's moves.
     /// `test`: sealed without Touch ID (a test or the automation wallet).
     static func add(secret: Data, kind: String, solana: String?, evm: String?, near: String?, requirePresence: Bool,
-                    test: Bool = false, automation: Bool = false) throws -> SignerReply {
+                    test: Bool = false, automation: Bool = false, bitcoin: String? = nil) throws -> SignerReply {
         var list = Wallets.all
         let same = list.first { $0.kind == kind && $0.solana == solana && $0.evm?.lowercased() == evm?.lowercased() }
         let id = same?.id ?? (list.isEmpty ? SignerWallet.firstID : String(UUID().uuidString.prefix(8)).lowercased())
@@ -1001,7 +1047,8 @@ enum Signer {
         if solana != publicTestSolana { OwnStore.add([solana, evm].compactMap { $0 }) }
         let tests = list.filter(\.isTest).count
         let wallet = SignerWallet(id: id, label: same?.label ?? (automation ? "Automation" : test ? (tests == 0 ? "Test" : "Test \(tests + 1)") : list.isEmpty ? "Main" : "Wallet \(list.count + 1)"),
-                                  kind: kind, solana: solana, evm: evm, near: near, test: test && !automation ? true : nil, automation: automation ? true : nil)
+                                  kind: kind, solana: solana, evm: evm, near: near, test: test && !automation ? true : nil, automation: automation ? true : nil,
+                                  bitcoin: bitcoin)
         if let i = list.firstIndex(where: { $0.id == id }) { list[i] = wallet } else { list.append(wallet) }
         Wallets.save(list)
         if automation {
@@ -1017,6 +1064,7 @@ enum Signer {
         r.solanaAddress = solana
         r.evmAddress = evm
         r.nearAddress = near
+        r.bitcoinAddress = bitcoin
         r.wallets = list
         r.activeWallet = id
         return r
@@ -1105,7 +1153,8 @@ enum Signer {
 
     /// A wallet's addresses for a Touch ID prompt: its name is the app's to set, its addresses are not.
     static func addresses(_ w: SignerWallet) -> String {
-        [w.solana.map { "Solana \($0)" }, w.evm.map { "EVM \($0)" }, w.near.map { "NEAR \($0)" }].compactMap { $0 }.joined(separator: "\n")
+        [w.solana.map { "Solana \($0)" }, w.evm.map { "EVM \($0)" }, w.near.map { "NEAR \($0)" }, w.bitcoin.map { "Bitcoin \($0)" }]
+            .compactMap { $0 }.joined(separator: "\n")
     }
 
     /// The active wallet's key for one chain («solana», «evm», «near»), after Touch ID or within its session: derived
@@ -1121,10 +1170,13 @@ enum Signer {
             return try body(secret)
         }
         try vouch(seed: secret, of: wallet)
+        // Each chain by name: an unknown one is refused, never taken for NEAR's.
         var key = switch chain {
         case "solana": try Derivation.ed25519(seed: secret, path: WalletPath.solana(0))
         case "evm": try Derivation.secp256k1(seed: secret, path: WalletPath.evm(0))
-        default: try Derivation.ed25519(seed: secret, path: WalletPath.near(0))
+        case "near": try Derivation.ed25519(seed: secret, path: WalletPath.near(0))
+        case "bitcoin": try Derivation.secp256k1(seed: secret, path: WalletPath.bitcoin(0))
+        default: throw WalletError("ihatecrypto has no \(chain) key.")
         }
         defer { SeedStore.wipe(&key) }
         return try body(key)
@@ -1146,17 +1198,24 @@ enum Signer {
     /// NEAR account or a Solana address in a bridge quote, Receive), so one changed in the settings is caught at the first
     /// signature of any kind. Its seed derives them all: the mirrors and the wallet list must name those.
     private static func vouch(seed: Data, of wallet: SignerWallet) throws {
-        for chain in ["solana", "evm", "near"] {
-            var key = try chain == "evm" ? Derivation.secp256k1(seed: seed, path: WalletPath.evm(0))
-                : Derivation.ed25519(seed: seed, path: chain == "solana" ? WalletPath.solana(0) : WalletPath.near(0))
+        for chain in ["solana", "evm", "near", "bitcoin"] {
+            var key = switch chain {
+            case "evm": try Derivation.secp256k1(seed: seed, path: WalletPath.evm(0))
+            case "bitcoin": try Derivation.secp256k1(seed: seed, path: WalletPath.bitcoin(0))
+            default: try Derivation.ed25519(seed: seed, path: chain == "solana" ? WalletPath.solana(0) : WalletPath.near(0))
+            }
             defer { SeedStore.wipe(&key) }
-            let own = try chain == "solana" ? SolanaAccount.address(privateKey: key)
-                : chain == "evm" ? EVMAccount.address(privateKey: key) : NearAccount.implicit(privateKey: key)
-            let saved = [try? address(chain), chain == "solana" ? wallet.solana : chain == "evm" ? wallet.evm : wallet.near].compactMap { $0 }
+            let own = switch chain {
+            case "solana": try SolanaAccount.address(privateKey: key)
+            case "evm": try EVMAccount.address(privateKey: key)
+            case "bitcoin": try BitcoinAccount.address(privateKey: key)
+            default: try NearAccount.implicit(privateKey: key)
+            }
+            let saved = [try? address(chain), wallet.address(chain)].compactMap { $0 }
             if saved.contains(where: { RecipientStore.key($0) != RecipientStore.key(own) }) {
                 throw WalletError("This wallet's saved \(chain) address isn't the one its key signs for: nothing was signed.")
             }
-            if chain != "near", wallet.solana != publicTestSolana { OwnStore.add([own]) }
+            if chain == "solana" || chain == "evm", wallet.solana != publicTestSolana { OwnStore.add([own]) }
         }
     }
 
@@ -1234,8 +1293,8 @@ enum Signer {
     /// wallet, the Mac's other wallets and every address money went to from this wallet — the signer's own lists, not the app's.
     static func knownAddresses() -> [(name: String, address: String)] {
         AddressBookStore.all().map { ("«\($0.name)»", $0.address) }
-            + [try? address("solana"), try? address("evm")].compactMap { $0 }.map { ("this wallet", $0) }
-            + Wallets.all.flatMap { w in [w.solana, w.evm].compactMap { $0 }.map { ("one of your wallets", $0) } }
+            + [try? address("solana"), try? address("evm"), try? address("bitcoin")].compactMap { $0 }.map { ("this wallet", $0) }
+            + Wallets.all.flatMap { w in [w.solana, w.evm, w.bitcoin].compactMap { $0 }.map { ("one of your wallets", $0) } }
             + OwnStore.all().map { ("one of your wallets", $0) }
             + RecipientStore.all().map { ("an address you sent money to", $0) }
     }
@@ -1260,7 +1319,7 @@ enum Signer {
     /// wallet's while it signs a task's move.
     static func address(_ chain: String) throws -> String {
         if let w = Wallets.signing {
-            if let a = chain == "solana" ? w.solana : chain == "evm" ? w.evm : w.near { return a }
+            if let a = w.address(chain) { return a }
             throw WalletError(w.missing(chain) ?? "No \(chain) address.")
         }
         if let a = defaults.string(forKey: chain) { return a }

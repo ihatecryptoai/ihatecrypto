@@ -1159,6 +1159,14 @@ extension Workspace {
         return (entry, asset.symbol, address)
     }
 
+    /// A send of BTC to a saved Bitcoin address that goes from the wallet's own bitcoin: the Bitcoin switch on, an own
+    /// address, and enough confirmed there (all of it: any). nil: it goes as USDC through 1Click (acrossRecipient), as before.
+    func ownBitcoinRecipient(_ name: String, token: String, amount: Decimal?, network: String?) -> SavedAddress? {
+        guard token.uppercased() == "BTC", network == nil || network == "bitcoin", Modules.current.isOn(ModuleNetwork.bitcoin),
+              bitcoinAddress != nil, let entry = savedEntry(name, network: "bitcoin"), entry.network == .bitcoin else { return nil }
+        return bitcoinSpendable > 0 && (amount ?? 0) < bitcoinSpendable ? entry : nil
+    }
+
     /// A private send's saved address, what NEAR Intents pays there (OneClick.Asset.payout) and the network it pays on:
     /// the one named, else the entry's own. Throws why it can't, before any card is drawn.
     func privateRecipient(_ name: String, token: String, network: String?) throws -> (entry: SavedAddress, symbol: String, address: String, network: String) {

@@ -10,6 +10,8 @@ public enum WalletPath {
     public static func solana(_ account: Int = 0) -> String { "m/44'/501'/\(account)'/0'" }
     /// MyNearWallet, Ledger, near-seed-phrase: m/44'/397'/i'
     public static func near(_ account: Int = 0) -> String { "m/44'/397'/\(account)'" }
+    /// BIP-84, native segwit (bc1q…): Sparrow, Electrum, BlueWallet, Ledger — m/84'/0'/i'/0/0
+    public static func bitcoin(_ account: Int = 0) -> String { "m/84'/0'/\(account)'/0/0" }
 }
 
 public enum EVMAccount {

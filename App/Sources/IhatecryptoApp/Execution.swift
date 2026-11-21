@@ -161,6 +161,12 @@ nonisolated struct XPCTradeSigner: TradeSigner {
         return raw
     }
 
+    func signBitcoin(coins: [BitcoinCoin], to: String, amount: UInt64?, feeRate: UInt64, recipients: [String]) async throws -> Data {
+        let reply = try await Self.signing { try await send(.signBitcoin(coins: coins, to: to, amount: amount, feeRate: feeRate, recipients: recipients)) }
+        guard reply.ok, let raw = reply.signedRaw else { throw GuardStop(Self.reason(reply)) }
+        return raw
+    }
+
     /// An x402 payment's EIP-3009 authorization, built and checked by the signer: the 65-byte signature.
     func signX402(chainId: UInt64, token: String, to: String, value: UInt64, validBefore: UInt64, nonce: Data, service: String) async throws -> Data {
         let reply = try await Self.signing { try await send(.signX402(chainId: chainId, token: token, to: to, value: value, validBefore: validBefore, nonce: nonce, service: service)) }
@@ -439,6 +445,19 @@ extension Workspace {
                 }
                 reply(try await e.sellNear(amount: amount, account: account, to: net), note: "NEAR Intents · 1Click")
                 await loadNearCost()
+            case .buyBitcoin(let usdc):
+                reply(try await e.buyBitcoin(usdc: usdc ?? 0, address: try await ownBitcoinAddress()), note: "NEAR Intents · Bitcoin")
+            case .sellBitcoin(let amount):
+                reply(try await e.sellBitcoin(amount: amount, address: try await ownBitcoinAddress()), note: "NEAR Intents · Bitcoin")
+                await loadBitcoin()
+            case .receiveBitcoin: break   // no card: the address goes on the canvas (prepareReceiveBitcoin)
+            case .sendBitcoin(let name, let amount):
+                // What the card drew is what's spent: short of bitcoin now, the move stops — it never turns into USDC.
+                guard let entry = savedEntry(name, network: "bitcoin"), entry.network == .bitcoin else { throw ExecutionError("There’s no Bitcoin address “\(name)” in Addresses.") }
+                try requireConfirmed(entry)
+                reply(try await e.sendBitcoin(amount, to: entry.address, from: try await ownBitcoinAddress(), label: entry.name), note: "Bitcoin")
+                markSent(entry)
+                await loadBitcoin()
             case .sendNear(let name, let amount):
                 guard let entry = savedAddress(name, on: .near) else { throw ExecutionError("There’s no NEAR address “\(name)” in Addresses.") }
                 try requireConfirmed(entry)

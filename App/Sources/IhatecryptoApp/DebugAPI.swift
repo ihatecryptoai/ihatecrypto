@@ -482,7 +482,7 @@ final class DebugAPI {
                                                              "cards": ($0.options ?? []).map(\.title)] as [String: Any] },
             "balances": [
                 "total": num(ws.equity), "solanaUSDC": num(ws.solana?.usdc), "sol": num(ws.solana?.sol),
-                "hyperliquid": num(ws.hlTotal), "near": num(ws.near), "kamino": num(ws.kamino), "kaminoBackpack": num(ws.kaminoLoan.map { $0.depositUSD - $0.debtUSD }), "solanaSPCX": num(ws.heldOnSolana("SPCX")),
+                "hyperliquid": num(ws.hlTotal), "near": num(ws.near), "bitcoin": num(ws.bitcoin), "bitcoinSpendable": num(ws.bitcoinSpendable), "kamino": num(ws.kamino), "kaminoBackpack": num(ws.kaminoLoan.map { $0.depositUSD - $0.debtUSD }), "solanaSPCX": num(ws.heldOnSolana("SPCX")),
                 "kaminoSOL": num(ws.kaminoMainLoan?.collateral.first { $0.symbol == "SOL" }?.tokens), "kaminoMainDebt": num(ws.kaminoMainLoan?.debtUSD), "jupiterLend": num(ws.lent("USDC")),
                 "baseAave": num(ws.base?.aave), "baseMorpho": num(ws.base?.morpho), "baseUSDC": num(ws.base?.usdc),
                 "robinhoodUSDG": num(ws.robinhood?.usdg), "arbitrumUSDC": num(ws.arbitrumUSDC),
@@ -491,7 +491,7 @@ final class DebugAPI {
             ] as [String: Any],
             "positions": ws.positions.map { "\($0.size > 0 ? "long" : "short") \($0.coin) pnl \($0.unrealizedPnl)" },
             "topUpPage": TopUpPage.shared.url?.absoluteString ?? NSNull(),
-            "wallet": ["solana": ws.solanaAddress, "evm": ws.hlAddress, "near": ws.nearAddress ?? NSNull(), "test": ws.activeWallet?.isTest == true] as [String: Any],
+            "wallet": ["solana": ws.solanaAddress, "evm": ws.hlAddress, "near": ws.nearAddress ?? NSNull(), "bitcoin": ws.bitcoinAddress ?? NSNull(), "test": ws.activeWallet?.isTest == true] as [String: Any],
             "favoriteTokens": ws.favoriteTokens.map { "\($0.symbol) \($0.chain) \($0.address)" },
             // For `screencapture -l <id>` from a terminal allowed to record the screen: the glass chrome doesn't
             // render through cacheDisplay (/screenshot comes out blank since the redesign).

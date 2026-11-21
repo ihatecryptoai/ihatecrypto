@@ -52,6 +52,9 @@ extension Workspace {
         case .hlSpotSell(let symbol, let amount): hlSpotRoute(symbol, usdc: nil, sell: amount)
         case .sellNear(let asked, let to): sellNearRoute(asked, to: to)
         case .buyNear(let usdc?): buyNearRoute(usdc)
+        case .buyBitcoin(let usdc?): buyBitcoinRoute(usdc)
+        case .sellBitcoin(let asked): sellBitcoinRoute(asked)
+        case .sendBitcoin(let name, let amount): savedEntry(name, network: "bitcoin").map { bitcoinOutRoute(to: $0, amount: amount) }
         case .sendNear(let name, let asked): nearOutRoute(to: name, amount: asked, close: false)
         case .closeNear(let name): nearOutRoute(to: name, amount: nil, close: true)
         case .sendSol(let name, let amount): solOutRoute(to: name, amount: amount)
