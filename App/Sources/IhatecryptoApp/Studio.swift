@@ -1092,14 +1092,15 @@ struct ChatComposer: View {
     /// Variant A «Receipt» (owner, 2026-11-05), for every move: what it is, how much goes where, then what you pay and
     /// from where, what the blockchain keeps and what arrives — and what runs after it.
     private func receiptRow(_ r: Receipt, state: Workspace.QuoteState, choice: PrivacyChoice?, buttons: some View) -> some View {
-        func cell(_ c: (label: String, value: String, note: String)) -> some View {
+        /// `whole`: the amount and its line each on one line (side by side; when that doesn't fit, rows take over).
+        func cell(_ c: (label: String, value: String, note: String), whole: Bool) -> some View {
             VStack(alignment: .leading, spacing: 2) {
                 // A second line, never «…» and never under 11 pt: a third of the chat is narrow for «BLOCKCHAIN FEES».
                 // As many lines as it takes: two cut «Solana 0.114826 → 0.057413» to «0.…» in a narrow cell (design review).
                 Text(c.label).font(.ui(9.5, .semibold)).kerning(0.6).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                Text(c.value).font(.ui(13, .semibold)).monospacedDigit().fixedSize(horizontal: false, vertical: true)
+                Text(c.value).font(.ui(13, .semibold)).monospacedDigit().fixedSize(horizontal: whole, vertical: true)
                 if !c.note.isEmpty {
-                    Text(c.note).font(.ui(10.5)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text(c.note).font(.ui(10.5)).foregroundStyle(.secondary).fixedSize(horizontal: whole, vertical: true)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -1132,7 +1133,12 @@ struct ChatComposer: View {
                     Text(line).font(.ui(11)).foregroundStyle(.secondary).monospacedDigit().lineLimit(2).fixedSize(horizontal: false, vertical: true)
                 }
                 if !r.cells.isEmpty {
-                    HStack(alignment: .top, spacing: 6) { ForEach(r.cells.indices, id: \.self) { cell(r.cells[$0]) } }
+                    // Side by side when each amount and its line fit whole; else one full-width row each: in narrow columns
+                    // «0.051655 SOL» broke in the middle of the number (design review).
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .top, spacing: 6) { ForEach(r.cells.indices, id: \.self) { cell(r.cells[$0], whole: true) } }
+                        VStack(alignment: .leading, spacing: 6) { ForEach(r.cells.indices, id: \.self) { cell(r.cells[$0], whole: false) } }
+                    }
                 }
             }
             // A chain's next steps on their own full-width lines above the buttons: beside them a step took the row's width
@@ -1196,8 +1202,9 @@ struct ChatComposer: View {
             }
             .buttonStyle(.hoverIcon)
             .help("Speak instead of typing")
-            if ws.modelRunning || ws.executing {
-                // Stop while the model answers; a signed move can't be called back, so then it waits, saying why.
+            // Stop while the model answers the message; a follow-up after a finished reply keeps the send button (a new
+            // message takes over: sendOver). A signed move can't be called back, so then it waits, saying why.
+            if ws.modelRunning && ws.followUp == nil || ws.executing {
                 Button { ws.stopModel() } label: {
                     Image(systemName: "stop.fill").font(.system(size: 11, weight: .bold))
                         .foregroundStyle(ws.executing ? AnyShapeStyle(.tertiary) : AnyShapeStyle(Brand.onAccent))
@@ -1218,8 +1225,8 @@ struct ChatComposer: View {
                         .background(Circle().fill(ws.draft.isEmpty ? Color.primary.opacity(0.08) : Brand.accent))
                 }
                 .buttonStyle(.plain)
-                .pointerStyle(ws.draft.isEmpty || ws.busy ? nil : .link)
-                .disabled(ws.draft.isEmpty || ws.busy)
+                .pointerStyle(ws.draft.isEmpty || ws.busy && ws.followUp == nil ? nil : .link)
+                .disabled(ws.draft.isEmpty || ws.busy && ws.followUp == nil)
                 .keyboardShortcut(.return, modifiers: .command)
             }
         }
@@ -1237,9 +1244,9 @@ struct ChatComposer: View {
         if let row = picked { choose(row); return }
         // The model and the parsers read «SOL»: the «$» only made the chip. The chat shows it as typed, chips and all.
         let typed = ws.draft.trimmingCharacters(in: .whitespacesAndNewlines), text = TokenMentions.plain(typed)
-        guard !text.isEmpty, !ws.busy else { return }
+        guard !text.isEmpty, !ws.busy || ws.followUp != nil else { return }
         ws.draft = ""
-        Task { await ws.send(text, shown: typed == text ? nil : typed) }
+        Task { await ws.sendOver(text, shown: typed == text ? nil : typed) }
     }
 
     private func choose(_ row: ComposerSuggestion) {

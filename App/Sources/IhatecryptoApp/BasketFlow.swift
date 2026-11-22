@@ -69,8 +69,8 @@ extension Workspace {
                           "Доли уже \(b.sharesText) с точностью до доллара: \(b.now(held)). Двигать нечего."), note: note)
                 return true
             }
-            reply(say("Now \(b.now(held)). Back to \(b.sharesText): sales first, their USDC pays the buys.",
-                      "Сейчас \(b.now(held)). Возвращаю к \(b.sharesText): сначала продажи, их USDC оплачивает покупки."), note: note ?? "basket")
+            reply(say("Now \(b.now(held)). Back to \(b.sharesText): sales first, their USDC pays the buys, 1% less for the swaps' costs.",
+                      "Сейчас \(b.now(held)). Возвращаю к \(b.sharesText): сначала продажи, их USDC оплачивает покупки, на 1% меньше — запас на комиссии."), note: note ?? "basket")
             await runSteps(steps)
             if pendingAction != nil || pendingAllocation != nil { lastBasket = b }
             return true

@@ -563,6 +563,8 @@ final class Workspace {
     var modelRunning = false
     /// Stop was pressed while the model read this message: nothing it would lead to runs.
     var stopRequested = false
+    /// The stop came from a message taking over a follow-up (sendOver): no «Stopped» line for it.
+    @ObservationIgnored var quietStop = false
     /// Cancels the model call running now; nil when none runs.
     @ObservationIgnored var cancelModel: (() -> Void)?
     /// The recurring buys, per wallet. Sealed like the tasks (TaskSeal): a due one asks to sign on the wallet that's on.

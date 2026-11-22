@@ -248,7 +248,9 @@ extension Workspace {
         // Stop: the model was cut off; nothing it would have led to runs.
         if stopRequested {
             draftReply = nil
-            reply(say("Stopped — nothing ran. Write what you'd like instead.", "Остановил — ничего не запускал. Напиши, что сделать вместо этого."), note: model)
+            if quietStop { quietStop = false } else {
+                reply(say("Stopped — nothing ran. Write what you'd like instead.", "Остановил — ничего не запускал. Напиши, что сделать вместо этого."), note: model)
+            }
             return
         }
         if let reading, !reading.lookups.isEmpty {

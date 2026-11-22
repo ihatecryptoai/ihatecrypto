@@ -825,9 +825,14 @@ extension Workspace {
 
     /// A Solana buy's coin now → after, by the quote the card shows; none until it's quoted.
     func boughtMove(_ c: WalletCommand, _ a: SpotAsset) -> [MoneyMove] {
-        guard let shown = jupiterShown, shown.command == c, a.resolved else { return [] }
-        let was = holdings.first { $0.chain == "solana" && $0.contract == a.mint }?.amount ?? 0
-        return [MoneyMove(place: "Solana", symbol: a.symbol, was: was, after: was + Decimal(shown.out) / pow(10, a.decimals), approx: true)]
+        let was = a.symbol == "SOL" ? solana?.sol ?? 0 : holdings.first { $0.chain == "solana" && $0.contract == a.mint }?.amount ?? 0
+        if let shown = jupiterShown, shown.command == c, a.resolved {
+            return [MoneyMove(place: "Solana", symbol: a.symbol, was: was, after: was + Decimal(shown.out) / pow(10, a.decimals), approx: true)]
+        }
+        // A later step of a chain has no quote of its own yet: at the market's price, «≈» (a basket's second coin drew no
+        // box, and 0.2 + 0.2 of 0.4 read as paying twice: design review).
+        guard case .buy(_, let usdc?) = c, let price = coinPrice(a.symbol), price > 0 else { return [] }
+        return [MoneyMove(place: "Solana", symbol: a.symbol, was: was, after: was + usdc / price, approx: true)]
     }
 
     /// Aave's or Morpho's deposit on a network other than Base, as the portfolio last read it.

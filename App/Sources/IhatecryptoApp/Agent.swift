@@ -121,6 +121,19 @@ extension Workspace {
         cancel()
     }
 
+    /// A message typed while the model only goes on after a reply already given (a follow-up: the next step, the reasons
+    /// for a refusal): it takes over, quietly. The chat keeps its send button then, not Stop: the answer is there, and
+    /// «Working on it» with Stop under a finished reply read as stuck (every design review).
+    func sendOver(_ text: String, shown: String? = nil) async {
+        if followUp != nil, busy {
+            quietStop = true
+            stopModel()
+            for _ in 0..<50 where busy { try? await Task.sleep(for: .milliseconds(100)) }
+            quietStop = false
+        }
+        await send(text, shown: shown)
+    }
+
     /// Steps of one request the model may take before it has to answer the user.
     static let agentRounds = 5
 
