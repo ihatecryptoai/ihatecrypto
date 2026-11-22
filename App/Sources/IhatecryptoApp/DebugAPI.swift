@@ -194,10 +194,11 @@ final class DebugAPI {
             let text = body?["text"] as? String ?? String(decoding: r.body, as: UTF8.self)
             let model = body?["model"] as? Bool ?? true
             guard !text.isEmpty else { return (400, "text/plain", Data("no text\n".utf8)) }
-            guard !ws.busy else { return (409, "text/plain", Data("busy\n".utf8)) }
+            // As the chat field: a message while the model only goes on after its reply takes over (Workspace.sendOver).
+            guard !ws.busy || ws.followUp != nil else { return (409, "text/plain", Data("busy\n".utf8)) }
             let before = ws.messages.count
             let knownCanvases = Set(ws.canvases.map(\.id)), knownFolders = Set(ws.folders), knownTasks = Set(ws.tasks.map(\.id))
-            await SignerClient.$untrusted.withValue(true) { await Self.$withoutModel.withValue(!model) { await ws.send(text) } }
+            await SignerClient.$untrusted.withValue(true) { await Self.$withoutModel.withValue(!model) { await ws.sendOver(text) } }
             testTasks.formUnion(ws.tasks.map(\.id).filter { !knownTasks.contains($0) })
             if freshCanvas, let id = ws.canvasID { testCanvases.insert(id); freshCanvas = false }
             // A note canvas or a folder the message made goes too, so a scenario leaves nothing in the sidebar.

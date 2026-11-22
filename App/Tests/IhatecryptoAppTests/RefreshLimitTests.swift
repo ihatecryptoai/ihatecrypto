@@ -38,4 +38,21 @@ import Testing
         let next = reads.begin("hyperliquid")
         #expect(reads.accept("hyperliquid", next))
     }
+
+    /// Every network refresh() reads, on its own: a read that began before the move and lands after the read that began
+    /// after it is dropped (the repaid loan that came back, 2026-10-28), and the networks don't block each other.
+    @Test func everyNetworkKeepsItsOwnOrder() {
+        let reads = NetworkReads()
+        let networks = ["markets", "solana", "hyperliquid", "base", "robinhood", "tokens", "automation", "bitcoin"]
+        for net in networks {
+            let beforeMove = reads.begin(net), afterMove = reads.begin(net)
+            #expect(reads.accept(net, afterMove), "\(net)")
+            #expect(!reads.accept(net, beforeMove), "\(net): an older read landed over a newer one")
+        }
+        // A read that may land but doesn't apply (another wallet since) leaves the order where it was.
+        let a = reads.begin("solana"), b = reads.begin("solana")
+        #expect(reads.may("solana", a))   // not landed: b hasn't landed yet
+        #expect(reads.accept("solana", b))
+        #expect(!reads.may("solana", a))
+    }
 }

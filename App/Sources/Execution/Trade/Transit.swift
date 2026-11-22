@@ -8,6 +8,16 @@ extension Executor {
     /// When each deposit was last told to 1Click again (resolveTransit).
     static let retold = Mutex<[String: Date]>([:])
 
+    /// The transaction to tell 1Click again for a deposit it still waits for: a bitcoin sale's (its entry names the
+    /// transaction, «…, tx <id>»), five minutes after it was signed and after it was last told; nil for anything else.
+    static func retell(_ entry: Journal.Entry, status: String, now: Date, last: Date?) -> String? {
+        guard entry.chain == "1click", status == "PENDING_DEPOSIT", !entry.note.hasPrefix("Receive:"), now.timeIntervalSince(entry.at) > 300,
+              now.timeIntervalSince(last ?? .distantPast) > 300,
+              let tx = entry.note.components(separatedBy: ", tx ").dropFirst().first.map({ String($0.prefix { !$0.isWhitespace }) }), !tx.isEmpty
+        else { return nil }
+        return tx
+    }
+
     /// The bridge orders still on their way (Journal.inTransit), each older than two minutes asked of its bridge first:
     /// one that settled, refunded or failed meanwhile — the app closed before it heard — gets its end written to the
     /// journal and drops off. What's left is really in transit, the newest first.
@@ -28,9 +38,7 @@ extension Executor {
                 if s.isFinal { end = (s.status == "SUCCESS" ? .settled : .failed, s.status) }
                 // A bitcoin sale told to 1Click before its block can sit «waiting for the deposit» after it confirmed
                 // (2026-11-21 and -22): told again, every five minutes at most, until 1Click sees it.
-                else if s.status == "PENDING_DEPOSIT", !entry.note.hasPrefix("Receive:"), now.timeIntervalSince(entry.at) > 300,
-                        let tx = entry.note.components(separatedBy: ", tx ").dropFirst().first.map({ String($0.prefix { !$0.isWhitespace }) }), !tx.isEmpty,
-                        Self.retold.withLock({ now.timeIntervalSince($0[entry.id] ?? .distantPast) > 300 }) {
+                else if let tx = Self.retell(entry, status: s.status, now: now, last: Self.retold.withLock { $0[entry.id] }) {
                     Self.retold.withLock { $0[entry.id] = now }
                     try? await OneClick.submitDeposit(txHash: tx, depositAddress: entry.id)
                 }

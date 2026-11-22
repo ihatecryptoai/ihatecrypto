@@ -1,3 +1,4 @@
+import ExecutionCore
 import Foundation
 @testable import TradeExecution
 import Testing
@@ -31,6 +32,29 @@ import Testing
         let d = w("d", rate: 4, pays: [payee, first])
         #expect(Executor.bumpable([a, b, c, d], first: first).map(\.id) == ["b", "d"])
         #expect(Executor.bumpRate(b, market: nil) == 4 && Executor.bumpRate(b, market: 20) == 20 && Executor.bumpRate(d, market: 2) == 5)
+    }
+}
+
+/// A bitcoin sale 1Click still waits for after its block is told again (it missed one told before the block, twice).
+@Suite struct OneClickRetellTests {
+    let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+    let tx = String(repeating: "ab", count: 32)
+
+    func sale(at: Date) -> Journal.Entry { .init(at: at, chain: "1click", id: "bc1qdeposit", kind: .signed, note: "0.000085 BTC → USDC, tx \(tx)") }
+
+    @Test func aWaitingSaleIsToldAgainEveryFiveMinutes() {
+        let entry = sale(at: t0)
+        // Too soon after it was signed, or after it was last told: not yet.
+        #expect(Executor.retell(entry, status: "PENDING_DEPOSIT", now: t0.addingTimeInterval(120), last: nil) == nil)
+        #expect(Executor.retell(entry, status: "PENDING_DEPOSIT", now: t0.addingTimeInterval(400), last: nil) == tx)
+        #expect(Executor.retell(entry, status: "PENDING_DEPOSIT", now: t0.addingTimeInterval(500), last: t0.addingTimeInterval(400)) == nil)
+        #expect(Executor.retell(entry, status: "PENDING_DEPOSIT", now: t0.addingTimeInterval(800), last: t0.addingTimeInterval(400)) == tx)
+        // Seen by 1Click, a receiving address, or an entry with no transaction: never.
+        #expect(Executor.retell(entry, status: "PROCESSING", now: t0.addingTimeInterval(800), last: nil) == nil)
+        #expect(Executor.retell(.init(at: t0, chain: "1click", id: "x", kind: .signed, note: "Receive: Sui USDC→Solana USDC 30"),
+                                status: "PENDING_DEPOSIT", now: t0.addingTimeInterval(800), last: nil) == nil)
+        #expect(Executor.retell(.init(at: t0, chain: "1click", id: "x", kind: .signed, note: "12 USDC → BTC"),
+                                status: "PENDING_DEPOSIT", now: t0.addingTimeInterval(800), last: nil) == nil)
     }
 }
 

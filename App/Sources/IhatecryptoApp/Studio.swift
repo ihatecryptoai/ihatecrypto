@@ -1228,6 +1228,7 @@ struct ChatComposer: View {
                 .pointerStyle(ws.draft.isEmpty || ws.busy && ws.followUp == nil ? nil : .link)
                 .disabled(ws.draft.isEmpty || ws.busy && ws.followUp == nil)
                 .keyboardShortcut(.return, modifiers: .command)
+                .accessibilityLabel("Send")
             }
         }
         .padding(.vertical, 5).padding(.leading, 5).padding(.trailing, 5)
