@@ -318,6 +318,14 @@ extension Workspace {
     }
 
     /// The P/L line over the last `days` (`usd` is the P/L) plus the count now: top-ups and transfers don't move it.
+    /// What prices alone made of the portfolio since `since`: the portfolio line's change over that time (pnlSeries).
+    /// nil without two points in it.
+    func pricesChange(since: Date) -> Decimal? {
+        let points = pnlSeries(days: max(1, Date().timeIntervalSince(since) / 86_400 + 1)).filter { $0.at >= since }
+        guard points.count > 1, let first = points.first, let last = points.last else { return nil }
+        return last.usd - first.usd
+    }
+
     func pnlSeries(days: Double = 7) -> [EquityPoint] {
         let since = Date().addingTimeInterval(-days * 86_400)
         return equityHistory.filter { $0.at >= since }.compactMap { p in p.pnl.map { EquityPoint(at: p.at, usd: $0) } }

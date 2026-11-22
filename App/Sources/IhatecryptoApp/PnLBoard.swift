@@ -192,10 +192,10 @@ struct PnLBoard: View {
                 if !state.held.isEmpty { heldSection }
                 if command.coin == nil {
                     if let change = r.change, let since = r.changeSince {
-                        // Beside the portfolio's line (prices only) the two numbers differed with nothing saying why (design review).
+                        // Beside the portfolio's line (prices only) the two numbers differed with nothing saying why (design review):
+                        // the change is split into that line's part and the rest, so the two add up on the board.
                         line("Portfolio since \(Fmt.date(since))", change,
-                             detail: (r.flows == 0 ? "prices, trading, fees and yield" : "without \(signed(r.flows)) you moved in or out, fees counted")
-                                + " · the portfolio's own line counts prices only")
+                             detail: Self.portfolioSplit(change: change, prices: ws.pricesChange(since: since), flows: r.flows, signed: signed))
                     } else {
                         Text("No portfolio history for this period yet: it builds up every ten minutes while the app is open.")
                             .font(.ui(10)).foregroundStyle(.secondary)
@@ -277,6 +277,14 @@ struct PnLBoard: View {
     }
     static func traded(_ r: PnL.Report) -> Bool { r.realized != 0 || r.funding != 0 || r.unrealized != 0 || !r.byAsset.isEmpty }
     static func percent(_ pct: Decimal) -> String { (pct < 0 ? "−" : "+") + Fmt.pct(abs(pct).rounded(1, .plain)) }
+
+    /// «−$1.05 prices (the portfolio's line) + −$3.24 trading, fees and yield»: the change in two parts that add up, the
+    /// money moved in or out left out. Without the prices' part (no history yet), what the change holds, in words.
+    nonisolated static func portfolioSplit(change: Decimal, prices: Decimal?, flows: Decimal, signed: (Decimal) -> String) -> String {
+        let moved = flows == 0 ? "" : " · without \(signed(flows)) you moved in or out"
+        guard let prices else { return "prices, trading, fees and yield" + moved }
+        return "\(signed(prices)) prices (the portfolio's line) + \(signed(change - prices)) trading, fees and yield" + moved
+    }
 
     private func line(_ title: String, _ value: Decimal, detail: String) -> some View {
         HStack(alignment: .firstTextBaseline) {
