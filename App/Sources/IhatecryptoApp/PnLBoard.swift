@@ -8,6 +8,9 @@ final class PnLBoardState {
     static let shared = PnLBoardState()
     var command: PnLCommand?
     var reports: [PnL.Period: PnL.Report] = [:]
+    /// Each report's prices part (Workspace.pricesChange), taken with it: worked out at each redraw, it kept moving
+    /// with the prices under a change that stays as it was read (review).
+    var prices: [PnL.Period: Decimal] = [:]
     var period: PnL.Period = .all
     var canvas: UUID?
     /// What the wallet holds of the asset asked about, on every network.
@@ -92,7 +95,7 @@ extension Workspace {
     }
 
     /// The periods asked for; every one by default, so the board's period switch needs no new request.
-    func pnlReports(coin: String?, periods: [PnL.Period] = PnL.Period.allCases) async -> [PnL.Period: PnL.Report] {
+    func pnlReports(coin: String?, periods: [PnL.Period] = PnL.Period.allCases) async -> (reports: [PnL.Period: PnL.Report], prices: [PnL.Period: Decimal]) {
         async let fillsCall = TradeHistory.fills(user: hlAddress)
         async let fundingCall = TradeHistory.funding(user: hlAddress)
         let fills = (try? await fillsCall) ?? [], funding = (try? await fundingCall) ?? []
@@ -101,14 +104,17 @@ extension Workspace {
         let equity = (equityHistory.filter { $0.wallet == pnlWallet } + (self.equity.map { [EquityPoint(at: Date(), usd: $0)] } ?? []))
             .map { (at: $0.at, usd: $0.usd) }
         let flows = ((LocalStore.load("flows.json") as [PnL.Flow]?) ?? []).filter { $0.wallet == pnlWallet }
+        // The portfolio line at the same moment as the value now (equity points are kept 30 days).
+        let series = pnlSeries(days: 31)
         // Off the main thread: each period goes over every fill (up to 2,000) again.
-        return await Task.detached {
+        let reports = await Task.detached {
             var out: [PnL.Period: PnL.Report] = [:]
             for period in periods {
                 out[period] = PnL.report(period, coin: coin, fills: fills, funding: funding, unrealized: unrealized, equity: equity, flows: flows)
             }
             return out
         }.value
+        return (reports, reports.compactMapValues { r in r.changeSince.flatMap { Self.pricesChange(series, since: $0) } })
     }
 
     func showPnL(_ command: PnLCommand, note: String? = nil) async {
@@ -116,7 +122,7 @@ extension Workspace {
         defer { busy = false }
         async let reportsCall = pnlReports(coin: command.coin)
         async let heldCall = heldLines(command.coin)
-        let (reports, held) = await (reportsCall, heldCall)
+        let ((reports, prices), held) = await (reportsCall, heldCall)
         // Asked about an asset that's in no wallet and was never traded: say so, not a board of zeros.
         if let coin = command.coin, held.isEmpty, !reports.values.contains(where: PnLBoard.traded) {
             let name = IntentParser.pretty(coin)
@@ -129,6 +135,7 @@ extension Workspace {
             let state = PnLBoardState.shared
             state.command = command
             state.reports = reports
+            state.prices = prices
             state.period = command.period
             state.held = held
         }
@@ -151,7 +158,7 @@ extension Workspace {
 
     /// For the model's answers about money: the week and all time.
     func pnlFacts() async -> [String] {
-        let reports = await pnlReports(coin: nil, periods: [.week, .all])
+        let reports = await pnlReports(coin: nil, periods: [.week, .all]).reports
         return [PnL.Period.week, .all].compactMap { reports[$0] }.flatMap { PnL.facts($0, pretty: IntentParser.pretty) }
     }
 }
@@ -195,7 +202,7 @@ struct PnLBoard: View {
                         // Beside the portfolio's line (prices only) the two numbers differed with nothing saying why (design review):
                         // the change is split into that line's part and the rest, so the two add up on the board.
                         line("Portfolio since \(Fmt.date(since))", change,
-                             detail: Self.portfolioSplit(change: change, prices: ws.pricesChange(since: since), flows: r.flows, signed: signed))
+                             detail: Self.portfolioSplit(change: change, prices: state.prices[state.period], flows: r.flows, signed: signed))
                     } else {
                         Text("No portfolio history for this period yet: it builds up every ten minutes while the app is open.")
                             .font(.ui(10)).foregroundStyle(.secondary)
@@ -283,7 +290,9 @@ struct PnLBoard: View {
     nonisolated static func portfolioSplit(change: Decimal, prices: Decimal?, flows: Decimal, signed: (Decimal) -> String) -> String {
         let moved = flows == 0 ? "" : " · without \(signed(flows)) you moved in or out"
         guard let prices else { return "prices, trading, fees and yield" + moved }
-        return "\(signed(prices)) prices (the portfolio's line) + \(signed(change - prices)) trading, fees and yield" + moved
+        // In whole cents, the way the headline shows the change: the two parts add up to it as read.
+        let p = prices.rounded(2, .bankers), rest = change.rounded(2, .bankers) - p
+        return "\(signed(p)) prices (the portfolio's line) + \(signed(rest)) trading, fees and yield" + moved
     }
 
     private func line(_ title: String, _ value: Decimal, detail: String) -> some View {

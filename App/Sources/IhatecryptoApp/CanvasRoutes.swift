@@ -617,9 +617,11 @@ extension Workspace {
             var cards = Self.laterCards(drawn, brought: brought)
             // A later Solana buy: the dollars it spends as the steps before leave them, on its own card (its «from» card is
             // dropped): a basket of 0.4 read as paying 0.2 twice from 0.4 (design review), now 0.4 → 0.2, then 0.2 → 0.
-            if case .buy(_, let u?) = c, let now = usdc(on: "solana"), !cards.isEmpty {
-                let was = max(0, now + (ahead["solana"] ?? 0))
-                cards[0].money = [MoneyMove(place: "Solana", symbol: "USDC", was: was, after: max(0, was - u), approx: true)] + (cards[0].money ?? [])
+            // Not where a step before brings dollars no price tells, or where Solana won't hold the whole buy (the rest comes
+            // from elsewhere): «≈ 0.3 → 0» would say less than what pays it.
+            if case .buy(_, let u?) = c, let now = usdc(on: "solana"), !cards.isEmpty, !unpriced.contains("solana"),
+               case let was = max(0, now + (ahead["solana"] ?? 0)), was >= u {
+                cards[0].money = [MoneyMove(place: "Solana", symbol: "USDC", was: was, after: was - u, approx: true)] + (cards[0].money ?? [])
             }
             return cards
         }
