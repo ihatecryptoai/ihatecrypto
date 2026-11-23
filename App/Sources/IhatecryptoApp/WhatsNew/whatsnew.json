@@ -1,5 +1,62 @@
 [
   {
+    "version": "0.8.10",
+    "date": "2026-11-23",
+    "stories": [
+      {
+        "title": "Real bitcoin on your own address",
+        "text": "Every wallet made from a phrase has its own bitcoin address, the one Sparrow, Electrum and a Ledger show for the same phrase. Each deposit gets a fresh address, and the balance counts them all. Buy BTC for USDC and sell it back through NEAR Intents, send it anywhere, and spend the change of a send that is still waiting. A Ledger signs with its Bitcoin app.",
+        "symbol": "bitcoinsign.circle.fill",
+        "color": "FF7A2F",
+        "try": "my bitcoin address"
+      },
+      {
+        "title": "Speed up a stuck bitcoin send",
+        "text": "A send still waiting for its block shows in «In transit» with Speed up, which draws a card with the new fee. The signing process replaces only a send it signed itself, keeps every recipient and amount, and takes the higher fee from your change alone.",
+        "symbol": "hare.fill",
+        "color": "0A84FF"
+      },
+      {
+        "title": "A basket of coins under one Confirm",
+        "text": "«Buy BTC, ETH and SOL for 300 USDC evenly», or split 40/30/30, is one chain of buys under one Confirm. «Rebalance my basket» sells what grew past its share and buys what fell behind. Add «every monday» and it becomes a task on the Schedule. BTC is cbBTC on Solana unless you ask for real bitcoin.",
+        "symbol": "basket.fill",
+        "color": "34C759",
+        "try": "buy BTC, ETH and SOL for 30 USDC evenly"
+      },
+      {
+        "title": "Money from another network comes back to you",
+        "text": "«Receive 30 USDC from Sui» asks which address the money comes from. If the swap can't be done, the money goes back there. Before, it stayed in an account ihatecrypto couldn't withdraw from.",
+        "symbol": "arrow.uturn.backward.circle.fill",
+        "color": "0A84FF"
+      },
+      {
+        "title": "One capital for the risk rules",
+        "text": "A trade's plan and its signing measured the 2% rule against different capital, so the plan could say «rules met» and Confirm then refuse. Now both use the same figure.",
+        "symbol": "shield.lefthalf.filled",
+        "color": "FF7A2F"
+      },
+      {
+        "title": "Balances no longer hang",
+        "text": "Each network gets its own time to answer. One that hangs no longer holds every number for minutes, and a late answer never overwrites a newer one.",
+        "symbol": "clock.arrow.circlepath",
+        "color": "34C759"
+      },
+      {
+        "title": "The P/L adds up",
+        "text": "The P/L board splits the portfolio's change into what prices did, the same figure as the portfolio's line, and the rest: trading, fees and yield. Money you moved in or out is left out and said.",
+        "symbol": "chart.line.uptrend.xyaxis",
+        "color": "AF52DE",
+        "try": "P/L for the week"
+      },
+      {
+        "title": "A calmer chat",
+        "text": "After a reply the chat no longer shows Stop while the model only goes on: write, and your message takes over. Nothing you read is under 11 points, grey text is a step darker, and the chat answers in one language.",
+        "symbol": "text.bubble.fill",
+        "color": "FF375F"
+      }
+    ]
+  },
+  {
     "version": "0.8.9",
     "date": "2026-11-18",
     "stories": [

@@ -691,6 +691,38 @@
   "89bb3fab0c1b": {
    "title": "Windows Hello tal como lo dibuja Windows",
    "text": "Confirm, la pantalla de bloqueo y la solicitud de un sitio muestran el teclado numérico PIN que pide Windows Hello. Cada movimiento sigue pidiendo Windows Hello antes de firmarse, y el código de acceso de la app solo abre la ventana."
+  },
+  "be10d4f8ae5b": {
+   "title": "Bitcoin de verdad en tu propia dirección",
+   "text": "Cada billetera creada con una frase tiene su propia dirección de bitcoin, la misma que muestran Sparrow, Electrum y un Ledger para esa frase. Cada depósito recibe una dirección nueva y el saldo las suma todas. Compra BTC con USDC y véndelo de vuelta con NEAR Intents, envíalo a donde quieras y gasta al momento el cambio de un envío que aún espera su bloque. Un Ledger firma con su app de Bitcoin."
+  },
+  "81d69e273f08": {
+   "title": "Acelera un envío de bitcoin atascado",
+   "text": "Un envío que aún espera su bloque aparece en «In transit» con Speed up, que muestra una tarjeta con la nueva comisión. El proceso de firma solo reemplaza un envío que firmó él mismo, mantiene cada destinatario e importe y saca la comisión más alta solo de tu cambio."
+  },
+  "c8cdba77ffef": {
+   "title": "Una cesta de monedas con un solo Confirm",
+   "text": "«Compra BTC, ETH y SOL por 300 USDC a partes iguales», o repartido 40/30/30, es una sola cadena de compras con un solo Confirm. «Reequilibra mi cesta» vende lo que creció por encima de su parte y compra lo que se quedó atrás. Añade «cada lunes» y se convierte en una tarea del Schedule. BTC es cbBTC en Solana, salvo que pidas bitcoin de verdad."
+  },
+  "de684fff09b1": {
+   "title": "El dinero de otra red vuelve a ti",
+   "text": "«Recibe 30 USDC desde Sui» pregunta desde qué dirección llega el dinero. Si el cambio no se puede hacer, el dinero vuelve allí. Antes se quedaba en una cuenta de la que ihatecrypto no podía retirarlo."
+  },
+  "9fdb94eb83f7": {
+   "title": "Un solo capital para las reglas de riesgo",
+   "text": "El plan de una operación y su firma medían la regla del 2% con capitales distintos, así que el plan podía decir «reglas cumplidas» y Confirm rechazarla después. Ahora ambos usan la misma cifra."
+  },
+  "66d16c87fad2": {
+   "title": "Los saldos ya no se quedan colgados",
+   "text": "Cada red tiene su propio tiempo para responder. Una que se cuelga ya no retiene todas las cifras durante minutos, y una respuesta tardía nunca pisa a otra más reciente."
+  },
+  "e99f617b2475": {
+   "title": "El P/L cuadra",
+   "text": "El panel de P/L divide el cambio de la cartera en lo que hicieron los precios (la misma cifra que la línea de la cartera) y el resto: trading, comisiones y rendimiento. El dinero que metiste o sacaste queda fuera, y se indica."
+  },
+  "08f0b9f9eedc": {
+   "title": "Un chat más tranquilo",
+   "text": "Tras una respuesta, el chat ya no muestra Stop mientras el modelo solo continúa: escribe y tu mensaje toma el relevo. Ningún texto baja de 11 puntos, el gris es un tono más oscuro y el chat responde en un solo idioma."
   }
  },
  "ru": {
@@ -1385,6 +1417,38 @@
   "89bb3fab0c1b": {
    "title": "Windows Hello в оформлении Windows",
    "text": "Confirm, экран блокировки и запрос сайта показывают ту же клавиатуру для PIN-кода, что и Windows Hello. Каждая операция по-прежнему запрашивает Windows Hello перед подписью, а код доступа приложения только открывает окно приложения."
+  },
+  "be10d4f8ae5b": {
+   "title": "Настоящий биткоин на своём адресе",
+   "text": "У каждого кошелька из фразы теперь свой биткоин-адрес, тот же, что покажут Sparrow, Electrum и Ledger для этой фразы. На каждое пополнение даётся новый адрес, а баланс складывает их все. BTC можно купить за USDC и продать обратно через NEAR Intents, отправить куда угодно, а сдачу отправки, которая ещё ждёт блока, тратить сразу. Ledger подписывает своим приложением Bitcoin."
+  },
+  "81d69e273f08": {
+   "title": "Ускорить застрявшую отправку биткоина",
+   "text": "Отправка, которая ещё ждёт блока, видна в «In transit» с кнопкой Speed up: она рисует карточку с новой комиссией. Подписант заменяет только отправку, которую подписал сам, оставляет всех получателей и суммы, а повышенную комиссию берёт только из твоей сдачи."
+  },
+  "c8cdba77ffef": {
+   "title": "Корзина монет под одним Confirm",
+   "text": "«Купи BTC, ETH и SOL на 300$ поровну» или с долями 40/30/30 — это одна цепочка покупок и один Confirm. «Верни доли» продаёт то, что выросло сверх своей доли, и докупает отставшее. Добавь «каждый понедельник», и корзина станет задачей в Schedule. BTC здесь — cbBTC на Solana, если не попросить настоящий биткоин."
+  },
+  "de684fff09b1": {
+   "title": "Деньги из другой сети возвращаются к тебе",
+   "text": "«Получи 30 USDC из Sui» спрашивает, с какого адреса придут деньги. Если обмен не получится, они вернутся туда. Раньше они оставались на счёте, с которого ihatecrypto не мог их вывести."
+  },
+  "9fdb94eb83f7": {
+   "title": "Один капитал для правил риска",
+   "text": "План сделки и подпись считали правило 2% от разного капитала, и план мог написать «правила выполнены», а Confirm потом отказать. Теперь у обоих одна цифра."
+  },
+  "66d16c87fad2": {
+   "title": "Балансы больше не зависают",
+   "text": "У каждой сети своё время на ответ. Зависшая сеть больше не держит все цифры минутами, а опоздавший ответ никогда не ляжет поверх более свежего."
+  },
+  "e99f617b2475": {
+   "title": "P/L сходится",
+   "text": "Доска P/L делит изменение портфеля на то, что сделали цены (та же цифра, что у линии портфеля), и остальное: торговлю, комиссии и доход. Деньги, которые ты заводил или выводил, не считаются, и об этом сказано."
+  },
+  "08f0b9f9eedc": {
+   "title": "Чат спокойнее",
+   "text": "После ответа чат больше не показывает Stop, пока модель просто продолжает: напиши, и твоё сообщение перехватит её. Нет текста мельче 11 пунктов, серый текст стал на шаг темнее, а чат отвечает на одном языке."
   }
  }
 }
