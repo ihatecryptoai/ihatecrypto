@@ -1486,6 +1486,10 @@ final class Workspace {
     /// Each network's reads in the order they began: a read lands only when no read of that network that began after it
     /// has landed (NetworkReads).
     @ObservationIgnored var networkReads = NetworkReads()
+    #if DEBUG_API
+    /// Reads that answered after a newer read of their network had landed, and went (POST /refresh shows them).
+    @ObservationIgnored var droppedReads: [String] = []
+    #endif
     static let openVia = "open hyperliquid via "
 
 }

@@ -123,7 +123,19 @@ extension Workspace {
     /// network landed first (a refresh after a move reads again, and the read before the move can't land over it).
     func reading(_ network: String, _ limit: Duration, _ read: @escaping () async -> Void) async -> Bool {
         let number = networkReads.begin(network)
-        return await Self.$networkRead.withValue((network, number)) { await Self.limited(limit, read) }
+        #if DEBUG_API
+        // `defaults write app.ihatecrypto.mac.dev hangNetwork bitcoin`: that network's reads answer a minute late, for a live
+        // check that the others land without it (POST /refresh).
+        let late = UserDefaults.standard.string(forKey: "hangNetwork") == network
+        #else
+        let late = false
+        #endif
+        return await Self.$networkRead.withValue((network, number)) {
+            await Self.limited(limit) {
+                if late { try? await Task.sleep(for: .seconds(60)) }
+                await read()
+            }
+        }
     }
 
     /// Assigns now, or with the rest of the refresh it's part of. Its checks (still the same wallet?) go inside: they're
@@ -139,7 +151,12 @@ extension Workspace {
     /// when `applies` (still the same wallet): a stale read of the last wallet never blocks the new one's.
     func land(_ network: String, _ number: Int, applies: @escaping () -> Bool = { true }, _ assign: @escaping () -> Void) {
         let gated: () -> Void = { [self] in
-            guard applies(), networkReads.may(network, number) else { return }
+            guard applies(), networkReads.may(network, number) else {
+                #if DEBUG_API
+                if applies() { droppedReads.append("\(network) #\(number)") }
+                #endif
+                return
+            }
             networkReads.landed(network, number)
             assign()
         }

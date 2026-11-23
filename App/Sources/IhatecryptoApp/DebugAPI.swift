@@ -33,6 +33,7 @@ struct DebugBadge: View {
 ///     curl -s -H "Authorization: Bearer $T" 127.0.0.1:51789/screenshot -o ihatecrypto.png
 ///     curl -s -H "Authorization: Bearer $T" -X POST 127.0.0.1:51789/reset      # a fresh canvas for a test
 ///     curl -s -H "Authorization: Bearer $T" -X POST 127.0.0.1:51789/cancel     # drop what waits for Confirm
+///     curl -s -H "Authorization: Bearer $T" -X POST 127.0.0.1:51789/refresh    # one refresh, timed (hangNetwork: a late network)
 ///     curl -s -H "Authorization: Bearer $T" -d '{"index":0}' 127.0.0.1:51789/pick   # press a «What next» card
 ///     curl -s -H "Authorization: Bearer $T" -d '{"canvas":"<id>"}' 127.0.0.1:51789/restore   # delete test canvases, reopen
 ///     curl -s -H "Authorization: Bearer $T" -d '{"factor":2}' 127.0.0.1:51789/zoom   # zoom in ({"fit":true}: 100 %)
@@ -189,6 +190,12 @@ final class DebugAPI {
         switch (r.method, r.path) {
         case ("GET", "/state"):
             return (200, "application/json", json(state(ws, since: max(0, ws.messages.count - 12))))
+        case ("POST", "/refresh"):
+            // One refresh, timed: with `hangNetwork` set it lands in the per-network limit, without that network.
+            let start = Date()
+            await ws.refresh()
+            return (200, "application/json", json(["seconds": Date().timeIntervalSince(start), "dropped": ws.droppedReads,
+                                                   "bitcoin": "\(ws.bitcoin)"]))
         case ("POST", "/send"):
             let body = (try? JSONSerialization.jsonObject(with: r.body)) as? [String: Any]
             let text = body?["text"] as? String ?? String(decoding: r.body, as: UTF8.self)
