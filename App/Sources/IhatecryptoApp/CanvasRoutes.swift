@@ -43,14 +43,14 @@ extension Workspace {
         // 1Click's fixed payout fee (1,900 sat, 2026-11-21) comes off what lands.
         let btc = markets["BTC"].map { max(0, usdc / $0.markPx - Decimal(1_900) / 100_000_000) }
         let from = src?.name ?? "Solana"
-        return MoveRoute(title: "Buy bitcoin for \(Fmt.num(usdc)) USDC",
-                         footer: "One transfer on \(from): exactly this USDC to the 1Click deposit address the quote names, checked before signing. Native BTC lands at your own Bitcoin address in ≈ 8 minutes, less 1Click's payout fee of ≈ 0.000019 BTC. «In transit» follows it. Press Confirm.",
+        return MoveRoute(title: "Buy native bitcoin for \(Fmt.num(usdc)) USDC",
+                         footer: "One transfer on \(from): exactly this USDC to the 1Click deposit address the quote names, checked before signing. Native BTC on the Bitcoin network, not a wrapped token, lands at your own Bitcoin address in ≈ 8 minutes, less 1Click's payout fee of ≈ 0.000019 BTC. «In transit» follows it. Press Confirm.",
                          steps: [
             step(src?.key ?? "sol", "FROM · \(from.uppercased())", "\(Fmt.num(usdc)) USDC",
                  src == nil ? "" : "Solana has only \(Fmt.num(onSolana)) · straight from \(from), no bridge", src == nil ? .solana : .relay,
                  money: moneyMove("USDC", on: src?.key ?? "solana", by: -usdc)),
             step("near", "SWAP · NEAR INTENTS", "1Click", "the quote is checked before signing", .relay),
-            step("btc", "TO · BITCOIN", btc.map { "≈ \(Fmt.num($0, maxFraction: 8)) BTC" } ?? "BTC", "your own Bitcoin address ✓", .bitcoin,
+            step("btc", "TO · BITCOIN", btc.map { "≈ \(Fmt.num($0, maxFraction: 8)) BTC" } ?? "BTC", "native BTC, not a wrapper · your own address ✓", .bitcoin,
                  money: btc.map { bitcoinMove(by: $0, approx: true) } ?? []),
         ])
     }
@@ -345,8 +345,11 @@ extension Workspace {
                     step("hype", "TO · HYPERLIQUID", "USDC", "trading balance", .hyperliquid, money: a.map { moneyMove("USDC", on: "hyperliquid", by: $0) } ?? []))
         case .buy(let a, let u):
             return (step("usdc", "FROM · SOLANA", "\(n(u)) USDC", solUSDC, .solana, money: moneyMove("USDC", on: "solana", by: u.map { -$0 })),
-                    step(TokenLogo.name(forAsset: a.symbol) ?? "usdc", "BUY · JUPITER", a.symbol,
-                         quotedGets(c).map { ($0.components(separatedBy: " · ").dropFirst() + ["simulated first"]).joined(separator: " · ") } ?? "best route, simulated first",
+                    step(TokenLogo.name(forAsset: a.symbol) ?? "usdc", "BUY · JUPITER", a.mint == SpotAsset.cbBTC.mint ? "cbBTC" : a.symbol,
+                         // cbBTC says what it is in place of «simulated first», which the line under the cards says too.
+                         a.mint == SpotAsset.cbBTC.mint
+                            ? (["wrapped BTC, not native"] + (quotedGets(c)?.components(separatedBy: " · ").dropFirst() ?? [])).joined(separator: " · ")
+                            : quotedGets(c).map { ($0.components(separatedBy: " · ").dropFirst() + ["simulated first"]).joined(separator: " · ") } ?? "best route, simulated first",
                          .jupiter, money: boughtMove(c, a)))
         case .jupiterDCA(let a, let u, let o, let e):
             let orders = o ?? u.map(WalletCommand.jupiterDCAOrders) ?? 2

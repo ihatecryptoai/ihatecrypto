@@ -1909,6 +1909,41 @@
     }
   },
   {
+    "name": "plain buy bitcoin → asked which: real bitcoin at the own address or cbBTC on Solana, two cards, nothing drawn",
+    "smoke": true,
+    "defaults": {
+      "modules": "network.bitcoin=1"
+    },
+    "send": [
+      "купи биткоин на 25$"
+    ],
+    "expect": {
+      "no_pending": true,
+      "reply_contains": "Какой биткоин",
+      "cards_in_chat": 2,
+      "cards_contain": "cbBTC"
+    }
+  },
+  {
+    "name": "buy cbBTC by name → a Jupiter card on Solana that names cbBTC, waiting for Confirm",
+    "smoke": true,
+    "send": [
+      "купи cbBTC на 0.3$"
+    ],
+    "expect": {
+      "pending_kind": "wallet",
+      "drawn_route": true,
+      "steps": [
+        "SOLANA",
+        "JUPITER"
+      ]
+    },
+    "only_if": {
+      "balance": "solanaUSDC",
+      "at_least": 0.3
+    }
+  },
+  {
     "name": "sell real bitcoin with none confirmed at the address → said at once with when it can be sold, no card",
     "smoke": true,
     "defaults": {

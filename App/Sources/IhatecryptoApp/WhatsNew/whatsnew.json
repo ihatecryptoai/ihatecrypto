@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.8.11",
+    "date": "2026-12-03",
+    "stories": [
+      {
+        "title": "Which bitcoin: real or cbBTC",
+        "text": "«Buy bitcoin for 50 USDC» now asks which one you mean. Real bitcoin lands at your own Bitcoin address: native BTC, not a wrapped token, and its card says so. cbBTC is Coinbase's token for BTC on Solana, faster and cheaper, and its card now names it cbBTC, not BTC. Real bitcoin needs its module: Settings › Modules › Bitcoin.",
+        "symbol": "bitcoinsign.circle.fill",
+        "color": "FF7A2F",
+        "try": "buy bitcoin for 20 USDC"
+      }
+    ]
+  },
+  {
     "version": "0.8.10",
     "date": "2026-11-23",
     "stories": [

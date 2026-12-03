@@ -1245,6 +1245,23 @@ extension Workspace {
         return nil
     }
 
+    /// Two cards for a plain «buy BTC»: native BTC at the wallet's own Bitcoin address, or Coinbase's cbBTC on Solana.
+    /// Real bitcoin is recommended once its ≈ $1 payout fee is 5% or less of the buy.
+    func askWhichBitcoin(_ usdc: Decimal, note: String? = nil) {
+        let off = !Modules.current.isOn(ModuleNetwork.bitcoin)
+        reply(say("Which bitcoin? Real BTC lands at your own Bitcoin address. cbBTC is Coinbase's token on Solana that stands for BTC.",
+                  "Какой биткоин? Настоящий BTC придёт на твой адрес в сети Bitcoin. cbBTC — токен Coinbase на Solana, обёртка над BTC."), note: note)
+        offerCards([
+            ChatRouter.Option(title: say("Real bitcoin", "Настоящий биткоин"),
+                              comment: say("native BTC, not a wrapper · ≈ 8 min · ≈ $1 to arrive", "нативный BTC, не обёртка · ≈ 8 мин · ≈ $1 за доставку")
+                                + (off ? say(" · turn Bitcoin on in Settings › Modules first", " · сначала включи Bitcoin в Settings › Modules") : ""),
+                              command: WalletCommand.buyBitcoin(usdc: usdc).summary, recommended: usdc >= 20),
+            ChatRouter.Option(title: say("cbBTC on Solana", "cbBTC на Solana"),
+                              comment: say("Coinbase's wrapper · fast and cheap", "обёртка Coinbase · быстро и дёшево"),
+                              command: WalletCommand.buy(.cbBTC, usdc: usdc).summary, recommended: usdc < 20),
+        ])
+    }
+
     /// One path for every wallet command, typed or read by the model: a missing amount is asked for and remembered;
     /// money moves only after «do it» on the drawn route.
     /// `quiet`: a step of a chain; its card shows, the chain's own line already said what it is.
@@ -1268,6 +1285,14 @@ extension Workspace {
         case .swapOn("solana", let a, let b, _):
             guard await solanaAsset(a, note: note) != nil, await solanaAsset(b, note: note) != nil else { return }
         default: break
+        }
+        // «купи биткоин» names no network: real bitcoin at the wallet's own address or cbBTC on Solana is asked, never
+        // guessed (the owner, 2026-12-03: it went to Solana unasked). Without a Bitcoin key or under 1Click's minimum only
+        // cbBTC can be bought, and the card names it. A chain's or a schedule's step (`quiet`), and a new amount on a
+        // recurring buy's first card (`firstBuyOf`, matched by symbol), stay as written.
+        if !quiet, firstBuyOf == nil, case .buy(let a, let u?) = command, a == SpotAsset.all[1] {
+            if u >= WalletCommand.bitcoinBuyMinimum, missingKey(for: .buyBitcoin(usdc: u)) == nil { askWhichBitcoin(u, note: note); return }
+            command = .buy(.cbBTC, usdc: u)
         }
         updateActivity { $0.understood = command.summary }
         if let missing = missingKey(for: command) { reply(missing, note: note); return }   // a key wallet without this chain (Wallets.swift)

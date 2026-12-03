@@ -190,7 +190,7 @@ extension Workspace {
     /// A coin's price in dollars: 1 for a dollar stablecoin, else Hyperliquid's market or the token's own price here.
     func coinPrice(_ coin: String) -> Decimal? {
         if Self.isDollar(coin) { return 1 }
-        return markets[coin.uppercased()]?.markPx ?? holdings.first { $0.symbol.uppercased() == coin.uppercased() }?.price
+        return markets[coin.uppercased() == "CBBTC" ? "BTC" : coin.uppercased()]?.markPx ?? holdings.first { $0.symbol.uppercased() == coin.uppercased() }?.price
     }
 }
 

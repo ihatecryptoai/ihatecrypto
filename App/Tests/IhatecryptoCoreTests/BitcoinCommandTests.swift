@@ -79,3 +79,16 @@ import Testing
     #expect(WalletCommand.parse("buy BTC on bitcoin for 50 USDC") == .buyBitcoin(usdc: 50))
     #expect(Modules(stored: "network.bitcoin=0", known: nil).refusal(.bumpBitcoin(txid: nil), ru: false) != nil)
 }
+
+/// Plain «buy BTC» stays the coin the app asks about (Workspace.askWhichBitcoin); cbBTC by name is Coinbase's token on
+/// Solana, the same mint, and reads back to itself, so its card's edits and the choice card keep it.
+@Test func cbBTCByNameIsItsOwnCoin() {
+    #expect(WalletCommand.parse("buy BTC for 10 USDC") == .buy(SpotAsset.all[1], usdc: 10))
+    #expect(WalletCommand.parse("купи биткоин на 10$") == .buy(SpotAsset.all[1], usdc: 10))
+    #expect(WalletCommand.parse("buy cbBTC for 10 USDC") == .buy(.cbBTC, usdc: 10))
+    #expect(WalletCommand.parse("купи cbBTC на 10$") == .buy(.cbBTC, usdc: 10))
+    #expect(SpotAsset.cbBTC.mint == SpotAsset.all[1].mint && SpotAsset.cbBTC.verified)
+    #expect(WalletCommand.parse("sell 0.001 cbBTC") == .sell(.cbBTC, amount: Decimal(string: "0.001")!))
+    #expect(Schedule(symbol: "cbBTC", usdc: 10, days: 7, next: Date()).asset == .cbBTC)
+    for c in [WalletCommand.buy(.cbBTC, usdc: 10), .sell(.cbBTC, amount: Decimal(string: "0.001")!), .buyBitcoin(usdc: 25)] { #expect(WalletCommand.parse(c.summary) == c, "\(c.summary)") }
+}

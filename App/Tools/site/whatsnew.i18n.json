@@ -723,6 +723,10 @@
   "08f0b9f9eedc": {
    "title": "Un chat más tranquilo",
    "text": "Tras una respuesta, el chat ya no muestra Stop mientras el modelo solo continúa: escribe y tu mensaje toma el relevo. Ningún texto baja de 11 puntos, el gris es un tono más oscuro y el chat responde en un solo idioma."
+  },
+  "8139b21345fd": {
+   "title": "Qué bitcoin: el de verdad o cbBTC",
+   "text": "«Compra bitcoin por 50 USDC» ahora pregunta cuál. El de verdad llega a tu propia dirección de Bitcoin: BTC nativo, no un token envuelto, y su tarjeta lo dice. cbBTC es el token de Coinbase para BTC en Solana, más rápido y barato, y su tarjeta ahora lo llama cbBTC, no BTC. Para el de verdad, activa su módulo: Settings › Modules › Bitcoin."
   }
  },
  "ru": {
@@ -1449,6 +1453,10 @@
   "08f0b9f9eedc": {
    "title": "Чат спокойнее",
    "text": "После ответа чат больше не показывает Stop, пока модель просто продолжает: напиши, и твоё сообщение перехватит её. Нет текста мельче 11 пунктов, серый текст стал на шаг темнее, а чат отвечает на одном языке."
+  },
+  "8139b21345fd": {
+   "title": "Какой биткоин: настоящий или cbBTC",
+   "text": "«Купи биткоин на 50$» теперь спрашивает, какой. Настоящий придёт на твой адрес в сети Bitcoin — нативный BTC, не обёртка, и карточка так и пишет. cbBTC — токен Coinbase на Solana, быстрее и дешевле, и его карточка теперь называет его cbBTC, а не BTC. Для настоящего включи модуль: Settings › Modules › Bitcoin."
   }
  }
 }

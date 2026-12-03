@@ -70,7 +70,7 @@ public struct SpotAsset: Equatable, Sendable {
     /// A token named by its ticker only («BONK»): the app finds the Jupiter-verified token trading under it.
     public static func bySymbol(_ symbol: String) -> SpotAsset {
         let s = symbol.trimmingCharacters(in: CharacterSet(charactersIn: "$"))
-        return all.first { $0.symbol.uppercased() == s.uppercased() } ?? SpotAsset(symbol: s.uppercased(), mint: "", decimals: 0)
+        return (all + [cbBTC]).first { $0.symbol.uppercased() == s.uppercased() } ?? SpotAsset(symbol: s.uppercased(), mint: "", decimals: 0)
     }
     public var resolved: Bool { decimals > 0 }
     /// One of the fixed verified coins (or USDC): the only ones bought while Safe search is on.
@@ -87,10 +87,14 @@ public struct SpotAsset: Equatable, Sendable {
     ]
     public static let usdc = SpotAsset(symbol: "USDC", mint: SolanaMint.usdc, decimals: 6)
     public static let jitoSOL = all[4]
+    /// The same Coinbase token as `all[1]`, named for what it is: «buy cbBTC» was asked for by name, while plain «buy BTC»
+    /// names no network and the chat asks which bitcoin (Workspace.askWhichBitcoin).
+    public static let cbBTC = SpotAsset(symbol: "cbBTC", mint: all[1].mint, decimals: 8)
 
     static func find(_ q: String) -> SpotAsset? {
         if q.contains(/jitosol|джито/) { return all[4] }
         if q.contains(/\bsol\b|\bсол\b|\bсолу\b|солан|solana/) { return all[0] }
+        if q.contains(/\bcbbtc\b/) { return cbBTC }
         if q.contains(/\bbtc\b|биткоин|битк|bitcoin/) { return all[1] }
         if q.contains(/\beth\b|эфир|ether/) { return all[2] }
         if q.contains(/\bjup\b|юпитер|джуп|jupiter/) { return all[3] }
@@ -938,7 +942,7 @@ public enum WalletCommand: Equatable, Sendable {
         }
         if q.contains(/\bкуп\w*|\bbuy\b/), let asset = SpotAsset.find(q) { return .buy(asset, usdc: amount) }
         if q.contains(/продай\w*|продать|\bsell\b/), let asset = SpotAsset.find(q) {
-            let coins = q.firstMatch(of: /(\d+(?:[.,]\d+)?)\s*(?:sol|btc|eth|jup|сол|битк|эфир)/).flatMap { Decimal(string: $0.1.replacingOccurrences(of: ",", with: ".")) }
+            let coins = q.firstMatch(of: /(\d+(?:[.,]\d+)?)\s*(?:cbbtc|sol|btc|eth|jup|сол|битк|эфир)/).flatMap { Decimal(string: $0.1.replacingOccurrences(of: ",", with: ".")) }
             // «продай сол на 10 баксов» names dollars, not coins: no amount to sell, never «all of it».
             if coins == nil, amount != nil { return nil }
             return .sell(asset, amount: coins)
@@ -1029,7 +1033,7 @@ public struct Schedule: Codable, Equatable, Sendable {
         self.next = next
     }
 
-    public var asset: SpotAsset? { SpotAsset.all.first { $0.symbol == symbol } }
+    public var asset: SpotAsset? { (SpotAsset.all + [.cbBTC]).first { $0.symbol == symbol } }
 
     /// After a run: the next date strictly in the future, so a long pause does not buy several times at once.
     /// A stored «every 0 days» counts as daily: it would otherwise never get past now.

@@ -152,5 +152,5 @@ struct TokenLogo: View {
     }
 
     /// Bridged coins shown with their own coin's logo: Unit's BTC, ETH and SOL on Hyperliquid spot, Tether's USDT0.
-    static let aliases = ["ubtc": "btc", "ueth": "eth", "usol": "sol", "usdt0": "usdt"]
+    static let aliases = ["ubtc": "btc", "cbbtc": "btc", "ueth": "eth", "usol": "sol", "usdt0": "usdt"]
 }
