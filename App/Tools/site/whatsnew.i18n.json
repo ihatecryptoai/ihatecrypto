@@ -727,6 +727,10 @@
   "8139b21345fd": {
    "title": "Qué bitcoin: el de verdad o cbBTC",
    "text": "«Compra bitcoin por 50 USDC» ahora pregunta cuál. El de verdad llega a tu propia dirección de Bitcoin: BTC nativo, no un token envuelto, y su tarjeta lo dice. cbBTC es el token de Coinbase para BTC en Solana, más rápido y barato, y su tarjeta ahora lo llama cbBTC, no BTC. Para el de verdad, activa su módulo: Settings › Modules › Bitcoin."
+  },
+  "caebe5b408ec": {
+   "title": "Órdenes límite y escaleras: Jupiter o NEAR Intents",
+   "text": "«Compra SOL en escalera a 120, 115 y 110 por 30 USDC» pone una orden límite por precio, con el dinero repartido por igual, bajo un solo Confirm. En Solana cada orden puede quedar en Jupiter, en la cadena y ejecutada entera a tu precio por un 0,1%, desde 5 USDC por orden, o con NEAR Intents, oculta hasta que se ejecuta y ejecutada por partes por un 0,25%. El chat muestra las dos con sus comisiones y marca la más barata. Jupiter no necesita clave: el chat lo activa, o Settings › Modules › Swaps. NEAR Intents necesita su clave: Settings › General."
   }
  },
  "ru": {
@@ -1457,6 +1461,10 @@
   "8139b21345fd": {
    "title": "Какой биткоин: настоящий или cbBTC",
    "text": "«Купи биткоин на 50$» теперь спрашивает, какой. Настоящий придёт на твой адрес в сети Bitcoin — нативный BTC, не обёртка, и карточка так и пишет. cbBTC — токен Coinbase на Solana, быстрее и дешевле, и его карточка теперь называет его cbBTC, а не BTC. Для настоящего включи модуль: Settings › Modules › Bitcoin."
+  },
+  "caebe5b408ec": {
+   "title": "Лимитки и лесенки: Jupiter или NEAR Intents",
+   "text": "«Купи SOL лесенкой по 120, 115 и 110 на 30 USDC» выставит по ордеру на каждую цену, деньги поровну, Confirm один. На Solana ордер можно положить на Jupiter: он лежит прямо в блокчейне и исполняется целиком по твоей цене, комиссия 0,1%, от 5 USDC за ордер. Или через NEAR Intents: до исполнения его никто не видит, исполняется частями, комиссия 0,25%. Чат показывает оба варианта с комиссиями и отмечает, где дешевле. Для Jupiter ключ не нужен: чат сам включит модуль, или Settings › Modules › Swaps. Для NEAR Intents нужен его ключ: Settings › General."
   }
  }
 }

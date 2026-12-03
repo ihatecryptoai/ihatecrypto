@@ -477,11 +477,17 @@ extension Workspace {
         if let merged = ChatRouter.planChange(canonical, markets: Set(markets.keys)) {
             return await runCanonical(merged, userText: text, before: before)
         }
+        // A limit order or a ladder on Solana with no venue named: Jupiter and NEAR Intents side by side (LimitVenues).
+        if !inChain, let orders = limitVenueOrders(canonical) { offerLimitVenues(orders, note: note); return true }
+        // «limit buy SOL at 120, 115, 110 for 30 USDC»: one order per price, under one Confirm.
+        if ChatRouter.steps(canonical) == nil, let rungs = WalletCommand.ladder(canonical) {
+            return await runCanonical(rungs.joined(separator: " then "), userText: text, before: before, inChain: inChain)
+        }
         // «withdraw 5 USDC to Solana then deposit 5 USDC to kamino»: the steps now, one Confirm for the whole chain.
         if let chain = ChatRouter.steps(canonical) {
             // A basket among the steps is its buys, one per coin; a rebalance isn't a step.
             if chain.contains(where: Basket.isRebalance) { reply(trouble(.alone), note: note); return true }
-            let steps = chain.flatMap { Basket.expand($0) ?? [$0] }
+            let steps = chain.flatMap { Basket.expand($0) ?? WalletCommand.ladder($0) ?? [$0] }
             guard steps.allSatisfy(knows) else { return false }
             reply(say("In steps: ", "По шагам: ", "Por pasos: ") + steps.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: " → "), note: note)
             await runSteps(steps)

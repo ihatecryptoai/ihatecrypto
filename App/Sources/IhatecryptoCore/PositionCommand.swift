@@ -246,6 +246,11 @@ public enum WalletCommand: Equatable, Sendable {
     /// when the market gets there, with no signature then; ihatecrypto adds its 0.05%. Places as in `swapPrivately`.
     /// «limit sell 0.1 SOL at 200», «лимитка: купи SOL по 120 на 20 USDC».
     case limitOrder(sell: Bool, coin: String, on: String, price: Decimal, amount: Decimal, usdcOn: String, days: Int?)
+    /// A limit order on Jupiter (Trigger v1), on Solana, its USDC there too: a sale of `amount` coins at `price` dollars or
+    /// more for one, or a buy of the coin with `amount` USDC at `price` or less. The whole order fills at once when the pool
+    /// rate gets there, Jupiter keeping 0.1% of what it brings; it's on-chain (anyone sees it), in an account of the
+    /// wallet's own that its cancel closes. Rests up to `days` days (nil = 7). «Jupiter limit buy SOL at 120 for 10 USDC».
+    case jupiterLimit(sell: Bool, asset: SpotAsset, price: Decimal, amount: Decimal, days: Int?)
     /// The open limit orders of this wallet, on the canvas.
     case limitOrders
     /// Cancels this wallet's open limit orders: nil = all, a coin = those on it, «id:<order id>» = that one order. What
@@ -334,7 +339,7 @@ public enum WalletCommand: Equatable, Sendable {
     /// «отмени лимитку») is Hyperliquid's entry waiting to fill, a position command.
     nonisolated(unsafe) static let limitOrdersWords = /(?i)\blimit\s+orders\b|\bлимитки\b|\bлимиток\b|\bлимитн\w*\s+(?:ордера|ордеров|ордерами|заявки|заявок)\b/
 
-    nonisolated(unsafe) static let limitWords = /(?i)\blimit\s+(?:buy|sell|orders?)\b|\b(?:buy|sell)\s+limit\b|\bлимитк\w*|\bлимитн\w*\s+(?:ордер|заявк)\w*/
+    nonisolated(unsafe) static let limitWords = /(?i)\blimit\s+(?:buy|sell|orders?)\b|\b(?:buy|sell)\s+limit\b|\bлимитк\w*|\bлимитн\w*\s+(?:ордер|заявк)\w*|\bлесенк\w*|\bladder\b/
 
     /// «limit sell 0.1 SOL [on solana] at 200 [for USDC on base] [for 3 days]», «limit buy SOL [on solana] at 120 for 20
     /// USDC [on base]», «show limit orders», «cancel limit orders [SOL]»; «лимитка: продай 0.1 SOL по 200», «лимитный ордер:
@@ -343,6 +348,9 @@ public enum WalletCommand: Equatable, Sendable {
     static func limit(_ text: String) -> WalletCommand? {
         var q = IntentParser.plainNumbers(text).lowercased().replacingOccurrences(of: "ё", with: "е")
         func dec(_ s: Substring) -> Decimal? { Decimal(string: String(s).replacingOccurrences(of: ",", with: ".")) }
+        // «Jupiter limit buy …», «лимитка через джупитер»: the same order on Jupiter, where it can be (onJupiter).
+        let jupiter = q.contains(jupiterWord)
+        if jupiter { q = q.replacing(jupiterWord, with: " ") }
         let sell = q.contains(/\bsell\b|\bпрода\w*/), buy = q.contains(/\bbuy\b|\bкупи\w*|\bкупл\w*/)
         guard sell != buy else {
             if sell { return nil }
@@ -393,7 +401,58 @@ public enum WalletCommand: Equatable, Sendable {
         guard amount > 0, coin != "USDC" else { return nil }
         let on = place(coinPlace) ?? (coin == "NEAR" ? "near" : coin == "ETH" ? "base" : "solana")
         // NEAR's account sends NEAR alone: a buy of NEAR pays from Solana's USDC unless another network is named.
-        return .limitOrder(sell: sell, coin: coin, on: on, price: price, amount: amount, usdcOn: usdcOn ?? (on == "near" ? "solana" : on), days: days)
+        let order = WalletCommand.limitOrder(sell: sell, coin: coin, on: on, price: price, amount: amount, usdcOn: usdcOn ?? (on == "near" ? "solana" : on), days: days)
+        return jupiter ? order.onJupiter : order
+    }
+
+    /// «via Jupiter», «через джупитер», «на юпитере»: the venue named, taken out of the text before the order is read.
+    nonisolated(unsafe) static let jupiterWord = /(?:\b(?:via|on|through|with|at)\s+|(?:через|на|в)\s+)?(?:jupiter|jupyter|джупитер\w*|юпитер\w*)\b/
+
+    /// This 1Click order on Jupiter instead: a coin on Solana for USDC there (not NEAR, not cbBTC's «BTC» elsewhere); nil
+    /// for any other.
+    public var onJupiter: WalletCommand? {
+        guard case .limitOrder(let sell, let coin, "solana", let price, let amount, "solana", let days) = self, coin != "NEAR", coin != "USDC" else { return nil }
+        return .jupiterLimit(sell: sell, asset: coin == "BTC" ? .cbBTC : .bySymbol(coin), price: price, amount: amount, days: days)
+    }
+
+    /// This Jupiter order through 1Click instead (Solana on both sides).
+    public var oneClickOrder: WalletCommand? {
+        guard case .jupiterLimit(let sell, let a, let price, let amount, let days) = self else { return nil }
+        return .limitOrder(sell: sell, coin: a == .cbBTC ? "BTC" : a.symbol, on: "solana", price: price, amount: amount, usdcOn: "solana", days: days)
+    }
+
+    /// «limit buy SOL at 120, 115, 110 for 30 USDC», «Jupiter limit sell 3 SOL at 200/210/220»: a ladder, one limit order
+    /// per price, the dollars (a sale's coins) split evenly with what rounding leaves on the last — the app does the sums,
+    /// not the model. The rungs' canonical forms; nil for one price or anything that isn't a limit order.
+    public static func ladder(_ text: String) -> [String]? {
+        // Numbers as the parser reads them first («120,5» is one price, «105,500» one too), and a comma between prices
+        // takes a space after it.
+        let text = IntentParser.plainNumbers(text)
+        guard let m = text.firstMatch(of: /(?i)\b(?:at|по)\s+\$?(\d+(?:\.\d+)?(?:\s*(?:,\s|\/|;|\band\b|\bи\b)\s*\$?\d+(?:\.\d+)?)+)\s*\$?/) else { return nil }
+        let prices = m.1.matches(of: /\d+(?:\.\d+)?/).compactMap { Decimal(string: String($0.0)) }
+        guard (2...20).contains(prices.count), prices.allSatisfy({ $0 > 0 }), Set(prices).count == prices.count else { return nil }
+        let one = String(text[..<m.range.lowerBound]) + "at \(prices[0]) " + String(text[m.range.upperBound...])
+        let template = parse(one)
+        let total: Decimal
+        switch template {
+        case .limitOrder(_, _, _, _, let x, _, _)?, .jupiterLimit(_, _, _, let x, _)?: total = x
+        default: return nil
+        }
+        let sell: Bool
+        if case .limitOrder(true, _, _, _, _, _, _)? = template { sell = true } else if case .jupiterLimit(true, _, _, _, _)? = template { sell = true } else { sell = false }
+        let n = Decimal(prices.count)
+        var each = total / n
+        var rounded = Decimal()
+        NSDecimalRound(&rounded, &each, sell ? 9 : 2, .down)
+        guard rounded > 0 else { return nil }
+        return prices.enumerated().map { i, price in
+            let amount = i == prices.count - 1 ? total - rounded * (n - 1) : rounded
+            switch template {
+            case .limitOrder(let s, let c, let on, _, _, let u, let d)?: return WalletCommand.limitOrder(sell: s, coin: c, on: on, price: price, amount: amount, usdcOn: u, days: d).summary
+            case .jupiterLimit(let s, let a, _, _, let d)?: return WalletCommand.jupiterLimit(sell: s, asset: a, price: price, amount: amount, days: d).summary
+            default: return ""
+            }
+        }
     }
 
     /// A coin a limit order names, as a ticker: Latin ones as they are, the Russian names of the usual ones; nil for a
@@ -461,6 +520,8 @@ public enum WalletCommand: Equatable, Sendable {
         case .sendToken(let name, let token, let amount?, let net): .sendPrivately(name: name, token: token, amount: amount, network: net)
         case .sendTo(let name, let amount, let net): .sendPrivately(name: name, token: "USDC", amount: amount, network: net)
         case .sendPrivately, .swapPrivately, .limitOrder, .limitOrders, .limitCancel: self
+        // Jupiter's order is on-chain for all to see: the private one is 1Click's.
+        case .jupiterLimit: oneClickOrder
         case .buyNear(let x?): .swapPrivately(from: "USDC", on: "solana", to: "NEAR", at: "near", amount: x)
         case .sellNear(let x?, let to): .swapPrivately(from: "NEAR", on: "near", to: "USDC", at: to ?? "solana", amount: x)
         case .swapOn("near", let a, let b, let x?): .swapPrivately(from: a, on: "near", to: b, at: "near", amount: x)
@@ -1177,6 +1238,7 @@ extension WalletCommand {
         case .swapPrivately(let from, let on, let to, let at, _): .swapPrivately(from: from, on: on, to: to, at: at, amount: amount)
         case .limitOrder(let sell, let coin, let on, let price, _, let usdcOn, let days):
             .limitOrder(sell: sell, coin: coin, on: on, price: price, amount: amount, usdcOn: usdcOn, days: days)
+        case .jupiterLimit(let sell, let a, let price, _, let days): .jupiterLimit(sell: sell, asset: a, price: price, amount: amount, days: days)
         default: self
         }
     }
@@ -1319,6 +1381,9 @@ extension WalletCommand {
             let p = NSDecimalNumber(decimal: price).stringValue, a = NSDecimalNumber(decimal: x).stringValue
             let left = sell ? "limit sell \(a) \(coin) on \(on) at \(p) for USDC on \(usdcOn)" : "limit buy \(coin) on \(on) at \(p) for \(a) USDC on \(usdcOn)"
             return left + (days.map { " for \($0) days" } ?? "")
+        case .jupiterLimit(let sell, let a, let price, let x, let days):
+            let p = NSDecimalNumber(decimal: price).stringValue, n = NSDecimalNumber(decimal: x).stringValue
+            return (sell ? "Jupiter limit sell \(n) \(a.symbol) at \(p)" : "Jupiter limit buy \(a.symbol) at \(p) for \(n) USDC") + (days.map { " for \($0) days" } ?? "")
         case .limitOrders: return "show limit orders"
         case .limitCancel(let coin): return "cancel limit orders" + (coin.map { $0.hasPrefix("id:") ? " id \($0.dropFirst(3))" : " \($0)" } ?? "")
         case .withdrawToSolana(let u): return "withdraw \(n(u)) USDC from Hyperliquid to Solana"

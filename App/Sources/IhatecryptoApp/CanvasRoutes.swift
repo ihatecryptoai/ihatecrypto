@@ -1066,15 +1066,39 @@ extension Workspace {
                                       "when it fills", fill(to))])
     }
 
+    /// A limit order on Jupiter: the money into the wallet's own order account on Solana, and what it brings when the pool
+    /// rate gets there.
+    func jupiterLimitRoute(_ command: WalletCommand, sell: Bool, asset: SpotAsset, price: Decimal, amount: Decimal, days: Int?) -> MoveRoute {
+        let name = asset.symbol, p = Fmt.usd(price)
+        let coins = sell ? amount : amount / price
+        let paid = sell ? name : "USDC"
+        let market = swapQuote.flatMap { $0.command == command ? $0.ways.first?.gets : nil }
+        let until = Date().addingTimeInterval(TimeInterval((days ?? 7) * 86_400)).formatted(Date.FormatStyle(locale: Locale(identifier: "en_US")).day().month(.abbreviated))
+        let title = sell ? "Sell \(Fmt.num(amount, maxFraction: 9)) \(name) at \(p) or more" : "Buy ≈ \(Fmt.num(coins, maxFraction: 6)) \(name) at \(p) or less"
+        return MoveRoute(title: title + " · Jupiter limit",
+                         footer: "Read back from Jupiter's transaction and simulated before \(Presence.name). The order is an account of yours on Solana, seen by all: it fills whole by itself, Jupiter keeping 0.1% of what it brings. ≈ 0.004 SOL of rent waits in it and comes back when it fills or is cancelled. «cancel limit orders» closes it.",
+                         steps: [step(TokenLogo.name(forAsset: paid) ?? "usdc", "FROM · SOLANA", "\(Fmt.num(amount, maxFraction: 9)) \(paid)", "your wallet", .solana,
+                                      money: moneyMove(paid, on: "solana", by: -amount)),
+                                 step("jup", "LIMIT ORDER · JUPITER", "\(sell ? "Sell" : "Buy") \(name) at \(p)", (market ?? "market: quoting") + " · until \(until)", .jupiter),
+                                 step(TokenLogo.name(forAsset: sell ? "USDC" : name) ?? "jup", "TO · SOLANA",
+                                      sell ? "≈ \(Fmt.num(amount * price, maxFraction: 2)) USDC" : "≈ \(Fmt.num(coins, maxFraction: 6)) \(name)", "when it fills, less 0.1%", .solana)])
+    }
+
     /// Canceling limit orders: matching stops, what filled is paid out, the rest comes back. Nothing is signed.
     func limitCancelRoute(_ coin: String?) -> MoveRoute {
         let id = coin.flatMap { $0.hasPrefix("id:") ? String($0.dropFirst(3)) : nil }
-        let open = (limitOrderList ?? []).filter { o in id.map { o.id == $0 } ?? (coin == nil || o.coin.uppercased() == coin?.uppercased()) }
+        let open = (limitOrderList ?? []).filter { o in id.map { o.id == $0 } ?? (coin == nil || o.coin.uppercased() == coin?.uppercased()
+            || (coin?.uppercased() == "BTC" && o.coin == "cbBTC")) }
         let coin = id == nil ? coin : open.first?.coin
         let what = open.isEmpty ? (coin.map { "\($0) orders" } ?? "all open orders") : open.map { "\($0.sell ? "sell" : "buy") \($0.coin) at \(Fmt.usd($0.price))" }.joined(separator: " · ")
         return MoveRoute(title: "Cancel limit orders" + (coin.map { " · \($0)" } ?? ""),
-                         footer: "1Click stops matching: what filled is paid out, the rest comes back to the address it came from in a few minutes. A last slice can still fill. Nothing is signed. Press Confirm.",
-                         steps: [step("near", "CANCEL · NEAR INTENTS", coin.map { "\($0) limit orders" } ?? "Limit orders", what, .near),
+                         footer: open.contains { $0.venue == "Jupiter" }
+                            ? "Jupiter's orders close by a transaction of yours (\(Presence.name)): what they hold and their rent come back now. 1Click's stop matching: the rest comes back in a few minutes, a last slice can still fill. Press Confirm."
+                            : "1Click stops matching: what filled is paid out, the rest comes back to the address it came from in a few minutes. A last slice can still fill. Nothing is signed. Press Confirm.",
+                         steps: [step(open.allSatisfy { $0.venue == "Jupiter" } && !open.isEmpty ? "jup" : "near",
+                                      open.isEmpty ? "CANCEL" : open.allSatisfy { $0.venue == "Jupiter" } ? "CANCEL · JUPITER"
+                                        : open.contains { $0.venue == "Jupiter" } ? "CANCEL · JUPITER + NEAR INTENTS" : "CANCEL · NEAR INTENTS", coin.map { "\($0) limit orders" } ?? "Limit orders", what,
+                                      open.allSatisfy { $0.venue == "Jupiter" } && !open.isEmpty ? .jupiter : .near),
                                  step("near", "BACK · YOUR OWN ADDRESS", "What hasn't filled", "where it came from", .check)])
     }
 

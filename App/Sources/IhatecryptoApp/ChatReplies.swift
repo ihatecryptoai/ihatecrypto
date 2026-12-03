@@ -597,6 +597,16 @@ enum ChatText {
             link.link = URL(string: url)
             return link
         }
+        // «Settings › Modules › Swaps», «Settings › General»: a link that opens that tab (Studio's openURL, ihatecrypto-settings:).
+        replace(in: &s, #/Settings › (?:General|Trading agent|AI model|Wallet|Modules|Skills|Debugging)(?: › (?:Swaps|Earn · DeFi|Perps|Stocks & oil|Bridges|Payments))?/#) { said in
+            // One unbroken piece: a line that ends on «Settings ›» reads as cut.
+            var link = AttributedString(said.replacingOccurrences(of: " ", with: "\u{00A0}"))
+            let parts = said.components(separatedBy: " › ")
+            let tab = SettingsView.Tab.allCases.first { $0.title == parts[1] }?.rawValue ?? "general"
+            let kind = parts.count > 2 ? ModuleKind.allCases.first { $0.name == parts[2] }?.rawValue : nil
+            link.link = URL(string: "ihatecrypto-settings:\(tab)" + (kind.map { "/\($0)" } ?? ""))
+            return link
+        }
         replace(in: &s, #/0x[0-9a-fA-F]{40,64}/#) { hex in
             var short = AttributedString("\(hex.prefix(6))…\(hex.suffix(4))")
             short.inlinePresentationIntent = .code

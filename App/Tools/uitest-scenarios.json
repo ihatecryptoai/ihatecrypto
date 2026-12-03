@@ -1983,5 +1983,32 @@
       "balance": "bitcoinSpendable",
       "at_least": 8.5e-05
     }
+  },
+  {
+    "name": "limit ladder on Solana → asked Jupiter or NEAR Intents, two cards with their fees, nothing drawn",
+    "smoke": true,
+    "send": [
+      "продай 0.2 SOL лесенкой по 300/310"
+    ],
+    "expect": {
+      "no_pending": true,
+      "reply_contains": "Jupiter",
+      "cards_in_chat": 2,
+      "cards_contain": "NEAR Intents"
+    }
+  },
+  {
+    "name": "Jupiter limit order with its module off → said where to turn it on, nothing drawn",
+    "smoke": true,
+    "defaults": {
+      "modules": "protocol.jupiterLimit=0"
+    },
+    "send": [
+      "лимитка через джупитер: купи SOL по 30 на 5$"
+    ],
+    "expect": {
+      "no_pending": true,
+      "reply_contains": "Settings › Modules"
+    }
   }
 ]

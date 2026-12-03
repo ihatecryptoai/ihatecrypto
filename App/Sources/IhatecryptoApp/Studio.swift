@@ -185,6 +185,13 @@ struct StudioView: View {
         // Web links on the canvas and in the chat (a chart, an explorer, a transaction) open beside the canvas; the
         // rest (mail, apps) go to the system. Settings isn't under this: signing in goes through the browser.
         .environment(\.openURL, OpenURLAction { url in
+            // «Settings › Modules › Swaps» in a reply (ChatReplies): that tab, and the kind of moves picked on it.
+            if url.scheme == "ihatecrypto-settings" {
+                let parts = url.absoluteString.dropFirst("ihatecrypto-settings:".count).split(separator: "/").map(String.init)
+                if parts.count > 1 { UserDefaults.standard.set(parts[1], forKey: "modulesPick") }
+                MainActor.assumeIsolated { ws.openSettings(parts.first.flatMap(SettingsView.Tab.init(rawValue:))) }
+                return .handled
+            }
             guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return .systemAction }
             MainActor.assumeIsolated { ws.openWeb(url) }
             return .handled

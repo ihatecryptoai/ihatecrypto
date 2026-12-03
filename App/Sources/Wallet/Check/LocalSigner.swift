@@ -136,7 +136,7 @@ func moveMoney(_ text: String) async throws {
     // Read-only commands and the allocation plan run without --yes; the plan executes only with it.
     switch command {
     // Jupiter DCA without --yes: built, guarded and simulated, not signed.
-    case .yields, .allocate, .rebalance, .pay, .jupiterDCA, .jupiterDCACancel, .jupiterDCAOrders: break
+    case .yields, .allocate, .rebalance, .pay, .jupiterDCA, .jupiterDCACancel, .jupiterDCAOrders, .jupiterLimit: break
     default: guard send else { print("Add --yes."); return }
     }
     // `DRY_SOLANA=<address>`: a dry run for a wallet whose key lives in the signer (the test wallet does now).
@@ -148,6 +148,10 @@ func moveMoney(_ text: String) async throws {
     case .jupiterDCA(let asset, let usdc, let orders, let every):
         print(try await executor.jupiterDCA(asset, usdc: usdc ?? 0, orders: orders ?? WalletCommand.jupiterDCAOrders(for: usdc ?? 0), every: every, dryRun: !send))
     case .jupiterDCACancel(let asset): print(try await executor.cancelJupiterDCA(asset, dryRun: !send))
+    // A Jupiter limit order without --yes: built, read back, guarded and simulated, not signed. Its coin by ticker is one of
+    // the fixed list here (the app looks others up).
+    case .jupiterLimit(let sell, let asset, let price, let amount, let days):
+        print(try await executor.jupiterLimitOrder(sell: sell, asset: asset, price: price, amount: amount, days: days, dryRun: !send))
     case .jupiterDCAOrders:
         for o in try await executor.jupiterDCAOrders() {
             print("\(o.key): \(Fmt.num(o.used))/\(Fmt.num(o.deposited)) spent, \(Fmt.num(o.perCycle)) every \(WalletCommand.everyText(o.every)), \(o.fills) fills, received \(Fmt.num(o.received, maxFraction: 9))")

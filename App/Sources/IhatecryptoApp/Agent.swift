@@ -546,7 +546,16 @@ extension Workspace {
         defer { snapshotCanvas(); saveCanvas() }
         // «Send anyway» on a move the loss cap stopped: the same move, that loss accepted with a quarter more for prices
         // moving meanwhile; Touch ID still signs it.
-        if option.command.hasPrefix(Self.moduleOn) || option.command == Self.moduleKeepOff { answerNewModules(option.command); return }
+        if option.command.hasPrefix(Self.moduleOn) || option.command == Self.moduleKeepOff {
+            // A venue card that was off (LimitVenues): the switch, then the orders, once it's really on.
+            let parts = option.command.components(separatedBy: Self.moduleThen)
+            answerNewModules(parts[0])
+            let id = String(parts[0].dropFirst(Self.moduleOn.count))
+            if parts.count == 2, Modules.current.choices[id] == true, await !runCanonical(parts[1], userText: steps.userText, before: intent) {
+                reply(say("ihatecrypto can’t do “\(parts[1])” yet — nothing moved.", "ihatecrypto пока не умеет «\(parts[1])» — ничего не ушло."))
+            }
+            return
+        }
         if option.command.hasPrefix(Self.openVia) { await chooseOpening(option.command); return }
         if option.command == Self.tradingKeyOn { await enableAgent(); return }
         if option.command == Self.jevOpenRouterOn || option.command == Self.jevOpenRouterOff {

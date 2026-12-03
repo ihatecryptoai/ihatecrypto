@@ -596,6 +596,8 @@ final class Workspace {
     @ObservationIgnored var ollamaUpdated = false
     /// The recurring buy the two ways were offered for: picking «in the app» brings it back and it goes ahead.
     @ObservationIgnored var dcaChoice: WalletCommand?
+    /// The limit orders just offered on NEAR Intents (LimitVenues), as one canonical: picked, they go without asking again.
+    @ObservationIgnored var limitChoice: String?
     /// Commands scheduled for later or on repeat («in 1 week: rebalance USDC»), per wallet; `watch` runs them (Tasks.swift).
     var tasks: [ScheduledTask] = TaskSeal.tasks(forKey: Workspace.scoped("tasks")).tasks {
         didSet { TaskSeal.save(try? JSONEncoder().encode(tasks), forKey: Workspace.scoped("tasks", activeWalletID)) }

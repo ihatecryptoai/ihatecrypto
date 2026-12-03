@@ -6,6 +6,7 @@ import GuardJev
 import HyperliquidSigning
 import IhatecryptoCore
 import JupiterSwap
+import OneClickKit
 import SignerAPI
 import SwiftUI
 import TradeExecution
@@ -612,14 +613,16 @@ extension Workspace {
                       note: "NEAR Intents · limit order · private")
                 limitOrderList = await ownLimitOrders(e).flatMap { $0.isEmpty ? nil : $0 }
                 limitFollowed = nil   // a failed read here: the loop reads them again
+            case .jupiterLimit(let sell, let asset, let price, let amount, let days):
+                reply(try await e.jupiterLimitOrder(sell: sell, asset: asset, price: price, amount: amount, days: days), note: "Jupiter · limit order · on Solana")
+                limitOrderList = await ownLimitOrders(e).flatMap { $0.isEmpty ? nil : $0 }
             case .limitOrders:
                 let list = await ownLimitOrders(e) ?? []
                 limitOrderList = list.isEmpty ? nil : list
                 reply(Self.limitListWords(list).map { say($0.en, $0.ru) } ?? say("No open limit orders.", "Открытых лимитных ордеров нет."))
                 return
             case .limitCancel(let coin):
-                if nearAddress == nil { nearAddress = try? await SignerClient().send(.nearAddress).nearAddress }
-                reply(try await e.cancelLimitOrders(coin, near: nearAddress), note: "NEAR Intents · limit orders")
+                reply(try await cancelLimits(coin, e), note: "limit orders")
                 limitOrderList = await ownLimitOrders(e).flatMap { $0.isEmpty ? nil : $0 }
                 limitFollowed = nil
             case .robinhoodToSolana(let amount): reply(try await e.evmToSolana(.robinhood, usdc: amount), note: "Relay · Robinhood → Solana")
@@ -784,11 +787,49 @@ extension Workspace {
         await refresh()
     }
 
-    /// This wallet's open limit orders for the board: empty for none, nil when 1Click didn't answer. The NEAR account,
-    /// which only the signer names, counts as one of its addresses.
+    /// This wallet's open limit orders for the board, 1Click's (with its key) and Jupiter's: empty for none, nil when
+    /// neither answered. The NEAR account, which only the signer names, counts as one of its addresses.
     func ownLimitOrders(_ e: Executor) async -> [Executor.LimitOrderView]? {
-        if nearAddress == nil { nearAddress = try? await SignerClient().send(.nearAddress).nearAddress }
-        return (try? await e.limitOrders(near: nearAddress))?.map(\.view)
+        if OneClick.key != nil, nearAddress == nil { nearAddress = try? await SignerClient().send(.nearAddress).nearAddress }
+        let near = nearAddress
+        async let jupiter = try? e.jupiterLimitOrders()
+        let oneClick = OneClick.key == nil ? [] : (try? await e.limitOrders(near: near))?.map(\.view)
+        let j = await jupiter
+        // Without the key 1Click isn't asked: then Jupiter's read alone says whether there's an answer.
+        if j == nil, OneClick.key == nil || oneClick == nil { return nil }
+        return (oneClick ?? []) + (j ?? [])
+    }
+
+    /// Cancels open orders on both venues: Jupiter's are closed by transactions of the wallet's own (money only comes
+    /// back), 1Click's by its key. `coin`: as `limitCancel` holds it (nil, a coin, «id:<id>»; Jupiter's ids are «jup:…»).
+    func cancelLimits(_ coin: String?, _ e: Executor) async throws -> String {
+        let id = coin.flatMap { $0.hasPrefix("id:") ? String($0.dropFirst(3)) : nil }
+        var said: [String] = [], gone = false
+        if id.map({ !$0.hasPrefix("jup:") }) ?? true, OneClick.key != nil {
+            if nearAddress == nil { nearAddress = try? await SignerClient().send(.nearAddress).nearAddress }
+            do {
+                let line = try await e.cancelLimitOrders(coin, near: nearAddress)
+                if !line.hasPrefix("No open") && !line.hasPrefix("That limit order") { said.append(line); gone = true }
+            } catch { said.append(error.localizedDescription) }
+        }
+        if let id, !id.hasPrefix("jup:"), OneClick.key == nil {
+            said.append("That order is NEAR Intents': closing it needs the NEAR Intents key (Settings › General).")
+        }
+        if id.map({ $0.hasPrefix("jup:") }) ?? true {
+            do {
+                let j = try await e.cancelJupiterLimits(id: id.map { String($0.dropFirst(4)) }, coin: id == nil ? coin : nil)
+                if !j.done.isEmpty {
+                    gone = true
+                    said.append("Closed on Jupiter: \(j.done.joined(separator: ", ")). What they held is back in the wallet with their rent.")
+                }
+                if !j.failed.isEmpty { said.append("Not closed: \(j.failed.joined(separator: ". ")).") }
+            } catch { said.append("Jupiter's orders weren't read: \(error.localizedDescription)") }
+        }
+        guard gone || !said.isEmpty else {
+            return id != nil ? "That limit order isn't open any more." : coin.map { "No open limit order on \($0)." } ?? "No open limit orders."
+        }
+        if !gone { throw ExecutionError(said.joined(separator: " ")) }
+        return said.joined(separator: " ")
     }
 
     /// The two cards after a move the loss cap stopped: what they carry instead of a chat command.

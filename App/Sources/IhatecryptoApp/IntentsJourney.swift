@@ -308,10 +308,15 @@ extension Workspace {
     /// Why a private swap can't be drawn: Confidential Intents needs the NEAR Intents partner key.
     func privateSwapRefusal(_ c: WalletCommand) -> String? {
         switch c {
-        case .limitOrder, .limitOrders, .limitCancel:
+        // The list and the cancel read and close Jupiter's orders too, key or not (Workspace.ownLimitOrders).
+        case .limitOrders, .limitCancel: return nil
+        case .limitOrder:
             guard OneClick.key == nil else { return nil }
-            return say("Limit orders go through NEAR Intents and belong to its partner key: add one in Settings › General › NEAR Intents key (made at https://partners.near-intents.org → API Keys).",
-                       "Лимитные ордера идут через NEAR Intents и привязаны к его партнёрскому ключу: добавь ключ в Settings › General › NEAR Intents key (его делают на https://partners.near-intents.org → API Keys).")
+            let jupiter = c.onJupiter != nil
+            return say("Limit orders through NEAR Intents belong to its partner key: add one in Settings › General › NEAR Intents key (made at https://partners.near-intents.org → API Keys)."
+                       + (jupiter ? " Or put the order on Jupiter: say it with «via Jupiter»." : ""),
+                       "Лимитные ордера через NEAR Intents привязаны к его партнёрскому ключу: добавь ключ в Settings › General › NEAR Intents key (его делают на https://partners.near-intents.org → API Keys)."
+                       + (jupiter ? " Или выставь ордер на Jupiter: скажи «через Jupiter»." : ""))
         default: break
         }
         guard case .swapPrivately = c, OneClick.key == nil else { return nil }

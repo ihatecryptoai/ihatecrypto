@@ -290,17 +290,19 @@ extension Workspace {
             let settled = await e.syncLimitJournal(only: Set(limitPayouts.keys))
             for (id, ticks) in limitPayouts { limitPayouts[id] = settled.contains(id) || ticks <= 1 ? nil : ticks - 1 }
         }
-        guard let shown = limitOrderList, !shown.isEmpty,
+        // 1Click's orders are followed here; Jupiter's stay on the board until it's read again (their fill is money arriving).
+        guard let shown = limitOrderList, shown.contains(where: { $0.venue == "1Click" }),
               let now = try? await e.limitOrders(near: nearAddress, sync: false).map(\.view) else { return }
         var left: [(Executor.LimitOrderView, Executor.LimitOrderEnd)] = []
-        for o in shown where !now.contains(where: { $0.id == o.id }) {
+        for o in shown where o.venue == "1Click" && !now.contains(where: { $0.id == o.id }) {
             // Unread: the board stays as it was and the next tick asks again, so a fill is never missed.
             guard let end = await e.limitOrderEnd(o.id) else { return }
             left.append((o, end))
         }
         // Changed meanwhile (a cancel, a new order, another wallet): this read is the old one's.
         guard limitOrderList == shown, previewWallet?.solana == w.solana else { return }
-        limitOrderList = now.isEmpty ? nil : now
+        let kept = now + shown.filter { $0.venue != "1Click" }
+        limitOrderList = kept.isEmpty ? nil : kept
         for (o, _) in left { limitPayouts[o.id] = 20 }
         for (o, end) in left where ["FILLED", "EXPIRED"].contains(end.status) {
             let lines = Self.limitEndWords(o, end)
@@ -438,6 +440,10 @@ extension Workspace {
         case .limitOrder(sell: true, coin: "NEAR", on: "near", price: _, amount: let asked, usdcOn: _, days: _) where !inChain:
             return lacks(near, asked, "NEAR", "NEAR")
         case .limitOrder(sell: true, coin: "SOL", on: "solana", price: _, amount: let asked, usdcOn: _, days: _) where !inChain:
+            return lacks(solana?.sol, asked, "Solana", "SOL")
+        case .jupiterLimit(sell: false, asset: _, price: _, amount: let asked, days: _) where !inChain:
+            return lacks(solana?.usdc, asked, "Solana")
+        case .jupiterLimit(sell: true, asset: let a, price: _, amount: let asked, days: _) where !inChain && a == SpotAsset.all[0]:
             return lacks(solana?.sol, asked, "Solana", "SOL")
         case .usdt(let net, _, let asked, _) where !inChain:
             return lacks(heldUSDT(net), asked, WalletCommand.placeName(net), "USDT")

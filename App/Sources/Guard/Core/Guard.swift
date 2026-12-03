@@ -84,6 +84,9 @@ public enum SolanaGuard {
     public static let jupiterLend = "jup3YeL8QhtSx1e253b2FDvsMNC87fDrgQZivbrndc9"
     /// Jupiter's on-chain DCA (Recurring v1): open_dca_v2 and close_dca on the user's own order account.
     public static let jupiterDCA = "DCA265Vj8a9CEuX1eb1LWRnDT7uK6q1xMipnNyatn23M"
+    /// Jupiter's on-chain limit orders (Trigger v1, «Jupiter Limit Order V2»): initialize_order and cancel_order on the
+    /// wallet's own order account.
+    public static let jupiterLimit = "j1o2qRpjcyUwEvwtcfhEQefh773ZgjxcVRry7LDqg5X"
     /// JupiterZ, Jupiter's market makers (its order engine, jup-ag/rfq-webhook-toolkit): one instruction, `fill`, where the
     /// maker pays the fee, signs first and swaps with the taker at its quoted price.
     public static let jupiterZ = "61DFfeTKM7trxYcPQCM78bJ794ddZprZpAwAnLiwTpYH"
@@ -207,6 +210,34 @@ public enum SolanaGuard {
     /// Jupiter's recurring orders (DCA): open_dca_v2 and close_dca only, read by their accounts (its IDL; no source is
     /// public). Measured on mainnet 2026-10-23: the program refuses another payee, and the signer checks it as well.
     static let jupiterDCAOpen = "8e772b6da2340bb1", jupiterDCAClose = "16072162a8b722f3"
+    /// Jupiter's limit orders: initialize_order and cancel_order only, read by their accounts and arguments (its Anchor IDL,
+    /// on chain at AT3kDBuU…, read 2026-12-04, and an order Jupiter's API built that day).
+    static let jupiterLimitOpen = "856e4aaf709ff59f", jupiterLimitCancel = "5f81edf00831df84"
+
+    /// An opening's arguments: unique_id, making_amount, taking_amount (u64 each), expired_at (Option<i64>), fee_bps and
+    /// slippage_bps (Option<u16>). nil for data too short to hold them.
+    public static func jupiterLimitArgs(_ d: Data) -> (id: UInt64, making: UInt64, taking: UInt64, expires: Int64?, feeBps: UInt16, slippageBps: UInt16)? {
+        guard d.count >= 33 else { return nil }
+        var at = 32
+        func option(_ size: Int) -> UInt64?? {
+            guard at < d.count else { return nil }
+            let tag = d[d.startIndex + at]
+            at += 1
+            if tag == 0 { return .some(nil) }
+            guard tag == 1, at + size <= d.count else { return nil }
+            defer { at += size }
+            return .some((0..<size).reduce(UInt64(0)) { $0 | UInt64(d[d.startIndex + at + $1]) << (8 * $1) })
+        }
+        guard let expires = option(8), let fee = option(2), let slippage = option(2) else { return nil }
+        return (le64(d, 8), le64(d, 16), le64(d, 24), expires.map { Int64(bitPattern: $0) }, UInt16(fee ?? 0), UInt16(slippage ?? 0))
+    }
+
+    /// The wallet's order account for this id: ["order", maker, id] under the program.
+    public static func jupiterLimitOrder(maker: String, id: UInt64) -> String? {
+        guard let m = try? Base58.decode(maker), let p = try? Base58.decode(jupiterLimit) else { return nil }
+        let seed = withUnsafeBytes(of: id.littleEndian) { Data($0) }
+        return (try? SPL.programAddress(seeds: [Data("order".utf8), m, seed], program: p)).map(Base58.encode)
+    }
 
     /// The owner's plain obligation on a Kamino market: seeds [tag 0, id 0, owner, market, default, default] (klend
     /// handler_init_obligation.rs). An instruction on it acts on that market (has_one = lending_market), whatever market
@@ -226,7 +257,7 @@ public enum SolanaGuard {
     public static let lookupTableProgram = "AddressLookupTab1e1111111111111111111111111"
     public static let knownPrograms: [String: String] = [
         system: "System", computeBudget: "Compute Budget", SPL.tokenProgram: "SPL Token", SPL.token2022Program: "SPL Token-2022",
-        SPL.associatedTokenProgram: "Associated Token", jupiterSwap: "Jupiter Swap", jupiterLend: "Jupiter Lend Earn", jupiterDCA: "Jupiter DCA", jupiterZ: "JupiterZ",
+        SPL.associatedTokenProgram: "Associated Token", jupiterSwap: "Jupiter Swap", jupiterLend: "Jupiter Lend Earn", jupiterDCA: "Jupiter DCA", jupiterLimit: "Jupiter Limit Order", jupiterZ: "JupiterZ",
         relayDepository: "Relay Depository", kaminoLend: "Kamino Lend", kaminoVault: "Kamino Vault", kaminoFarms: "Kamino Farms",
         lookupTableProgram: "Address Lookup Table",
     ]
@@ -467,6 +498,38 @@ public enum SolanaGuard {
                 v.checks.append(kind == jupiterDCAOpen
                     ? "Jupiter DCA order of yours: \(units(le64(ix.data, 16), coin)) → the order, \(units(le64(ix.data, 24), coin)) a swap, and what it buys is yours."
                     : "Closes your Jupiter DCA order: what's left comes back to you.")
+            case jupiterLimit:
+                let kind = ix.data.prefix(8).hex
+                if kind == jupiterLimitCancel {
+                    // signer 0, maker 1, order 2, input_mint_reserve 3, maker_input_mint_account 4, input_mint 5: what's left
+                    // comes back to the wallet's own account for the coin it put in.
+                    guard account(0) == policy.owner, account(1) == policy.owner, ownTokenAccount(account(4), owner: policy.owner, mint: account(5)),
+                          policy.trustLookupTables || account(4).map(staticKeys.contains) == true else {
+                        v.problems.append("Instruction \(n + 1): a Jupiter limit order cancel that doesn't pay back your own account.")
+                        continue
+                    }
+                    v.checks.append("Closes your Jupiter limit order: what's left comes back to you.")
+                    continue
+                }
+                // payer 0, maker 1, order 2, input_mint_reserve 3, maker_input_mint_account 4, fee 5, referral 6, input_mint 7,
+                // output_mint 8. The money leaves the wallet's own account for the coin into the reserve of the wallet's own
+                // order, which pays a fill to its maker and a cancel back to it. No integrator fee and no slippage: the
+                // order's taking_amount is what a fill must bring (Jupiter's 0.1% comes off it).
+                guard kind == jupiterLimitOpen, let args = jupiterLimitArgs(ix.data), let input = account(7), let output = account(8),
+                      account(0) == policy.owner, account(1) == policy.owner, ownTokenAccount(account(4), owner: policy.owner, mint: input),
+                      let order = jupiterLimitOrder(maker: policy.owner, id: args.id), account(2) == order,
+                      ownTokenAccount(account(3), owner: order, mint: input) else {
+                    v.problems.append("Instruction \(n + 1): a Jupiter limit order instruction that isn't your own order's opening or closing (\(kind)).")
+                    continue
+                }
+                guard args.feeBps == 0, args.slippageBps == 0, args.making > 0, args.taking > 0 else {
+                    v.problems.append("Instruction \(n + 1): the Jupiter limit order takes a fee of \(args.feeBps) bps or a slippage of \(args.slippageBps) bps, or asks for nothing.")
+                    continue
+                }
+                // It fills later at the rate it names, with no one checking again: the opening asks afresh like a swap.
+                v.swaps = true
+                let until = args.expires.map { " until \(ISO8601DateFormatter().string(from: Date(timeIntervalSince1970: TimeInterval($0))).prefix(10))" } ?? ""
+                v.checks.append("Jupiter limit order of yours: \(units(args.making, input)) → the order, for at least \(units(args.taking, output))\(until), paid to you.")
             case kaminoLend, kaminoVault, kaminoFarms:
                 let kind = ix.data.prefix(8).hex
                 if program == kaminoVault ? !kaminoVaultAllowed.contains(kind) : program == kaminoFarms ? !kaminoFarmsAllowed.contains(kind)

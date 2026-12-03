@@ -1,8 +1,15 @@
 [
   {
     "version": "0.8.11",
-    "date": "2026-12-03",
+    "date": "2026-12-04",
     "stories": [
+      {
+        "title": "Limit orders and ladders: Jupiter or NEAR Intents",
+        "text": "«Buy SOL in a ladder at 120, 115 and 110 for 30 USDC» places one limit order per price, the money split evenly, under one Confirm. On Solana each order can rest on Jupiter, on-chain and filled whole at your price for 0.1%, from 5 USDC an order, or with NEAR Intents, hidden until it fills and filled in parts for 0.25%. The chat shows both with their fees and marks the cheaper one. Jupiter needs no key: the chat turns it on, or Settings › Modules › Swaps. NEAR Intents needs its key: Settings › General.",
+        "symbol": "stairs",
+        "color": "FF7A2F",
+        "try": "buy SOL in a ladder at 120, 115 and 110 for 30 USDC"
+      },
       {
         "title": "Which bitcoin: real or cbBTC",
         "text": "«Buy bitcoin for 50 USDC» now asks which one you mean. Real bitcoin lands at your own Bitcoin address: native BTC, not a wrapped token, and its card says so. cbBTC is Coinbase's token for BTC on Solana, faster and cheaper, and its card now names it cbBTC, not BTC. Real bitcoin needs its module: Settings › Modules › Bitcoin.",

@@ -167,6 +167,8 @@ extension Executor {
         public let until: Date?
         /// 1Click's price for what's left of it now (matchPrice), nil while unquoted.
         public var market: Decimal? = nil
+        /// Where it rests: «1Click» (NEAR Intents, private) or «Jupiter» (on Solana, its id «jup:<order account>»).
+        public var venue = "1Click"
         public var state: String { Executor.orderWords[status] ?? status.lowercased() }
     }
 

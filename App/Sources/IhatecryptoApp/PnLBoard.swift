@@ -187,7 +187,7 @@ struct PnLBoard: View {
                     heldHeadline
                 } else {
                     VStack(alignment: .leading, spacing: 3) {
-                        Text("Trading · \(r.period.title)").font(.ui(10)).foregroundStyle(.secondary)
+                        Text("Hyperliquid trading · \(r.period.title)").font(.ui(10)).foregroundStyle(.secondary)
                         Text(masked(signed(r.trading))).font(.ui(30, .heavy)).monospacedDigit()
                             .foregroundStyle(r.trading < 0 ? Brand.loss : Brand.profit)
                         Text(masked("realized after fees \(signed(r.realized)) · funding \(signed(r.funding))") + " · \(r.closedTrades) closed, \(r.wins) in profit")

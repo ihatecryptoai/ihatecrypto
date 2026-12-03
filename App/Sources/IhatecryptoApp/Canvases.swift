@@ -1281,6 +1281,9 @@ extension Workspace {
         case .jupiterDCACancel(let a?) where !a.resolved:
             guard let token = await spotToken(a, note: note) else { return }
             command = .jupiterDCACancel(token)
+        case .jupiterLimit(let sell, let a, let p, let x, let d) where !a.resolved:
+            guard let token = await spotToken(a, note: note) else { return }
+            command = .jupiterLimit(sell: sell, asset: token, price: p, amount: x, days: d)
         // Both sides of a Solana swap checked as a buy is, before the card draws.
         case .swapOn("solana", let a, let b, _):
             guard await solanaAsset(a, note: note) != nil, await solanaAsset(b, note: note) != nil else { return }

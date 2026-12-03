@@ -45,6 +45,7 @@ extension Workspace {
         case .swapPrivately(let a, let from, let b, let to, let amount): privateSwapRoute(command, a, from, b, to, amount)
         case .limitOrder(let sell, let coin, let on, let price, let amount, let usdcOn, let days):
             limitRoute(command, sell: sell, coin: coin, on: on, price: price, amount: amount, usdcOn: usdcOn, days: days)
+        case .jupiterLimit(let sell, let a, let price, let amount, let days): jupiterLimitRoute(command, sell: sell, asset: a, price: price, amount: amount, days: days)
         case .limitCancel(let coin): limitCancelRoute(coin)
         case .sweepDust(let under): dustRoute(under)
         case .revokeApproval(let place, let token, let spender, let permit2): revokeRoute(place, token, spender, permit2)
@@ -307,6 +308,7 @@ extension Workspace {
         case .crossSwap(let a, let from, let b, let to, let x): await quoteCross(command, a, from, b, to, x); return
         case .swapPrivately(let a, let from, let b, let to, let x): await quotePrivateSwap(command, a, from, b, to, x); return
         case .limitOrder(let sell, let coin, let on, let price, let x, let usdcOn, _): await quoteLimit(command, sell, coin, on, price, x, usdcOn); return
+        case .jupiterLimit(let sell, let a, let price, let x, _): await quoteJupiterLimit(command, sell, a, price, x); return
         // A move between networks: what each bridge lands, costs and takes, the one it goes by first. Not a priced swap:
         // Confirm doesn't wait for it, and the executor asks them all again before signing.
         case .usdt(let from, let to, let x, let layerZero):
@@ -434,6 +436,7 @@ extension Workspace {
         if case .sendToken = c { return best.gets }   // a coin bought on the way: its cost in USDC, the fees, the time
         if case .sendPrivately = c { return best.gets }
         if case .limitOrder = c { return best.gets }   // it rests: nothing is got now, the market is the line
+        if case .jupiterLimit = c { return best.gets }
         // A loan's card is quoted with its health and debt, not with a coin it gets: «You get ≈ ∞ → 3.82» was the health.
         switch c {
         case .kaminoBorrow, .aaveBorrow, .aaveCollateral:
@@ -527,6 +530,20 @@ extension Workspace {
                 let atOnce = Executor.limitFillsAtOnce(sell: sell, price: price, market: market)
                 let gap = (price - market) / market * 100
                 swapQuote = (command, [("1Click", "\(coin) ≈ \(Fmt.usd(market)) now" + (atOnce ? " · fills at once: that's a swap" : " · \(gap > 0 ? "+" : "")\(Fmt.num(gap, maxFraction: 1))% away"), 0)])
+            }
+            try? await Task.sleep(for: .seconds(30))
+        }
+    }
+
+    /// A Jupiter limit order's market: what Jupiter gives for this size now, again every 30 s while the card waits.
+    func quoteJupiterLimit(_ command: WalletCommand, _ sell: Bool, _ asset: SpotAsset, _ price: Decimal, _ amount: Decimal) async {
+        guard let wallet = previewWallet else { return }
+        while !Task.isCancelled {
+            if let plan = try? await executor(wallet).jupiterLimitPlan(sell: sell, asset: asset, price: price, amount: amount), let market = plan.market {
+                guard !Task.isCancelled else { return }
+                let atOnce = Executor.limitFillsAtOnce(sell: sell, price: price, market: market)
+                let gap = (price - market) / market * 100
+                swapQuote = (command, [("Jupiter", "\(asset.symbol) ≈ \(Fmt.usd(market)) now" + (atOnce ? " · fills at once: that's a swap" : " · \(gap > 0 ? "+" : "")\(Fmt.num(gap, maxFraction: 1))% away"), 0)])
             }
             try? await Task.sleep(for: .seconds(30))
         }

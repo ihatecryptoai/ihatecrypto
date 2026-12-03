@@ -97,11 +97,11 @@ public enum ModuleKind: String, CaseIterable, Sendable {
 }
 
 public enum ModuleProtocol: String, CaseIterable, Sendable {
-    case jupiter, jupiterDCA, uniswap, kyberswap, jupiterLend, kamino, jitoSOL, aave, morpho, hlp, hlPerps, xyz, robinhoodStocks, relay, oneClick, mpp
+    case jupiter, jupiterDCA, jupiterLimit, uniswap, kyberswap, jupiterLend, kamino, jitoSOL, aave, morpho, hlp, hlPerps, xyz, robinhoodStocks, relay, oneClick, mpp
 
     public var kind: ModuleKind {
         switch self {
-        case .jupiter, .jupiterDCA, .uniswap, .kyberswap: .swaps
+        case .jupiter, .jupiterDCA, .jupiterLimit, .uniswap, .kyberswap: .swaps
         case .jupiterLend, .kamino, .jitoSOL, .aave, .morpho, .hlp: .earn
         case .hlPerps: .perps
         case .xyz, .robinhoodStocks: .stocks
@@ -113,7 +113,7 @@ public enum ModuleProtocol: String, CaseIterable, Sendable {
     /// The networks it can't work without. Relay's other end is checked per move (`Modules.refusal(_:via:)`).
     public var networks: [ModuleNetwork] {
         switch self {
-        case .jupiter, .jupiterDCA, .jupiterLend, .kamino, .jitoSOL, .relay: [.solana]
+        case .jupiter, .jupiterDCA, .jupiterLimit, .jupiterLend, .kamino, .jitoSOL, .relay: [.solana]
         // Uniswap works on Robinhood Chain, Base and Arbitrum: the network is checked per move.
         case .uniswap, .kyberswap: []
         case .robinhoodStocks: [.robinhood]
@@ -129,6 +129,7 @@ public enum ModuleProtocol: String, CaseIterable, Sendable {
         switch self {
         case .jupiter: "Jupiter"
         case .jupiterDCA: "Jupiter DCA"
+        case .jupiterLimit: "Jupiter limit orders"
         case .uniswap: "Uniswap"
         case .kyberswap: "KyberSwap"
         case .jupiterLend: "Jupiter Lend"
@@ -151,13 +152,14 @@ public enum ModuleProtocol: String, CaseIterable, Sendable {
         switch self {
         case .hlPerps: "BTC, ETH, SOL and more"
         case .jupiterDCA: "Solana · on-chain buys over time, from 100 USDC"
+        case .jupiterLimit: "Solana · on-chain limit orders and ladders, from 5 USDC an order, no key needed"
         case .xyz: "Oil, metals, stocks"
         case .relay: "Solana ⇄ Base · Arbitrum · Polygon · Ethereum · Robinhood · Tempo · HyperEVM · Optimism · BNB Chain"
         case .uniswap: "Base · Arbitrum · Polygon · Ethereum · Optimism · BNB Chain · Robinhood"
         case .kyberswap: "Base · Arbitrum · Polygon · Ethereum · Optimism · BNB Chain · HyperEVM"
         case .aave: "Base · Arbitrum · Polygon · Ethereum"
         case .morpho: "Base · Arbitrum · Ethereum"
-        case .oneClick: "NEAR ⇄ Solana"
+        case .oneClick: "NEAR ⇄ Solana · its limit orders need a NEAR Intents key: General › NEAR Intents key"
         case .mpp: "APIs, email, calls, letters · USDC on Tempo"
         default: networks.map(\.name).joined(separator: " · ")
         }
@@ -166,7 +168,7 @@ public enum ModuleProtocol: String, CaseIterable, Sendable {
     /// The logo in Logos/.
     public var logo: String {
         switch self {
-        case .jupiter, .jupiterDCA, .jupiterLend: "jup"
+        case .jupiter, .jupiterDCA, .jupiterLimit, .jupiterLend: "jup"
         case .uniswap: "uni"
         case .kyberswap: "kyber"
         case .kamino: "kamino"
@@ -318,6 +320,9 @@ public struct Modules: Equatable, Sendable {
         // or stop orders already resting, and bring money back: never refused.
         case .limitOrder(_, _, let on, _, _, let usdcOn, _):
             return isOn(.swaps) ? r(.oneClick, via: [on, usdcOn].compactMap(ModuleNetwork.init(place:)))
+                : ru ? "\(ModuleKind.swaps.name) выключены в Settings › Modules." : "\(ModuleKind.swaps.name) is off in Settings › Modules."
+        case .jupiterLimit:
+            return isOn(.swaps) ? r(.jupiterLimit)
                 : ru ? "\(ModuleKind.swaps.name) выключены в Settings › Modules." : "\(ModuleKind.swaps.name) is off in Settings › Modules."
         case .limitOrders, .limitCancel: return nil
         case .crossSwap(_, let from, _, let to, _):

@@ -343,6 +343,8 @@ extension Workspace {
 
     /// The two answers' cards, carried instead of a chat command.
     static let moduleOn = "turn on module ", moduleKeepOff = "keep the new modules off"
+    /// «turn on module <id>, then <command>»: a card that turns a new module on and does what it was for.
+    static let moduleThen = ", then "
 
     func answerNewModules(_ command: String) {
         var m = Modules.current

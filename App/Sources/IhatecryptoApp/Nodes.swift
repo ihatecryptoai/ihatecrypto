@@ -222,7 +222,7 @@ struct OneClickKeySection: View {
     @State private var adding = false
 
     var body: some View {
-        SettingsSection(icon: "key", title: "NEAR Intents key", line: "Lower fees on NEAR and cross-chain swaps through 1Click.") {
+        SettingsSection(icon: "key", title: "NEAR Intents key", line: "Needed for private swaps and NEAR Intents' limit orders, and lowers 1Click's fees.") {
             SettingsGroup {
                 SettingsRow(set ? "NEAR Intents: your partner key" : "NEAR Intents: no key — 0.25% more per swap", icon: "key", logo: "near",
                             info: "1Click, NEAR Intents' swap service, takes an extra 0.25% from every quote asked without a key. A free partner key at partners.near-intents.org switches it to the partner fees: 0.20%, and 0.01% on stablecoins and the same coin between networks.") {
@@ -255,6 +255,7 @@ struct OneClickKeySheet: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text("Why").font(.ui(13, .semibold))
                 Text("Buying and selling NEAR, and the moves between networks that go through NEAR Intents, are quoted by its 1Click service. Without a key it adds 0.25% to every quote. With a free partner key it charges its partner fees instead: 0.20%, and 0.01% on stablecoins and the same coin between networks.")
+                Text("Private swaps and limit orders through NEAR Intents need the key: the orders belong to it. Limit orders on Jupiter need no key: turn on Settings › Modules › Swaps › Jupiter limit orders.")
                 Text("The key only identifies you to 1Click: it can't move money or sign anything. It's kept in this Mac's Keychain.")
                     .foregroundStyle(.secondary)
             }
