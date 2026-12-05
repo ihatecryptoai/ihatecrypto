@@ -1985,10 +1985,11 @@
     }
   },
   {
-    "name": "limit ladder on Solana → asked Jupiter or NEAR Intents, two cards with their fees, nothing drawn",
+    "name": "limit ladder on Solana, said twice → asked Jupiter or NEAR Intents both times (2026-12-05: the second went to NEAR Intents unasked), two cards with their fees, nothing drawn",
     "smoke": true,
     "send": [
-      "продай 0.2 SOL лесенкой по 300/310"
+      "продай 0.06 SOL лесенкой по 300/310",
+      "продай 0.06 SOL лесенкой по 300/310"
     ],
     "expect": {
       "no_pending": true,

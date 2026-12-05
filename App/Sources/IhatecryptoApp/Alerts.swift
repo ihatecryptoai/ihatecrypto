@@ -270,6 +270,10 @@ nonisolated struct EquityPoint: Codable, Equatable {
     var wallet: String? = nil
     /// The P/L line's count at that moment (`PnLMarks`); nil in points kept before it was counted.
     var pnl: Decimal? = nil
+    /// `usd` is everything the wallet holds (`total`: gas, native coins and bitcoin in), read whole. nil in points kept
+    /// before 2026-12-05: those held the risk rules' `equity`, without SOL, ETH, BTC and native coins, and some were
+    /// half-read, so a swap of USDC into SOL or BTC read as a loss of all of it (the owner: «как будто неправильно считает»).
+    var whole: Bool? = nil
 }
 
 /// The P/L line's running count: what prices did to the holdings since counting began, and the holdings it was last
@@ -280,17 +284,15 @@ nonisolated struct PnLMarks: Codable {
 }
 
 extension Workspace {
-    /// Only when both main balances are in: a half-loaded portfolio would draw a false dip. The P/L count moves on every
-    /// pass, once everything is read: a half-read wallet would leave coins out of it.
+    /// Only once every read is in: a half-read wallet would draw a false dip and leave coins out of the P/L count. The
+    /// value is everything held (`total`), so a swap between coins doesn't move it.
     func recordEquity() {
-        guard solana != nil, hl != nil, let e = equity, e > 0 else { return }
-        if balanceReady {
-            let now = priceMarks
-            pnlMarks = PnLMarks(marks: now, pnl: pnlMarks.map { $0.pnl + PnL.priceEffect(from: $0.marks, to: now) } ?? 0)
-        }
+        guard balanceReady, let e = total, e > 0 else { return }
+        let now = priceMarks
+        pnlMarks = PnLMarks(marks: now, pnl: pnlMarks.map { $0.pnl + PnL.priceEffect(from: $0.marks, to: now) } ?? 0)
         if let last = equityHistory.last, Date().timeIntervalSince(last.at) < 600 { return }
         let cutoff = Date().addingTimeInterval(-30 * 86_400)
-        equityHistory = equityHistory.filter { $0.at > cutoff } + [EquityPoint(at: Date(), usd: e, wallet: pnlWallet, pnl: pnlMarks?.pnl)]
+        equityHistory = equityHistory.filter { $0.at > cutoff } + [EquityPoint(at: Date(), usd: e, wallet: pnlWallet, pnl: pnlMarks?.pnl, whole: true)]
         if let m = pnlMarks { LocalStore.save(m, Self.scoped("pnlmarks", activeWalletID) + ".json") }
     }
 
@@ -306,6 +308,7 @@ extension Workspace {
         add("sol", solana?.sol ?? 0, markets["SOL"]?.markPx)
         add("eth", gasETH, markets["ETH"]?.markPx)
         add("near", near, markets["NEAR"]?.markPx)
+        add("btc", bitcoin, markets["BTC"]?.markPx)
         for p in positions where p.size != 0 { add("perp:\(p.coin)", p.size, p.entry + p.unrealizedPnl / p.size) }
         return out
     }
@@ -314,7 +317,17 @@ extension Workspace {
     /// series was new on every pass and the sparkline redrew each time.
     func equitySeries(days: Double = 7) -> [EquityPoint] {
         let since = Date().addingTimeInterval(-days * 86_400)
-        return equityHistory.filter { $0.at >= since } + (equity.map { [EquityPoint(at: updatedAt ?? Date(), usd: $0)] } ?? [])
+        return Self.portfolioPoints(equityHistory.filter { $0.at >= since }, wallet: nil, now: balanceReady ? total : nil, pnl: nil, at: updatedAt ?? Date())
+            .map { EquityPoint(at: $0.at, usd: $0.usd) }
+    }
+
+    /// The portfolio's value over time, for its change: only points of everything held, read whole (`whole`), of this
+    /// wallet when one is named, then the value now (`pnl`: the P/L line's count now). An older point beside a whole one
+    /// would count SOL, ETH and BTC as money that came in.
+    nonisolated static func portfolioPoints(_ history: [EquityPoint], wallet: String?, now: Decimal?, pnl: Decimal?,
+                                            at: Date) -> [(at: Date, usd: Decimal, pnl: Decimal?)] {
+        history.filter { $0.whole == true && (wallet == nil || $0.wallet == wallet) }.map { (at: $0.at, usd: $0.usd, pnl: $0.pnl) }
+            + (now.map { [(at: at, usd: $0, pnl: pnl)] } ?? [])
     }
 
     /// The P/L line over the last `days` (`usd` is the P/L) plus the count now: top-ups and transfers don't move it.
@@ -327,10 +340,11 @@ extension Workspace {
         return last.usd - first.usd
     }
 
-    func pnlSeries(days: Double = 7) -> [EquityPoint] {
+    /// `now` false: up to the last point kept, where a change that has no value now ends too.
+    func pnlSeries(days: Double = 7, now: Bool = true) -> [EquityPoint] {
         let since = Date().addingTimeInterval(-days * 86_400)
         return equityHistory.filter { $0.at >= since }.compactMap { p in p.pnl.map { EquityPoint(at: p.at, usd: $0) } }
-            + (pnlMarks.map { [EquityPoint(at: updatedAt ?? Date(), usd: $0.pnl)] } ?? [])
+            + (now ? pnlMarks.map { [EquityPoint(at: updatedAt ?? Date(), usd: $0.pnl)] } ?? [] : [])
     }
 }
 

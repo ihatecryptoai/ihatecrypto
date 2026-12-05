@@ -100,12 +100,19 @@ extension Workspace {
         async let fundingCall = TradeHistory.funding(user: hlAddress)
         let fills = (try? await fillsCall) ?? [], funding = (try? await fundingCall) ?? []
         let unrealized = Dictionary(positions.map { ($0.coin, $0.unrealizedPnl) }, uniquingKeysWith: +)
-        // This wallet's points only (older, untagged ones may be another wallet's), and the value now.
-        let equity = (equityHistory.filter { $0.wallet == pnlWallet } + (self.equity.map { [EquityPoint(at: Date(), usd: $0)] } ?? []))
-            .map { (at: $0.at, usd: $0.usd) }
-        let flows = ((LocalStore.load("flows.json") as [PnL.Flow]?) ?? []).filter { $0.wallet == pnlWallet }
-        // The portfolio line at the same moment as the value now (equity points are kept 30 days).
-        let series = pnlSeries(days: 31)
+        // This wallet's points of everything held, and the value now once every read is in.
+        let points = Self.portfolioPoints(equityHistory, wallet: pnlWallet, now: balanceReady ? total : nil, pnl: pnlMarks?.pnl, at: Date())
+        let equity = points.map { (at: $0.at, usd: $0.usd) }
+        let recorded = ((LocalStore.load("flows.json") as [PnL.Flow]?) ?? []).filter { $0.wallet == pnlWallet }
+        // What was recorded, and what came or went with nobody recording it (any coin, any network, the app closed).
+        // The value without a mark in the portfolio line (lending, vaults, Kamino's collateral and debt): a perp's mark is
+        // its size, not value held, so it isn't taken off.
+        let marked = priceMarks.filter { !$0.key.hasPrefix("perp:") }.values.reduce(Decimal(0)) { $0 + $1.amount * $1.price }
+        let loose = balanceReady ? max(0, (total ?? 0) - marked) : 0
+        let flows = recorded + PnL.unrecorded(points, recorded: recorded, fills: fills.map(\.time), funding: funding, loose: loose)
+        // The portfolio line at the same moment as the value now, or the last point kept without one (equity points are
+        // kept 30 days): the change and its prices part end together.
+        let series = pnlSeries(days: 31, now: balanceReady)
         // Off the main thread: each period goes over every fill (up to 2,000) again.
         let reports = await Task.detached {
             var out: [PnL.Period: PnL.Report] = [:]

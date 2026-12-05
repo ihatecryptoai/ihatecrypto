@@ -1,4 +1,5 @@
 import Foundation
+import IhatecryptoCore
 @testable import IhatecryptoApp
 import Testing
 
@@ -29,5 +30,20 @@ import Testing
         // Points before the P/L was counted: the line starts 10 minutes after the change, so no split.
         #expect(Workspace.pricesChange(Array(line.dropFirst()), since: t0) == nil)
         #expect(Workspace.pricesChange([line[0]], since: t0) == nil)
+    }
+
+    /// Points kept before 2026-12-05 held the risk rules' equity (no SOL, ETH or BTC): beside a point of everything held,
+    /// 150 USDC swapped into BTC read as −$150. Only whole points of this wallet count, then the value now.
+    @Test func theChangeCountsOnlyPointsOfEverythingHeld() {
+        let t0 = Date(timeIntervalSince1970: 1_800_000_000)
+        let history = [EquityPoint(at: t0, usd: 2850, wallet: "0xa"),
+                       EquityPoint(at: t0.addingTimeInterval(600), usd: 3000, wallet: "0xa", whole: true),
+                       EquityPoint(at: t0.addingTimeInterval(900), usd: 50, wallet: "0xb", whole: true)]
+        let points = Workspace.portfolioPoints(history, wallet: "0xa", now: 3000, pnl: nil, at: t0.addingTimeInterval(1200)).map { (at: $0.at, usd: $0.usd) }
+        #expect(points.map(\.usd) == [3000, 3000])
+        let r = PnL.report(.all, now: t0.addingTimeInterval(1200), fills: [], funding: [], unrealized: [:], equity: points, flows: [])
+        #expect(r.change == 0 && r.changeSince == t0.addingTimeInterval(600))
+        // Not read whole now: no value now, the change runs to the last whole point.
+        #expect(Workspace.portfolioPoints(history, wallet: "0xa", now: nil, pnl: nil, at: t0).count == 1)
     }
 }

@@ -10,16 +10,14 @@ extension Workspace {
     /// The orders a canonical command places on Solana with no venue named: one limit order, a ladder, or such orders
     /// joined by «then». nil for anything else, a venue named («Jupiter …», «… privately»), or the way just picked.
     func limitVenueOrders(_ canonical: String) -> [WalletCommand]? {
-        // The latch lets the NEAR Intents card's own command through once; anything else that comes first ends it.
-        let latch = limitChoice
-        limitChoice = nil
         guard !canonical.contains(/(?i)\bprivately\b|1click|near\s+intents|jupiter/) else { return nil }
         let steps = (ChatRouter.steps(canonical) ?? [canonical]).flatMap { WalletCommand.ladder($0) ?? [$0] }
         let orders = steps.compactMap(WalletCommand.parse)
         // Under Jupiter's $5 an order only NEAR Intents can: nothing to compare.
         guard !orders.isEmpty, orders.count == steps.count, orders.allSatisfy({ $0.onJupiter != nil }),
               Self.limitSizes(orders).allSatisfy({ $0 >= JupiterTrigger.minimumUSD }) else { return nil }
-        if latch == Self.joined(orders) { return nil }
+        // The offer's NEAR Intents card, while its press runs (`pick`): that venue is picked.
+        if limitChoice == Self.joined(orders) { return nil }
         return orders
     }
 
@@ -60,7 +58,7 @@ extension Workspace {
         let jupiterOK = !jupiterOff || jupiterNew, oneClickOK = !noKey
         let jupiterFirst = jupiterOK && (!oneClickOK || fees.jupiter <= fees.oneClick)
         let jupiterChain = Self.joined(orders.compactMap(\.onJupiter)), oneClickChain = Self.joined(orders)
-        limitChoice = oneClickChain
+        limitOffer = oneClickChain
         let many = n > 1
         func fee(_ x: Decimal) -> String { x < Decimal(string: "0.01")! ? say("under $0.01", "меньше $0.01") : "≈ " + Fmt.usd(x) }
         // 2 ордера, 5 ордеров, 21 ордер.

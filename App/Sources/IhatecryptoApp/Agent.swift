@@ -587,6 +587,8 @@ extension Workspace {
             await Executor.$lossAccepted.withValue(costly.stop.lost * Decimal(string: "1.25")! + Decimal(string: "0.05")!) { await move(costly.command) }
             return
         }
+        limitChoice = option.command == limitOffer ? option.command : nil
+        defer { limitChoice = nil }
         if await !runCanonical(option.command, userText: steps.userText, before: intent) {
             reply(say("ihatecrypto can’t do “\(option.command)” yet — nothing moved.", "ihatecrypto пока не умеет «\(option.command)» — ничего не ушло."))
         }

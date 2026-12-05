@@ -49,6 +49,28 @@ public enum PnL {
         a.reduce(0) { sum, held in b[held.key].map { sum + held.value.amount * ($0.price - held.value.price) } ?? sum }
     }
 
+    /// Money that came in or left between neighbouring points of the portfolio's value with nobody recording it (a
+    /// transfer of any coin, from outside or out, on any network, or while the app was closed): the jump of the value
+    /// that prices (`pnl`, the portfolio line's count) don't explain, less what was recorded and the funding paid in
+    /// between. Measured on the owner's history, 2026-12-05: of 3,657 neighbours 99% are within $0.14, the transfers and
+    /// read holes $1–$845. A span with a Hyperliquid fill is trading (fees, a stop closed while the app was shut). `loose`:
+    /// the value that moves with prices the line can't see (collateral on Kamino, vaults): a jump within 3% of it is
+    /// taken for such a move.
+    // ponytail: a swap's cost or a liquidation outside Hyperliquid above the threshold reads as money moved; tell them
+    // apart by the journal's own moves and the lending positions if that shows.
+    public static func unrecorded(_ points: [(at: Date, usd: Decimal, pnl: Decimal?)], recorded: [Flow], fills: [Date],
+                                  funding: [Funding] = [], loose: Decimal = 0) -> [Flow] {
+        zip(points, points.dropFirst()).compactMap { a, b in
+            guard let pa = a.pnl, let pb = b.pnl, !fills.contains(where: { $0 > a.at && $0 <= b.at }) else { return nil }
+            func within(_ d: Date) -> Bool { d > a.at && d <= b.at }
+            let noted = recorded.filter { within($0.at) }.reduce(Decimal(0)) { $0 + $1.usd }
+                + funding.filter { within($0.time) }.reduce(Decimal(0)) { $0 + $1.usdc }
+            let jump = b.usd - a.usd - (pb - pa) - noted
+            return abs(jump) >= max(1, a.usd * Decimal(string: "0.002")!, loose * Decimal(string: "0.03")!)
+                ? Flow(at: b.at, usd: jump, note: "unrecorded", wallet: "") : nil
+        }
+    }
+
     /// A funding payment on a Hyperliquid position: − paid, + received.
     public struct Funding: Sendable, Equatable {
         public let time: Date

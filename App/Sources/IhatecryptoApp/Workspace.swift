@@ -596,7 +596,10 @@ final class Workspace {
     @ObservationIgnored var ollamaUpdated = false
     /// The recurring buy the two ways were offered for: picking «in the app» brings it back and it goes ahead.
     @ObservationIgnored var dcaChoice: WalletCommand?
-    /// The limit orders just offered on NEAR Intents (LimitVenues), as one canonical: picked, they go without asking again.
+    /// The NEAR Intents card's command of the last venue offer (LimitVenues).
+    @ObservationIgnored var limitOffer: String?
+    /// That card's command while its press runs: its orders go without being offered again. Only for the press: the same
+    /// words typed later, or another card's, are compared again.
     @ObservationIgnored var limitChoice: String?
     /// Commands scheduled for later or on repeat («in 1 week: rebalance USDC»), per wallet; `watch` runs them (Tasks.swift).
     var tasks: [ScheduledTask] = TaskSeal.tasks(forKey: Workspace.scoped("tasks")).tasks {
@@ -1175,6 +1178,8 @@ final class Workspace {
             return
         }
         if case .pay? = WalletCommand.parse(text), let command = WalletCommand.parse(text) { await handleWallet(command); return }
+        // A limit order or a ladder on Solana with no venue named: Jupiter and NEAR Intents side by side, as with a model.
+        if let orders = limitVenueOrders(text) { offerLimitVenues(orders, note: nil); return }
         if let command = TokenCommand.parse(text) {
             await tokenCommand(command)
             return

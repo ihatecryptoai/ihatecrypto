@@ -149,12 +149,18 @@ struct FloatingChat: View {
                     DispatchQueue.main.async { proxy.scrollTo(ChatHistory.end, anchor: .bottom) }
                 }
                 // Cards come under a reply already shown: in view with it, and when they don't all fit, the question
-                // they answer stays in view from its top (a reply grouped into steps has no id here: the end it is).
+                // they answer stays in view from its top — but never past its first card: a long reply left that card cut
+                // by the model row, the way on unreadable (design review, 2026-12-05). A reply grouped into steps has no
+                // id here: the end it is.
                 .onChange(of: ws.nextSteps?.message) {
                     guard follow, let id = ws.nextSteps?.message else { return }
                     proxy.scrollTo(ChatHistory.end, anchor: .bottom)
                     // After the cards are laid out: in this turn the bottom anchor pulled it back to the end as they grew.
-                    DispatchQueue.main.async { proxy.scrollTo(id, anchor: .top) }
+                    DispatchQueue.main.async {
+                        proxy.scrollTo(id, anchor: .top)
+                        // No anchor: only as far as the first card needs to show whole.
+                        DispatchQueue.main.async { proxy.scrollTo(Answers.cardID(id, 0)) }
+                    }
                 }
                 // The card ↑↓ moved to, in view.
                 .onChange(of: ws.cardKey) { if let k = ws.cardKey, let id = ws.nextSteps?.message { proxy.scrollTo(Answers.cardID(id, k)) } }

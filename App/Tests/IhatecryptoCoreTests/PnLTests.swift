@@ -168,3 +168,29 @@ private let funding = [PnL.Funding(time: ago(10.2), coin: "xyz:CL", usdc: Decima
     #expect(PnL.priceEffect(from: before, to: after) == 70)     // 2 × 10 + (−1) × (−50); the top-up and the new coin count nothing
     #expect(PnL.priceEffect(from: [:], to: after) == 0)
 }
+
+/// The portfolio's change leaves out money moved with nobody recording it: the value's jump prices don't explain.
+@Test func pnlChangeLeavesOutUnrecordedTransfers() {
+    let t = Date(timeIntervalSince1970: 1_800_000_000)
+    func at(_ m: Double) -> Date { t.addingTimeInterval(m * 60) }
+    func change(_ points: [(at: Date, usd: Decimal, pnl: Decimal?)], recorded: [PnL.Flow] = [], fills: [Date] = []) -> Decimal? {
+        let flows = recorded + PnL.unrecorded(points, recorded: recorded, fills: fills)
+        return PnL.report(.all, now: at(600), fills: [], funding: [], unrealized: [:], equity: points.map { (at: $0.at, usd: $0.usd) }, flows: flows).change
+    }
+    // $800 came in from outside, unrecorded; prices made −$5 meanwhile.
+    #expect(change([(at(0), 3000, 0), (at(10), 2995, -5), (at(20), 3795, -5)]) == -5)
+    // A recorded $3 top-up: counted once.
+    #expect(change([(at(0), 20, 0), (at(10), 23, 0)], recorded: [PnL.Flow(at: at(5), usd: 3, note: "USDC in", wallet: "")]) == 0)
+    // A network read late and back: −$760 and +$760, nothing in the change.
+    #expect(change([(at(0), 3500, 0), (at(10), 2740, 0), (at(20), 3500, 0)]) == 0)
+    // Cents of yield stay in it.
+    #expect(change([(at(0), 3000, 0), (at(10), Decimal(string: "3000.12")!, 0)]) == Decimal(string: "0.12")!)
+    // A stop closed while the app was shut (a fill in the span): a loss, not money moved out.
+    #expect(change([(at(0), 3000, 0), (at(300), 2900, 0)], fills: [at(100)]) == -100)
+    // Funding paid over a long span stays in it.
+    let paid = [PnL.Funding(time: at(60), coin: "BTC", usdc: -16)]
+    let flows = PnL.unrecorded([(at(0), 3000, 0), (at(480), 2984, 0)], recorded: [], fills: [], funding: paid)
+    #expect(flows.isEmpty)
+    // $10k on Kamino, unmarked, down 2%: a price move, not money moved out.
+    #expect(PnL.unrecorded([(at(0), 13000, 0), (at(10), 12800, 0)], recorded: [], fills: [], loose: 10_000).isEmpty)
+}
