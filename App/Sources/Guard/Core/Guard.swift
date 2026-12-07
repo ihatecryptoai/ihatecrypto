@@ -502,13 +502,16 @@ public enum SolanaGuard {
                 let kind = ix.data.prefix(8).hex
                 if kind == jupiterLimitCancel {
                     // signer 0, maker 1, order 2, input_mint_reserve 3, maker_input_mint_account 4, input_mint 5: what's left
-                    // comes back to the wallet's own account for the coin it put in.
-                    guard account(0) == policy.owner, account(1) == policy.owner, ownTokenAccount(account(4), owner: policy.owner, mint: account(5)),
-                          policy.trustLookupTables || account(4).map(staticKeys.contains) == true else {
+                    // comes back to the wallet's own account for the coin it put in. An order selling SOL names no account
+                    // there (the program's id, Anchor's «none»): the SOL goes back to the maker itself, this wallet (Jupiter's
+                    // cancel of a 0.07 SOL order, 2026-12-07; the guard had stopped it).
+                    let asSOL = account(4) == jupiterLimit && account(5) == wrappedSOL
+                    guard account(0) == policy.owner, account(1) == policy.owner,
+                          asSOL || ownTokenAccount(account(4), owner: policy.owner, mint: account(5)) && (policy.trustLookupTables || account(4).map(staticKeys.contains) == true) else {
                         v.problems.append("Instruction \(n + 1): a Jupiter limit order cancel that doesn't pay back your own account.")
                         continue
                     }
-                    v.checks.append("Closes your Jupiter limit order: what's left comes back to you.")
+                    v.checks.append(asSOL ? "Closes your Jupiter limit order: what's left comes back to your wallet as SOL." : "Closes your Jupiter limit order: what's left comes back to you.")
                     continue
                 }
                 // payer 0, maker 1, order 2, input_mint_reserve 3, maker_input_mint_account 4, fee 5, referral 6, input_mint 7,

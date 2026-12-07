@@ -751,3 +751,23 @@ private let ondoFill = "AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
     let back = try JSONDecoder().decode(SignerLimits.self, from: saved)
     #expect(back.trading == nil && back.leverageCap == 5 && back.problem == nil)
 }
+
+/// Jupiter's cancel of an order selling SOL names no account to pay back (the program's id, Anchor's «none»): the SOL goes
+/// to the maker. It passes only with this wallet the signer and the maker, and only for SOL (2026-12-07: the guard stopped
+/// the live cancel of a 0.07 SOL order). Accounts as Jupiter built it: signer, maker, order, reserve, back, mint, token
+/// program, event authority, program.
+@Test func jupiterLimitCancelOfASOLOrderPaysTheWallet() throws {
+    let wsol = "So11111111111111111111111111111111111111112", usdcMint = "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+    let order = "11111111111111111111111111111112", reserve = "11111111111111111111111111111113", events = "11111111111111111111111111111114"
+    let cancel: [UInt8] = [0x5f, 0x81, 0xed, 0xf0, 0x08, 0x31, 0xdf, 0x84]
+    func check(_ keys: [String]) throws -> Verdict {
+        let (m, list) = try message(keys, [(4, [0, 0, 1, 2, 4, 5, 6, 7, 4], cancel)])
+        return SolanaGuard.check(m, accounts: list, policy: SolanaPolicy(owner: me), tokenOwners: [:])
+    }
+    let sol = try check([me, order, reserve, "ComputeBudget111111111111111111111111111111", SolanaGuard.jupiterLimit, wsol, SPL.tokenProgram, events])
+    #expect(sol.ok, "\(sol.problems)")
+    #expect(sol.checks.contains("Closes your Jupiter limit order: what's left comes back to your wallet as SOL."))
+    // Someone else's order (another maker), or a coin other than SOL with nowhere named to pay back: refused.
+    #expect(try !check([deposit, order, reserve, "ComputeBudget111111111111111111111111111111", SolanaGuard.jupiterLimit, wsol, SPL.tokenProgram, events]).ok)
+    #expect(try !check([me, order, reserve, "ComputeBudget111111111111111111111111111111", SolanaGuard.jupiterLimit, usdcMint, SPL.tokenProgram, events]).ok)
+}
