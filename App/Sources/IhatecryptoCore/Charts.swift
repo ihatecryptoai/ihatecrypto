@@ -72,15 +72,20 @@ public enum PortfolioSplit {
         public let share: Decimal
     }
 
-    /// Positive parts only, largest first; shares sum to 100 (the last one takes the rounding).
-    public static func slices(_ parts: [(String, Decimal)]) -> [Slice] {
-        let positive = parts.filter { $0.1 > 0 }.sorted { $0.1 > $1.1 }
+    /// Positive parts only, largest first; shares sum to 100 (the last one takes the rounding). With `other`, two or more
+    /// parts under 1% go last as one slice of that name: each alone read «0%» in the legend (the design review, 2026-12-05).
+    public static func slices(_ parts: [(String, Decimal)], other: String? = nil) -> [Slice] {
+        var positive = parts.filter { $0.1 > 0 }.sorted { $0.1 > $1.1 }
         let total = positive.reduce(0) { $0 + $1.1 }
         guard total > 0 else { return [] }
+        let small = positive.filter { $0.1 * 100 < total }
+        if let other, small.count > 1 {
+            positive = positive.filter { $0.1 * 100 >= total } + [(other, small.reduce(0) { $0 + $1.1 })]
+        }
         var out: [Slice] = []
         var used: Decimal = 0
         for (i, p) in positive.enumerated() {
-            let share = i == positive.count - 1 ? 100 - used : (p.1 / total * 100).rounded(1, .plain)
+            let share = i == positive.count - 1 ? max(0, 100 - used) : (p.1 / total * 100).rounded(1, .plain)
             used += share
             out.append(Slice(name: p.0, usd: p.1, share: share))
         }

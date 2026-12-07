@@ -414,7 +414,7 @@ struct NetworkCard: View {
                 CoinName(symbol: s.symbol, amount: Fmt.num(s.amount, maxFraction: 6))
                 Spacer(minLength: 4)
                 // A stock's day off its Hyperliquid market (xyz:TSLA); a token bought by contract off its DexScreener pool.
-                CoinValue(value: Fmt.usd(s.usd),
+                CoinValue(value: Fmt.usdOnScreen(s.usd),
                           change: stock ? ws.markets["xyz:\(s.symbol)"]?.change24h : ws.tokenInfo["robinhood:" + s.address.lowercased()]?.change24h)
             }
             .modifier(RowLink(action: { ws.openToken(s.address) },
@@ -468,7 +468,7 @@ struct NetworkLineRow: View {
             CoinName(symbol: line.title, amount: line.detail, pnl: (ws.markets[line.title]?.markPx).flatMap { cost?.pnl(held: held, price: $0) })
             Spacer(minLength: 4)
             // A coin without a price shows its amount; a stablecoin has no day's move to show.
-            CoinValue(value: line.usd > 0 ? Fmt.usd(line.usd) : line.amount ?? Fmt.usd(0),
+            CoinValue(value: line.usd > 0 ? Fmt.usdOnScreen(line.usd) : line.amount ?? Fmt.usd(0),
                       change: line.kind == .idle ? nil : ws.markets[line.title.uppercased()]?.change24h)
         }
         .contentShape(Rectangle())
@@ -506,7 +506,7 @@ struct DepositTile: View {
 
     /// A day's and a month's interest at the rate now, then what it earned (or a year's).
     private var stats: [(value: String, label: String)] {
-        func plus(_ usd: Decimal) -> String { "+" + Fmt.usd(usd) }
+        func plus(_ usd: Decimal) -> String { let s = Fmt.usdOnScreen(usd); return s.hasPrefix("<") ? s : "+" + s }
         if let facts = line.facts { return facts }
         let earned = line.earned.map { (plus($0), "earned") }
         guard let apy = line.apy, apy > 0 else { return earned.map { [$0] } ?? [] }

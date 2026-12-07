@@ -595,7 +595,7 @@ struct PortfolioRing: View {
     @Environment(Workspace.self) private var ws
 
     var body: some View {
-        let slices = PortfolioSplit.slices(ws.networkUSD.map { ($0.key.name, $0.value) })
+        let slices = PortfolioSplit.slices(ws.networkUSD.map { ($0.key.name, $0.value) }, other: "Other networks")
         let colors = Dictionary(uniqueKeysWithValues: ModuleNetwork.allCases.map { ($0.name, NetworkCard.style($0).dot) })
         if slices.count > 1 {
             HStack(spacing: 12) {
@@ -611,7 +611,7 @@ struct PortfolioRing: View {
                             Circle().fill(colors[s.name] ?? .gray).frame(width: 7, height: 7)
                             Text(s.name).font(.ui(11))
                             Spacer(minLength: 4)
-                            Text("\(Fmt.num(s.share.rounded(0, .plain)))%").font(.ui(11, .semibold)).monospacedDigit()
+                            Text(s.share < Decimal(string: "0.5")! ? "<1%" : "\(Fmt.num(s.share.rounded(0, .plain)))%").font(.ui(11, .semibold)).monospacedDigit()
                         }
                     }
                 }

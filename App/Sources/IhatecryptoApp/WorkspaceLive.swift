@@ -23,6 +23,13 @@ import WalletCore
 // Live data: balances, positions, prices and markets read and refreshed for the window (Workspace.swift keeps them).
 extension Workspace {
     func refresh() async {
+        // No NEAR address here while the signer has one: a status read at launch or after a move that named none left it
+        // out, and the wallet's NEAR was missing from the balance until a NEAR Intents move asked the signer again (≈ 241
+        // NEAR for days, 2026-11-17 and 2026-12-02). The status takes no Touch ID, and loadSigner then derives nothing.
+        if nearAddress == nil, !LedgerAccount.active, activeWallet?.kind ?? "phrase" == "phrase", SignerClient.isAvailable,
+           let s = try? await SignerClient().send(.status), s.hasWallet == true, s.nearAddress != nil {
+            await loadSigner()
+        }
         // The wallet this read is for. Switched meanwhile, the new one gets its own read: this one's equity point and
         // «money arrived» (the old wallet's balances against the new one's) are dropped, not written into it.
         let wallet = (activeWalletID, solanaAddress, hlAddress)

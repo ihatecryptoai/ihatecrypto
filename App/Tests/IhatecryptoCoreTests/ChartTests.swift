@@ -39,6 +39,22 @@ func notCharts(_ phrase: String) {
     #expect(PortfolioSplit.slices([]).isEmpty && PortfolioSplit.slices([("x", 0)]).isEmpty)
 }
 
+@Test func portfolioLegendFoldsNetworksUnderOnePercent() {
+    let parts: [(String, Decimal)] = [("Solana", 900), ("Hyperliquid", 95), ("BNB Chain", 3), ("Polygon", 2), ("HyperEVM", Decimal(string: "0.4")!)]
+    let s = PortfolioSplit.slices(parts, other: "Other networks")
+    #expect(s.map(\.name) == ["Solana", "Hyperliquid", "Other networks"])
+    #expect(s[2].usd == Decimal(string: "5.4")! && s.reduce(0) { $0 + $1.share } == 100)
+    // One small network keeps its own name; without `other` nothing folds.
+    #expect(PortfolioSplit.slices([("Solana", 999), ("Polygon", 1)], other: "Other networks").map(\.name) == ["Solana", "Polygon"])
+    #expect(PortfolioSplit.slices(parts).count == 5)
+}
+
+@Test func valuesThatRoundToNothingSayUnderACent() {
+    #expect(Fmt.usdOnScreen(Decimal(string: "0.003")!) == "<$0.01")
+    #expect(Fmt.usdOnScreen(Decimal(string: "-0.001")!) == "−<$0.01")
+    #expect(Fmt.usdOnScreen(0) == "$0.00" && Fmt.usdOnScreen(Decimal(string: "0.006")!) == "$0.01")
+}
+
 @Test func portfolioNetworkOrder() {
     // The wallet of 2026-10-01: Solana, Hyperliquid at $0 and Robinhood under $100 still lead; Base and Arbitrum follow
     // by money; NEAR and Tempo, under $100, fold; Ethereum with nothing on it is left out.

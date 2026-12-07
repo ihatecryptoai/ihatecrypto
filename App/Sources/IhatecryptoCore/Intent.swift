@@ -349,6 +349,11 @@ public enum Fmt {
         let text = abs(d).formatted(.number.precision(.fractionLength(2)).locale(locale))
         return (d < 0 && text != "0.00" ? "−$" : "$") + text
     }
+    /// A value on show: one that rounds to nothing but isn't says «<$0.01», not an empty-looking «$0.00».
+    public static func usdOnScreen(_ d: Decimal) -> String {
+        let text = usd(d)
+        return d != 0 && text == "$0.00" ? (d < 0 ? "−<$0.01" : "<$0.01") : text
+    }
     public static func num(_ d: Decimal, maxFraction: Int = 2) -> String {
         // A coin amount (6+ places) keeps four significant digits however small: 0.00001196 UBTC, not 0.000012 — the
         // card's rate, worked out from the shown amount, came out 9% off.

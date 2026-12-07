@@ -368,7 +368,7 @@ struct HoldingRow: View {
                     .buttonStyle(HoverIconStyle(size: 20)).help(shown ? "Hide \(token.symbol): it leaves the portfolio and its total" : "Show \(token.symbol) in the portfolio")
             }
             // A network's own coin (ETH on Arbitrum) without a pool's word: Hyperliquid's market of it.
-            CoinValue(value: token.usd.map(Fmt.usd) ?? "no price",
+            CoinValue(value: token.usd.map(Fmt.usdOnScreen) ?? "no price",
                       change: dollar ? nil : token.change24h ?? (token.native ? ws.markets[token.symbol.uppercased()]?.change24h : nil))
         }
         .opacity(shown ? 1 : 0.6)
